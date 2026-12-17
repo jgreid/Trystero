@@ -223,6 +223,25 @@ export const GAME_ORDER: readonly GameId[] = [
 ] as const;
 
 /**
+ * The home screen's front page (4.7): the twelve games that are finished to the same standard, in the order a
+ * new player is likely to know them. The rest are the back room, a tap away on the same screen.
+ */
+export const FRONT_PAGE: readonly GameId[] = ['hearts', 'spades', 'euchre', 'whist', 'ohHell', 'bridge', 'fiveHundred', 'pinochle', 'wizard', 'skat', 'sloppySeconds', 'mutedHorn'];
+
+/** A game offered as a choice inside another's intro, not as a game of its own on the home screen. */
+export const VARIANT_OF: Readonly<Partial<Record<GameId, GameId>>> = { bridgeImps: 'bridge' };
+
+/** Every other game, in the catalog's order. */
+/** The games picked between on one intro: a front-page game with its variants, each under the word for its way of scoring. */
+export const VARIANT_CHOICE: Readonly<Partial<Record<GameId, string>>> = { bridge: 'Total points', bridgeImps: 'Against a field (IMPs)' };
+/** The game and its variants, the game itself first; one entry when it has none. */
+export const variantsOf = (id: GameId): readonly GameId[] => {
+  const base = VARIANT_OF[id] ?? id;
+  return [base, ...GAME_ORDER.filter((g) => VARIANT_OF[g] === base)];
+};
+export const BACK_ROOM: readonly GameId[] = GAME_ORDER.filter((id) => !FRONT_PAGE.includes(id) && VARIANT_OF[id] === undefined);
+
+/**
  * Scoreboard kind hint per game. Drives which scoreboard component renders in
  * the sidebar. 'suits' is the Sloppy-Seconds per-suit grid; 'tricks' is the
  * Whist/Oh Hell/Wizard/Diminishing Whist tricks-board; 'avoidance' is the

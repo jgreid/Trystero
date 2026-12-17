@@ -1,24 +1,16 @@
-// Bots tab: per-seat strategy dropdowns + bot speed + debug toggles.
+// Bots tab: who sits in each chair (you, or a bot at one of three levels: Beginner, Standard, Expert),
+// bot speed and the debug toggles. The engines behind the levels are not named here (4.7), and the test
+// bots are not offered: a seat an old save left on one keeps it, under its own name, until it is changed.
 
 import type { SeatStrategyId } from '../../data/persistence.js';
-import { STRATEGY_META } from '../../data/strategyMeta.js';
+import { LADDER, STRATEGY_META, levelName, oneBotLevel } from '../../data/strategyMeta.js';
+import { RECOMMENDED_BOT } from '../../data/persistence.js';
+import type { GameId } from '../../data/gameCatalog.js';
 import type { BotSpeed } from '../../data/names.js';
 import { Row, Toggle, selectStyle } from './primitives.js';
 
-const STRATEGY_IDS: readonly SeatStrategyId[] = [
-  'human',
-  'novice',
-  'saboteur',
-  'tactician',
-  'specialist',
-  'forecaster',
-  'strategist',
-];
-
-/** How strong a bot is, in a word beside its name: measured in the Arena (lab/bot-experiments.md). */
-const LEVEL: Partial<Record<SeatStrategyId, string>> = { tactician: 'standard', forecaster: 'expert' };
-
 export function BotsTab({
+  gameId,
   seats,
   players = 4,
   botSpeed,
@@ -31,6 +23,8 @@ export function BotsTab({
   onChangeShowBotReasoning,
   onChangeShowBotSpeech,
 }: {
+  /** The game at the table: its expert, and whether it has one bot level. */
+  readonly gameId: GameId;
   readonly seats: readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
   /** Players at the table: 3 for Ninety-Nine, whose fourth chair stays empty. */
   readonly players?: number;
@@ -54,6 +48,12 @@ export function BotsTab({
   // "Show all hands" reveals every seat face-up. With more than one human seat
   // (hot-seat play) that defeats the between-turns handoff concealment, so warn
   // when both are on together.
+  const expert = RECOMMENDED_BOT[gameId];
+  const single = oneBotLevel(gameId);
+  const offered: readonly SeatStrategyId[] = single ? ['human', expert] : ['human', ...LADDER, expert];
+  // In a game with one level every bot on the ladder is the same choice.
+  const shownAs = (s: SeatStrategyId): SeatStrategyId => (single && (LADDER as readonly string[]).includes(s) ? expert : s);
+  const label = (s: SeatStrategyId): string => (s === 'human' ? 'Human' : levelName(s, expert, single));
   const humanSeats = shown.filter((i) => seats[i] === 'human').length;
   return (
     <div className="space-y-4">
@@ -68,22 +68,22 @@ export function BotsTab({
         </p>
       )}
       {shown.map((idx, n) => {
-        // A strategy is described once, at the first seat that plays it.
-        const first = shown.findIndex((other) => seats[other] === seats[idx]) === n;
-        const hint = first ? STRATEGY_META[seats[idx]]?.description : undefined;
+        // A level is described once, at the first seat that plays it.
+        const value = shownAs(seats[idx]);
+        const first = shown.findIndex((other) => shownAs(seats[other]) === value) === n;
+        const hint = !first ? undefined : single && value === expert ? 'This game has one bot level.' : STRATEGY_META[value]?.description;
         return (
           <Row key={idx} label={seatNames[idx]} {...(hint ? { hint } : {})}>
             <select
               aria-label={seatNames[idx]}
-              value={seats[idx]}
+              value={value}
               onChange={(e) => onChangeSeat(idx, e.target.value as SeatStrategyId)}
               className="rounded-sm border px-3 py-1.5 text-sm"
               style={selectStyle}
             >
-              {STRATEGY_IDS.map((s) => (
+              {(offered.includes(value) ? offered : [...offered, value]).map((s) => (
                 <option key={s} value={s}>
-                  {STRATEGY_META[s]?.name ?? s}
-                  {LEVEL[s] ? ` (${LEVEL[s]})` : ''}
+                  {label(s)}
                 </option>
               ))}
             </select>
@@ -122,7 +122,7 @@ export function BotsTab({
       <Toggle
         label="Show bot reasoning"
         name="Show bot reasoning (reveals Strategist cards, debug)"
-        hint="Reveals the Strategist's cards (debug)."
+        hint="Reveals the Bridge expert's cards (debug)."
         value={showBotReasoning}
         onChange={onChangeShowBotReasoning}
       />

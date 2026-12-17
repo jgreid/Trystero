@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { GAME_CATALOG, GAME_ORDER } from '../../src/ui/data/gameCatalog.js';
+import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, GAME_ORDER } from '../../src/ui/data/gameCatalog.js';
 import { gameTraits, passesFilters, traitLine } from '../../src/ui/data/gameFilters.js';
 import { WelcomeModal } from '../../src/ui/components/WelcomeModal.js';
 
@@ -36,7 +36,7 @@ describe('the home screen', () => {
   it('filter chips narrow the library, opposite chips exclude each other, Clear resets', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
-    expect(within(games).getAllByRole('group').length).toBe(GAME_ORDER.length + 1); // + the chip row
+    expect(within(games).getAllByRole('group').length).toBe(FRONT_PAGE.length + 1); // + the chip row
     // A tile is type alone: one button (the game), no emblem and no second "Learn" button.
     expect(within(games).getByRole('group', { name: 'Hearts' }).querySelectorAll('button').length).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
@@ -48,6 +48,40 @@ describe('the home screen', () => {
     expect(within(games).queryByRole('group', { name: 'Spades' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(within(games).getByRole('group', { name: 'Hearts' })).toBeTruthy();
+  });
+
+  it('the front page holds twelve games; the rest are behind one door, and a filter searches them all', () => {
+    expect(FRONT_PAGE).toHaveLength(12);
+    // Every game is on the front page, in the back room, or a choice inside another game: none is lost.
+    expect([...FRONT_PAGE, ...BACK_ROOM, 'bridgeImps'].sort()).toEqual([...GAME_ORDER].sort());
+    render(<WelcomeModal onBegin={() => {}} />);
+    const games = screen.getByRole('region', { name: 'Games' });
+    expect(within(games).queryByRole('group', { name: 'Rook' })).toBeNull();
+    const door = within(games).getByRole('button', { name: /^The back room · 10 more games/ });
+    expect(door.getAttribute('aria-expanded')).toBe('false');
+    // A filter looks through the back room too, and the door stands down while it does.
+    fireEvent.click(screen.getByRole('button', { name: 'Three players' }));
+    expect(within(games).getByRole('group', { name: 'Ninety-Nine' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(within(games).queryByRole('group', { name: 'Ninety-Nine' })).toBeNull();
+    fireEvent.click(within(games).getByRole('button', { name: /^The back room/ }));
+    expect(within(games).getByRole('group', { name: 'Rook' })).toBeTruthy();
+    expect(within(games).getAllByRole('group').length).toBe(FRONT_PAGE.length + BACK_ROOM.length + 1);
+    // Duplicate Bridge is not a tile: it is a choice on Bridge's own page.
+    expect(within(games).queryByRole('group', { name: /Duplicate/ })).toBeNull();
+  });
+
+  it('Bridge offers its two ways of scoring on one page', async () => {
+    const onBegin = vi.fn();
+    render(<WelcomeModal onBegin={onBegin} />);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Bridge' })).getByRole('button'));
+    await screen.findByRole('dialog', { name: /Bridge — intro$/ });
+    const scoring = screen.getByRole('group', { name: 'Scoring' });
+    expect(within(scoring).getByRole('button', { name: 'Total points' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(scoring).getByRole('button', { name: 'Against a field (IMPs)' }));
+    await screen.findByRole('dialog', { name: /Duplicate Bridge \(IMPs\) — intro$/ });
+    fireEvent.click(screen.getByRole('button', { name: /^Begin$/ }));
+    expect(onBegin.mock.calls[0]![0]).toBe('bridgeImps');
   });
 
   it('shows Continue for a match in progress', () => {
@@ -76,7 +110,7 @@ describe('the game grid', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
     const rows = within(games).getAllByRole('group').filter((g) => g.getAttribute('aria-label') !== 'Filter games');
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(GAME_ORDER.map((id) => GAME_CATALOG[id].def.name));
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(FRONT_PAGE.map((id) => GAME_CATALOG[id].def.name));
 
     const row = within(games).getByRole('group', { name: 'Spades' });
     expect(row.textContent).toContain('long');

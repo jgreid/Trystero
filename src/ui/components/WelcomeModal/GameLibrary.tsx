@@ -9,7 +9,7 @@
 // no "Learn" button (each game asks on its first deal, NewToGame).
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
+import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
 import { ownRecord } from '../../data/rivals.js';
 
@@ -33,7 +33,15 @@ export function GameLibrary({
       return next;
     });
 
-  const shown = GAME_ORDER.filter((id) => passesFilters(gameTraits(id, GAME_CATALOG[id].def), on));
+  const passes = (id: GameId) => passesFilters(gameTraits(id, GAME_CATALOG[id].def), on);
+  const front = FRONT_PAGE.filter(passes);
+  const back = BACK_ROOM.filter(passes);
+  // The back room opens when asked, while a filter is on (a filter searches every game), and for a player
+  // with a record at one of its games: nobody's own game is put behind a door.
+  const [asked, setAsked] = useState(() => BACK_ROOM.some((id) => { const r = ownRecord(id); return r.wins + r.losses + r.ties > 0; }));
+  const open = asked || on.size > 0;
+  const shown = open ? [...front, ...back] : front;
+  const all = FRONT_PAGE.length + BACK_ROOM.length;
 
   // The list is set a step smaller until the screen holds it: no scrollbar on a desktop or a tablet (a
   // window of 1280 x 800 ran a row or two over). Not below seven tenths, where it would stop being
@@ -53,6 +61,28 @@ export function GameLibrary({
     addEventListener('resize', fit);
     return () => removeEventListener('resize', fit);
   }, [shown.length]);
+
+  const tile = (id: GameId) => {
+    const c = GAME_CATALOG[id];
+    const r = ownRecord(id);
+    const played = r.wins + r.losses + r.ties;
+    return (
+      <div key={id} role="group" aria-label={c.def.name}>
+        <button type="button" onClick={() => onSelect(id)} className="t-hover-tile">
+          <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.2rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}>
+            {c.def.name}
+          </span>
+          <span className="t-idx-x text-sm" style={{ ...sans, color: 'var(--t-text-3)' }}>
+            {gameTraits(id, c.def).length}
+            {played > 0 && <strong style={{ color: 'var(--t-gold-bright)' }}>{` · won ${r.wins} of ${played}`}</strong>}
+          </span>
+          <span className="t-idx-x text-sm leading-snug" style={{ ...sans, color: 'var(--t-text-2)' }}>
+            {c.tagline}
+          </span>
+        </button>
+      </div>
+    );
+  };
 
   return (
     <section aria-label="Games" className="mb-4">
@@ -94,7 +124,7 @@ export function GameLibrary({
         )}
       </div>
         <span className="ml-auto text-xs" style={{ color: 'var(--t-text-muted)' }} aria-live="polite">
-          {on.size > 0 && `${shown.length} of ${GAME_ORDER.length}`}
+          {on.size > 0 && `${shown.length} of ${all}`}
         </span>
       </div>
 
@@ -104,28 +134,22 @@ export function GameLibrary({
         </p>
       )}
 
-      <div ref={index} className="t-index">
-        {shown.map((id) => {
-          const c = GAME_CATALOG[id];
-          const r = ownRecord(id);
-          const played = r.wins + r.losses + r.ties;
-          return (
-            <div key={id} role="group" aria-label={c.def.name}>
-              <button type="button" onClick={() => onSelect(id)} className="t-hover-tile">
-                <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.2rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}>
-                  {c.def.name}
-                </span>
-                <span className="t-idx-x text-sm" style={{ ...sans, color: 'var(--t-text-3)' }}>
-                  {gameTraits(id, c.def).length}
-                  {played > 0 && <strong style={{ color: 'var(--t-gold-bright)' }}>{` · won ${r.wins} of ${played}`}</strong>}
-                </span>
-                <span className="t-idx-x text-sm leading-snug" style={{ ...sans, color: 'var(--t-text-2)' }}>
-                  {c.tagline}
-                </span>
-              </button>
-            </div>
-          );
-        })}
+      {/* One fitted block: the front page, the door, and the back room behind it. */}
+      <div ref={index}>
+        <div className="t-index">{front.map(tile)}</div>
+        {on.size === 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setAsked(!asked)}
+            className="t-hover-text mt-2 min-h-11 w-full rounded-md border px-3 text-left text-base font-semibold"
+            style={{ ...sans, color: 'var(--t-gold-bright)', borderColor: 'var(--t-border-soft)', background: 'transparent' }}
+          >
+            {open ? 'The back room' : `The back room · ${BACK_ROOM.length} more games`}
+            <span aria-hidden="true" style={{ float: 'right' }}>{open ? '−' : '+'}</span>
+          </button>
+        )}
+        {open && back.length > 0 && <div className="t-index mt-2">{back.map(tile)}</div>}
       </div>
     </section>
   );

@@ -52,6 +52,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     unchanged, so the daily dispatch's record stands (`bench/horn-daily.ts --verify`: 733 of 736 picks have a
     clearing line, none is without one, three unsettled).
   `tests/ui/mutedHornTable.test.tsx`, `tests/mutedHorn.test.ts`; the review and what is left are in the pull request.
+
+- **Bots come in three levels by name: Beginner, Standard, Expert; Knockout Whist has one** (4.7, the report
+  card: Jeff chose "Three levels by those names" and, for Knockout Whist, "One level, back room"). Settings →
+  Bots listed seven engines by their internal names (Novice, Saboteur, Tactician, Specialist, Forecaster,
+  Strategist), two of them test bots that lose on purpose, and the same name meant a different strength from
+  game to game. A seat is now Human, Beginner (the Novice), Standard (the Tactician) or Expert (the game's
+  own expert: the Forecaster, the Strategist at Bridge); the test bots are not offered, and a seat an old
+  save left on one shows it under its own name until it is changed. A seat's card says "Expert bot", not
+  "Forecaster bot" (`levelName` in `strategyMeta.ts`). At Knockout Whist the Arena found no step between the
+  bots (400 deals), so the choice is Human or "Bot" (`oneBotLevel`): a saved seat keeps the engine it had,
+  which plays no differently. No saved setting, wire value or engine changes. Tests:
+  `tests/ui/botLevels.test.tsx`, `tests/ui/seatCard.test.tsx`.
+
+- **The home screen opens on twelve games; the other ten are in the back room, one tap away** (4.7, the
+  report card: Jeff chose "Twelve up front, as proposed"). Twenty-three tiles at once asked a new player to
+  choose among games they had never heard of, in type the fit loop had shrunk to hold them. The front page is
+  now Hearts, Spades, Euchre, Whist, Oh Hell, Bridge, Five Hundred, Pinochle, Maxwell's Demon, Skat, Sloppy
+  Seconds and The Muted Horn (`FRONT_PAGE` in `gameCatalog.tsx`), set at full size; "The back room · 10 more
+  games" opens the rest on the same screen (`BACK_ROOM`). A filter chip still searches every game, and the
+  back room stands open for a player with a record at one of its games: nobody's own game is put behind a
+  door. Duplicate Bridge (IMPs) is no longer a tile of its own: Bridge's page asks "Scored?" with "Total
+  points" and "Against a field (IMPs)" (`VARIANT_OF`, `variantsOf`; `IntroStage`'s `onChangeGame`). No game
+  id, saved match or remote table changes. Tests: `tests/ui/home.test.tsx` (twelve up front, every game
+  reachable, the filter and the door, Bridge's two scorings); `e2e/games.spec.ts` reaches all 23 through the
+  door.
+
 - **The Muted Horn's briefing fits a phone, and the hand is drawn once.** On a 440×796 iPhone the postcard round
   ran up to 92 px under the screen: the choice of a postcard drew the hand a second time over the hand, and while
   another courier decided a panel repeated what the seats and the goal bar already said. The choice now is the hand
