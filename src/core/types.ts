@@ -533,6 +533,8 @@ export interface CoopState {
   readonly result: 'open' | 'won' | 'lost';
   /** The def's label for what is being played (the lot number), for the table and the record. */
   readonly stage?: number;
+  /** The def raised this hand's signal allowance because the stage keeps failing; the table says why. */
+  readonly relief?: true;
 }
 
 /**
@@ -564,7 +566,14 @@ export interface CoopProtocol {
    * many there are, and the match accumulator that starts a match at one of
    * them (`makeMatch({aux})`), so a table can pick up where it left off.
    */
-  readonly stages?: { readonly count: number; readonly startAt: (stage: number) => MatchAux };
+  readonly stages?: {
+    readonly count: number;
+    readonly startAt: (stage: number) => MatchAux;
+    /** The stages come in named runs of `size` (The Muted Horn's circuits), for a table to choose where to start. */
+    readonly groups?: { readonly size: number; readonly names: readonly string[] };
+    /** A stage's own name, without its number. */
+    readonly nameOf?: (stage: number) => string;
+  };
 }
 
 /** Cards of `card`'s suit in `hand`, by the ranking in force (what a signal's count says). */
@@ -1331,6 +1340,13 @@ export interface GameDef {
    * `DealContext.houseRules`; resolved once by `makeMatch`.
    */
   readonly houseRules?: readonly HouseRule[];
+  /**
+   * House rules that go together as named levels of difficulty, easiest
+   * first, for a table to choose by name before it starts (The Muted Horn:
+   * Beginner, Standard, Expert). Each sets every rule it names; the level in
+   * force is the first whose rules all stand as it sets them.
+   */
+  readonly levels?: readonly { readonly name: string; readonly says: string; readonly rules: Readonly<Record<string, boolean>> }[];
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;

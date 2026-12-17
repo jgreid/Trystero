@@ -53,7 +53,7 @@ export function Slip({ children }: { readonly children: ReactNode }) {
       // What must stay readable: the trick's cards and their labels, the goal bar, the viewer's own orders (the Muted Horn),
       // and the words and figures in a seat (not its empty corners).
       const said = [...document.querySelectorAll<HTMLElement>('.t-felt .t-pod *')].filter((e) => e.childElementCount === 0 && (e.textContent ?? '').trim() !== '');
-      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div, .t-goal-bar, .t-my-orders li'), ...said].map((e) => e.getBoundingClientRect());
+      const taken = [...document.querySelectorAll('.t-felt-trick [data-pos], .t-felt-trick [data-pos] > div, .t-goal-bar, .t-my-orders li, .t-postcard-offer'), ...said].map((e) => e.getBoundingClientRect());
       const hits = (): boolean => taken.some((r) => meet(slip.getBoundingClientRect(), r));
       if (!hits()) return;
       const at = slip.getBoundingClientRect();

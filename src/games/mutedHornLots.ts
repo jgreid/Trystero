@@ -47,10 +47,10 @@ export const LOTS: readonly LotSpec[] = [
   { lot: 8, name: 'First class', letters: 2, lettersAt: { 3: 4 }, marks: ['first'], text: 'Somebody paid extra. Nobody knows who, and it is better not to find out by being late.' },
   { lot: 9, name: 'General delivery', postcards: { says: 'count' }, letters: 3, lettersAt: { 3: 4, 5: 2 }, extras: ['turnedUp'], text: 'One letter is held at the window for whoever asks first. The first card led in its suit turns out to be the one.' },
   { lot: 10, name: 'Last post', letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: ['last'], extrasAt: { 5: ['deadDrop'] }, text: 'One letter must arrive after everything else is settled. It is an apology, and timing is most of an apology.' },
-  { lot: 11, name: 'Carbon copies', postcards: { says: 'card' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2], extrasAt: { 5: ['count'] }, text: 'The original has to land before its copy, or the copy becomes the original and the lawyers start again.' },
+  { lot: 11, name: 'Carbon copies', postcards: { says: 'card' }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2], text: 'The original has to land before its copy, or the copy becomes the original and the lawyers start again.' },
   { lot: 12, name: 'Piecework', letters: 2, lettersAt: { 3: 3, 5: 1 }, extras: ['count'], text: 'Paid by the pickup. One of you names a number at the gate, and the foreman has a pencil.' },
   { lot: 13, name: 'The decoy', letters: 1, lettersAt: { 3: 2 }, extras: ['lieLow'], text: 'One letter, and one of you walks the long way round with an empty bag. Whoever is watching should watch that one.' },
-  { lot: 14, name: 'The chain letter', postcards: { shared: 2 }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2, 3], extrasAt: { 5: ['turnedUp'] }, text: 'Break the chain and seven years of bad luck go to the previous sender. He has had fourteen already.' },
+  { lot: 14, name: 'The chain letter', postcards: { shared: 2 }, letters: 3, lettersAt: { 3: 5, 5: 2 }, marks: [1, 2, 3], text: 'Break the chain and seven years of bad luck go to the previous sender. He has had fourteen already.' },
   // ── Circuit 3: Lying low ──
   { lot: 15, name: 'Followed', letters: 2, extras: ['lieLow'], text: 'One of you was followed here. That one touches nothing tonight and looks bored doing it.' },
   { lot: 16, name: 'The quota', letters: 3, lettersAt: { 3: 4, 5: 2 }, extras: ['count'], text: 'The union allows exactly so many pickups a night. Name the number and hit it.' },

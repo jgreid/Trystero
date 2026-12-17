@@ -474,6 +474,42 @@ second order of another kind; a first-trick order beside two letters cleared
 44 % and was not kept. Circuit 2 at five is steeper than it was (72 % over the
 seven rows against 82 %): its last lot at 57 % is the row to ease next.
 
+## More postcards after three failed deals (2026-12-16)
+
+A lot that has failed three deals running is dealt with more postcards until it
+clears (`RELIEF_AFTER`): one more each, two more in a shared pool, one for the
+table on a silent lot. Forecaster in every chair, four players, 100 deals a
+lot, the same deals both ways (`bench/muted-horn.ts --attempts=3`). A lot of
+100 deals swings about ±10, so read the groups, not a row.
+
+| Lot | Postcards | As usual | Eased |
+| --- | --- | ---: | ---: |
+| 28 The collection plate | one each | 61 | 65 |
+| 29 Wrong pigeonholes | one each | 72 | 79 |
+| 30 Poste restante | 2 shared | 65 | 71 |
+| 31 One call | 1 shared | 55 | 65 |
+| 32 Radio silence | none | 63 | 65 |
+| 33 The blackout | none | 54 | 60 |
+| 34 Short of stamps | 2 shared | 59 | 73 |
+| 35 The mislaid sack | 2 shared | 45 | 46 |
+| 43 The long round | 2 shared | 44 | 48 |
+| 44 The night desk | none | 48 | 52 |
+| 45 Five addresses | one each | 40 | 40* |
+| 46 Lost property | 2 shared | 47 | 44 |
+| 47 The ledger | one each, count | 34 | 53 |
+| 48 The estate | one each | 30 | 36 |
+| 49 Lot 49 | one each | 36 | 42 |
+
+The one-each lots 28, 29, 47, 48, 49: 233 of 500 as usual, 275 eased (+8.4
+points, ± about 6). Those rows are with the bots sending a second postcard on
+their turn in the first trick; before that change the bots sent one, and the
+same five lots read 61, 72, 34, 30, 36 eased, to the deal: the extra postcard
+did nothing at a table of bots. (*Lot 45 was measured before that change only.)
+The shared and silent lots 30 to 35 and 43, 44, 46 go from 480 to 524 of 900
+(+4.9 points). Not measured: three and five players, the Beginner level
+(two each already, so its bots now send two as well), and how much a
+person's own second postcard is worth, which is the point of it.
+
 ## The daily dispatch's deals
 
 The daily dispatch (`src/ui/data/hornDaily.ts`) deals one lot a date to
@@ -505,3 +541,36 @@ line, none is without one, three were not settled in two million nodes
 (2027-05-30, 2027-11-11, 2028-01-03). The dates already played before this
 shipped keep their stored results, which carry the lot's name as it was; a
 table part-way through its tries on the day of the release meets a new deal.
+
+### Circuit 2 at five players (2026-12-16, the play-test review)
+
+The guest-orders table above took circuit 2 at five on 80 deals a lot. On 200
+deals a lot (Forecasters in every chair, each lot under its own postcard
+rule):
+
+| Lot | Name | At five, as it was | 95 % interval | Now |
+| --- | --- | --- | --- | --- |
+| 8 | First class | 82 | 76 to 86 | |
+| 9 | General delivery | 70 | 63 to 75 | |
+| 10 | Last post (2 letters, a dead drop) | 69 | 62 to 75 | |
+| 11 | Carbon copies (2 letters, an exact count) | 62 | 55 to 68 | 78 (71 to 83): 2 letters, one First, card-alone postcards |
+| 12 | Piecework | 80 | 74 to 85 | |
+| 13 | The decoy | 72 | 65 to 78 | |
+| 14 | The chain letter (2 letters, one turned up) | 56 | 49 to 63 | 75 (69 to 80): 2 letters, one First, two postcards for the table |
+
+The circuit at five averages 75 % (it was 70 %); four players average 79 %.
+Tried for lot 14 at five and dropped, 160 deals each: its two letters under a
+whistle at trick 5 (56 %) and at trick 6 (64 %). Most of that lot's weight at
+five is its postcard rule: two postcards among five couriers.
+
+The chain letter at five also set a First beside a turned-up letter. Postmarks
+are judged among the letters dealt face up (`judgeOrders`, second pass), so a
+turned-up letter delivered ahead of the First did not break it, though the
+words said "before any other letter". No lot sets a postmark beside a
+turned-up letter or a bundle now (`tests/mutedHorn.test.ts`).
+
+The daily dispatch deals four players, whose lots did not change:
+`bench/horn-daily.ts --verify` on the record as it stands (the picks for lots
+3, 5 and 9 to 14 re-recorded on 2026-12-16 had not been verified) finds a
+clearing line for 733 of 736 picks, none without one, and three not settled in
+two million nodes (2027-05-30, 2027-11-11, 2028-01-03).
