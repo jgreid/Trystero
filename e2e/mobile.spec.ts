@@ -102,13 +102,17 @@ async function fullTrickBoxes(page: Page): Promise<Box[]> {
     }
     // At rest: the card that completed the trick arrives from its seat (play.css `t-play-in`, 240 ms).
     await page.waitForFunction(() => !document.getAnimations().some((a) => (a as CSSAnimation).animationName === 't-play-in'));
-    const boxes: Box[] = [];
-    for (const el of await trickCards.all()) {
-      // The card itself, not its "led"/"wins" label.
-      const card = el.locator('> div').first();
-      const box = await card.boundingBox();
-      if (box) boxes.push(box);
-    }
+    // All four in one reading of the page: the trick is swept a moment after it is full, and a card asked
+    // for one at a time after that was waited on until the test timed out (WebKit in CI, 2026-12-17).
+    // The card itself, not its "led"/"wins" label.
+    const boxes: Box[] = await trickCards.evaluateAll((els) =>
+      els.flatMap((el) => {
+        const card = el.querySelector(':scope > div');
+        if (!card) return [];
+        const r = card.getBoundingClientRect();
+        return [{ x: r.x, y: r.y, width: r.width, height: r.height }];
+      }),
+    );
     if (boxes.length === 4) return boxes;
   }
   throw new Error('never saw a full trick on the felt');
