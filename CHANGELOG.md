@@ -11,6 +11,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn's intro shows the seven circuits** (the play-test review: Jeff chose "show the circuits on the intro").
+  "From?" offered the start, where the table stood and the furthest lot, and the circuits' names were seen nowhere but the
+  daily dispatch. For a table that has cleared a lot it now lists the seven circuits by name with the lots cleared in each
+  ("3 · Lying low, 5 of 7"); a circuit not reached is named and shut. A circuit starts where the table stands in it, else at
+  its first lot, and one line under the list says which lot that is and offers the other. The list takes the room of the
+  five steps, which stay folded under their line for a table that has played (on a phone the pitch gives way too, and
+  only the circuits reached and the next are listed), so the way in is on the page at 1024×768 and up and within a
+  thumb's scroll on a phone, as before. `GameDef.coop.stages` gains `groups` and `nameOf`; a game without groups keeps the
+  three choices. The saved place can now say every lot is cleared (`reached` one past the last), so the last circuit reads
+  seven of seven. Tests: `tests/ui/introCircuits.test.tsx`, `tests/ui/mutedHornTable.test.tsx`.
 - **The Muted Horn: a lot that keeps failing is dealt with more postcards.** A lot was dealt again without end, and the late
   lots clear four or five deals in ten with bots, so runs of failures are ordinary and nothing offered a way on. After three
   failed deals of a lot (`RELIEF_AFTER`, counted by the sitting's `attempts`), it is dealt with one more postcard for each

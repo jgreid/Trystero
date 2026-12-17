@@ -18,7 +18,7 @@ import { MUTED_HORN_40 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { HORN, POSTMASTER_CARD_ID, RELIEF_AFTER, dealOrders, isHorn, judgeOrders, legalClaims, postcardRuleText, tricksLeft } from '../modules/mutedHorn.js';
 import type { PostcardSays } from '../modules/mutedHorn.js';
-import { CIRCUIT_SIZE, LAST_LOT, lotAt } from './mutedHornLots.js';
+import { CIRCUITS, CIRCUIT_SIZE, LAST_LOT, lotAt } from './mutedHornLots.js';
 
 /** House rule ids: the Beginner and Expert levels. */
 export const MH_EASY = 'easy';
@@ -206,7 +206,12 @@ const make = (n: SeatCount, forced: ForcedPostcards | undefined): GameDef => ({
       return {};
     },
     judge: judgeOrders,
-    stages: { count: LAST_LOT, startAt: (stage) => mutedHornStart(Math.min(LAST_LOT, Math.max(1, Math.floor(stage)))) },
+    stages: {
+      count: LAST_LOT,
+      startAt: (stage) => mutedHornStart(Math.min(LAST_LOT, Math.max(1, Math.floor(stage)))),
+      groups: { size: CIRCUIT_SIZE, names: CIRCUITS.map((c) => c.name) },
+      nameOf: (stage) => lotAt(stage).name,
+    },
     brief: (state) => {
       const spec = lotAt(state.coop?.stage ?? 1);
       const rule = state.coop ? postcardRuleText(state.coop) : '';

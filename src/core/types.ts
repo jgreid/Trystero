@@ -566,7 +566,14 @@ export interface CoopProtocol {
    * many there are, and the match accumulator that starts a match at one of
    * them (`makeMatch({aux})`), so a table can pick up where it left off.
    */
-  readonly stages?: { readonly count: number; readonly startAt: (stage: number) => MatchAux };
+  readonly stages?: {
+    readonly count: number;
+    readonly startAt: (stage: number) => MatchAux;
+    /** The stages come in named runs of `size` (The Muted Horn's circuits), for a table to choose where to start. */
+    readonly groups?: { readonly size: number; readonly names: readonly string[] };
+    /** A stage's own name, without its number. */
+    readonly nameOf?: (stage: number) => string;
+  };
 }
 
 /** Cards of `card`'s suit in `hand`, by the ranking in force (what a signal's count says). */

@@ -6,6 +6,7 @@ import { Modal } from './Modal.js';
 import { useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
+import type { GameDef } from '../../../core/types.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -96,7 +97,10 @@ export function IntroStage({
   const [friendsOpen, setFriendsOpen] = useState(initialFriendsOpen);
   const wideEnough = (): boolean => typeof window === 'undefined' || window.innerWidth >= 640 && window.innerHeight >= 520;
   // The steps fold while the friends box is up, so the box and its button stay on the page.
-  const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen);
+  // A table with a place in a staged game has played it: the list of its circuits takes the room the steps
+  // had (they stay under their one line), and on a phone the pitch gives way too, so the way in stays on the page.
+  const returning = place !== undefined && def.coop?.stages?.groups !== undefined;
+  const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen && !returning);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
@@ -137,7 +141,7 @@ export function IntroStage({
         {c.tagline}
       </div>
       <p
-        className="mb-3 text-base leading-normal"
+        className={`mb-3 text-base leading-normal${returning ? ' t-hide-phone' : ''}`}
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
         {copy.renderIntro(introHelpers)}
@@ -214,11 +218,15 @@ export function IntroStage({
         </div>
       )}
 
-      {/* A staged game the table has got somewhere in: the start, where it stands, the furthest it has been. */}
-      {place && onChangeStage && (
+      {/* A staged game the table has got somewhere in: its named runs with what is cleared in each, or (a game
+          with none) the start, where it stands, the furthest it has been. */}
+      {place && onChangeStage && def.coop?.stages?.groups && (
+        <StageGroups stages={def.coop.stages} groups={def.coop.stages.groups} place={place} at={stage ?? place.at} onChange={onChangeStage} />
+      )}
+      {place && onChangeStage && def.coop?.stages && !def.coop.stages.groups && (
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Start from">
           <Ask>From?</Ask>
-          {[...new Set([1, place.at, place.reached])].map((n) => (
+          {[...new Set([1, place.at, Math.min(place.reached, def.coop.stages.count)])].map((n) => (
             <Pick key={n} on={(stage ?? place.at) === n} onClick={() => onChangeStage(n)}>
               {n === 1 ? 'The start' : `Lot ${n}`}
             </Pick>
@@ -330,6 +338,63 @@ function Ask({ children }: { readonly children: ReactNode }) {
     <span className="basis-full text-xs uppercase tracking-widest sm:basis-auto" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
       {children}
     </span>
+  );
+}
+
+type Stages = NonNullable<NonNullable<GameDef['coop']>['stages']>;
+
+/**
+ * Where to start a staged game whose stages come in named runs (The Muted
+ * Horn's seven circuits): every run by name with how much of it is cleared,
+ * the ones not reached yet named but shut. A run starts where the table
+ * stands in it, else at its first stage; one line under the list says which
+ * lot that is and offers the other.
+ */
+function StageGroups({ stages, groups, place, at, onChange }: { readonly stages: Stages; readonly groups: NonNullable<Stages['groups']>; readonly place: { readonly at: number; readonly reached: number }; readonly at: number; readonly onChange: (stage: number) => void }) {
+  const { size, names } = groups;
+  const firstOf = (g: number): number => g * size + 1;
+  const lastOf = (g: number): number => Math.min(stages.count, firstOf(g) + size - 1);
+  const within = (n: number, g: number): boolean => n >= firstOf(g) && n <= lastOf(g);
+  // Where the table stands in a run: the lot it was to play next, else the first one not cleared, else none.
+  const standing = (g: number): number | null => (within(place.at, g) ? place.at : within(place.reached, g) ? place.reached : null);
+  const chosen = Math.floor((at - 1) / size);
+  const other = at === firstOf(chosen) ? standing(chosen) : firstOf(chosen);
+  return (
+    <div className="mb-3 w-full" role="group" aria-label="Start from">
+      <Ask>From?</Ask>
+      <div className="mt-1 grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(7rem, 1fr))' }}>
+        {names.map((name, g) => {
+          const open = place.reached >= firstOf(g);
+          const cleared = Math.max(0, Math.min(lastOf(g) - firstOf(g) + 1, place.reached - firstOf(g)));
+          const of = lastOf(g) - firstOf(g) + 1;
+          const on = g === chosen;
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={on}
+              disabled={!open}
+              aria-label={`Circuit ${g + 1}, ${name}: ${open ? `${cleared} of ${of} cleared` : 'not reached yet'}`}
+              onClick={() => onChange(standing(g) ?? firstOf(g))}
+              // A phone names the runs reached and the one after: the rest wait, so the way in stays near the page.
+              className={`${open || place.reached >= firstOf(g - 1) ? '' : 't-hide-phone '}flex min-h-11 flex-col items-start justify-center rounded-sm border px-2 py-1 text-left text-sm font-semibold leading-tight`}
+              style={{ background: on ? 'var(--t-border-soft)' : 'transparent', color: on ? 'var(--t-gold-bright)' : open ? 'var(--t-text-2)' : 'var(--t-text-muted)', borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)', opacity: open ? 1 : 0.6 }}
+            >
+              <span>{g + 1} · {name}</span>
+              <span className="text-xs tabular-nums" style={{ color: cleared === of ? 'var(--t-gold)' : 'var(--t-text-muted)' }}>{open ? `${cleared} of ${of}` : 'not yet'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm" style={{ color: 'var(--t-text-2)' }}>
+        <span>Starts at Lot {at}{stages.nameOf && stages.nameOf(at) !== `Lot ${at}` ? `: ${stages.nameOf(at)}` : ''}</span>
+        {other !== null && other !== at && (
+          <button type="button" onClick={() => onChange(other)} className="t-hover-text min-h-9 cursor-pointer" style={{ color: 'var(--t-text-muted)', textDecoration: 'underline' }}>
+            {other === firstOf(chosen) ? `or from Lot ${other}, the circuit’s first` : `or carry on at Lot ${other}`}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

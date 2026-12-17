@@ -305,7 +305,7 @@ describe('where a table has got to', () => {
     expect(stagePlace(s, 'mutedHorn')).toEqual({ at: 2, reached: 3 });
     // No further than the table has reached, and after the last lot the round starts over.
     expect(stagePlace(withStageAt(s, 'mutedHorn', 9), 'mutedHorn').at).toBe(3);
-    expect(stagePlace(withStageCleared(s, 'mutedHorn', 21, 21), 'mutedHorn')).toEqual({ at: 1, reached: 21 });
+    expect(stagePlace(withStageCleared(s, 'mutedHorn', 21, 21), 'mutedHorn')).toEqual({ at: 1, reached: 22 });
   });
 
   it('a match started at a stage deals that lot', () => {

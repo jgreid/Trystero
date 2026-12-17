@@ -12,9 +12,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   starts at lot 1 (the stage a table has reached is kept in the browser, not
   in the room). The dead letter (three players) is shown at the briefing and
   in the score column, not on the felt. The guided hand is lot 1, which is
-  often one trick. The intro's "From?" offers the start, where the table
-  stands and the furthest lot, not the start of a circuit, and the circuits'
-  names are shown nowhere but the daily dispatch. The game's levels (two
+  often one trick. The intro's "From?" lists the circuits; what each
+  lot took (attempts) and a lot-by-lot map are kept nowhere. The game's levels (two
   postcards each; two for the table and a letter more) are house rules in
   Settings, not a choice on the intro. A lot that has failed three deals is dealt with more
   postcards; a bot sends its second only in the first trick, by the same
