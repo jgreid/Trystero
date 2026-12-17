@@ -9,7 +9,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.7.0 — 2026-12-17
+
+Every game finished to one standard: twelve games up front and ten in the back room, bots in three levels by
+name (Beginner, Standard, Expert) with a real step between them, Euchre's lone hand, seats that say only what
+their game is about, and The Muted Horn reviewed as a player (levels, the circuits on its intro, more postcards
+for a lot that keeps failing). Remote play is wire version 18: the Worker deploys with the app.
 
 - **Euchre: going alone** (4.7; the one canonical rule the game lacked). Whoever makes trump, by ordering
   up or by naming, may go alone: their partner's cards are set aside unseen and that seat sits the hand out

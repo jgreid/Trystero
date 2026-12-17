@@ -1,6 +1,6 @@
 # Roadmap
 
-What is open after 4.6.1, grouped by kind and roughly in order of value within
+What is open after 4.7.0, grouped by kind and roughly in order of value within
 a group. Each item is scoped to ship as one pull request with its own tests and
 evidence (see "Evidence" in [`CLAUDE.md`](./CLAUDE.md)). The plan this file
 replaced, with the design notes for everything that shipped between 2.4.0 and
