@@ -110,7 +110,7 @@ import type {
   TrumpCall,
   Claim,
 } from '../core/types.js';
-import { atSeats, chairCount, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
+import { atSeats, chairCount, challengeOpen, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
 import { finalizeHand } from '../core/engine.js';
 import { setPack } from './data/cardLabels.js';
 
@@ -569,6 +569,11 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     if (onTurn !== viewerSeat) return;
     submit({ kind: 'signal', seat: viewerSeat, card });
   };
+  // Under the Rose: name another seat's sealed bid before leading. The engine checks the rest.
+  const handleHumanChallenge = (target: SeatIndex, bid: number) => {
+    if (hand.phase.kind !== 'playing' || hand.phase.currentPlayer !== viewerSeat) return;
+    submit({ kind: 'challenge', seat: viewerSeat, target, bid });
+  };
   const handleHumanPass = (cards: readonly Card[], premium?: Premium) => {
     if (hand.phase.kind !== 'passing') return;
     if (hand.phase.pass.selections[viewerSeat] !== null) return;
@@ -658,6 +663,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
       onTrumpCall={handleHumanTrumpCall}
       agreements={agreements}
       {...(def.coop ? { briefing: { live: humanIsActive && hand.phase.kind === 'briefing' && hand.phase.toAct === viewerSeat, onClaim: handleHumanClaim, onSignal: handleHumanSignal } } : {})}
+      {...(humanMayCall ? { challenge: { onChallenge: handleHumanChallenge } } : {})}
     />
   );
   // Start (or restart) a game from the home screen. `density` is set when
@@ -773,7 +779,9 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const humanIsPlaying = humanIsActive && hand.phase.kind === 'playing';
   // The decision tray: on the felt at lg and above, above the hand below it.
   // A co-operative briefing is on the felt for everyone while it lasts: the lot, and the orders still open.
-  const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling || (hand.phase.kind === 'briefing' && !showHandoff);
+  // About to lead where a sealed bid may be called first (Under the Rose): the offer stands where the trick will be.
+  const humanMayCall = humanIsPlaying && !showSummary && !trickHoldActive && challengeOpen(def, hand, viewerSeat) !== null;
+  const deciding = humanIsAuctioning || humanIsBidding || humanIsTrumpCalling || humanMayCall || (hand.phase.kind === 'briefing' && !showHandoff);
 
   // The first-run question: a row over the table on a phone or an upright tablet, in the header's row on the wide table (Header).
   const newToGame =

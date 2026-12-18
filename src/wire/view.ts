@@ -17,7 +17,6 @@
 
 import type {
   Card,
-  HandPhase,
   PassRecord,
   HandState,
   MatchState,
@@ -74,13 +73,14 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...kittyFor(state, seat),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, seat),
+    ...openTableFields(state),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
     ...ownPassFor(state, seat),
     ...passesToFor(state, seat),
-    phase: projectPhaseFor(state.phase, seat),
+    phase: projectPhaseFor(state, seat),
   };
 }
 
@@ -94,6 +94,18 @@ const bidVisible = (state: HandState, target: SeatIndex, viewer: SeatIndex | nul
 function bidsFor(state: HandState, viewer: SeatIndex | null): HandState['bids'] {
   if (!state.hiddenBids) return state.bids;
   return mapSeats(state.bids, (b, s) => (bidVisible(state, s, viewer) ? b : null));
+}
+
+/**
+ * A hand played face up (`HandState.openHands`, Under the Rose): every seat's
+ * cards go to every viewer, on purpose. And the challenges made, which were
+ * said aloud. Both absent for every other game.
+ */
+function openTableFields(state: HandState): Pick<PlayerView, 'hands' | 'challenges'> | Record<never, never> {
+  return {
+    ...(state.openHands ? { hands: state.hands } : {}),
+    ...(state.challenges !== undefined ? { challenges: state.challenges } : {}),
+  };
 }
 
 function secretBidFields(
@@ -174,11 +186,12 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...kittyFor(state, null),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, null),
+    ...openTableFields(state),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
     vulnerability: state.vulnerability ?? NOT_VULNERABLE,
-    phase: projectPhaseForSpectator(state.phase),
+    phase: projectPhaseForSpectator(state),
   };
 }
 
@@ -198,10 +211,14 @@ export function projectMatch(match: MatchState): MatchView {
 
 // ─── Phase projection ───────────────────────────────────────────────────────
 
-function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
+function projectPhaseFor(state: HandState, seat: SeatIndex): ProjectedPhase {
+  const phase = state.phase;
   switch (phase.kind) {
     case 'bidding':
-      return phase;
+      // The phase keeps its own copy of the bids: sealed ones are masked here as on the hand.
+      return state.hiddenBids
+        ? { kind: 'bidding', bidder: phase.bidder, bids: bidsFor(state, seat), hookForbidden: phase.hookForbidden }
+        : phase;
     case 'auction':
       // Fully public: the auction is identical for every viewer.
       return phase;
@@ -227,10 +244,13 @@ function projectPhaseFor(phase: HandPhase, seat: SeatIndex): ProjectedPhase {
   }
 }
 
-function projectPhaseForSpectator(phase: HandPhase): SpectatorPhase {
+function projectPhaseForSpectator(state: HandState): SpectatorPhase {
+  const phase = state.phase;
   switch (phase.kind) {
     case 'bidding':
-      return phase;
+      return state.hiddenBids
+        ? { kind: 'bidding', bidder: phase.bidder, bids: bidsFor(state, null), hookForbidden: phase.hookForbidden }
+        : phase;
     case 'auction':
       // Fully public: spectators see the whole auction.
       return phase;

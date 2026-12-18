@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 18`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 19`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -222,6 +222,20 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   the signals sent, signals left, cards set aside, the result. All of `coop`
   is public; hands are projected as before. No v16 → v17 shim: a v16 client
   does not know the phase, so it reloads.
+- **v18** — Euchre's lone hand: an optional `alone` on the `orderUp` and
+  `name` trump calls, and `loners` / `alone` on the `trumpSelection` phase;
+  the partner who sits out is `seatsInPlay` (v5). No v17 → v18 shim.
+- **v19** — sealed bids, open hands and the call (Under the Rose): the
+  `underTheRose` game id; `hiddenBids` (v12) is now also set from the deal,
+  for a game whose bids are sealed, and while a seat's flag is set its bid is
+  `null` to every other seat and to spectators, in `bids` and in the
+  `bidding` phase's own `bids`; an optional `hands` on both views (every
+  seat's cards, sent only when the hand is played face up); an optional
+  `challenges` on both views (each call made: `by`, `target`, `bid`, `right`,
+  `stake`, `trick`; all public); and one move, `challenge` (`seat`, `target`,
+  `bid`), legal for the seat about to lead while the def's challenge is open
+  to it. A right call clears the target's `hiddenBids` flag. No v18 → v19
+  shim: a v18 client does not know the move, so it reloads.
 
 ## Schema validation
 

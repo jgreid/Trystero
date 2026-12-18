@@ -21,9 +21,12 @@ export interface BidBadgeProps {
   readonly premium?: 'declare' | 'reveal';
   /** No card has been played yet: the seat says its bid alone (nobody has taken anything, and "0 taken" is no news). */
   readonly bidding?: boolean;
+  /** Under the Rose: the calls made of this seat's sealed bid. A wrong one strikes its number; a right one opened the seal. */
+  readonly calls?: readonly { readonly bid: number; readonly right: boolean }[];
 }
 
-export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium, bidding = false }: BidBadgeProps) {
+export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premium, bidding = false, calls }: BidBadgeProps) {
+  const not = (calls ?? []).filter((c) => !c.right).map((c) => c.bid);
   // No bid yet: nothing to say. Who bids now is the goal bar's and the lit seat's (each thing once).
   if (bid === null && !hidden) return null;
   if (bid === null) {
@@ -33,11 +36,11 @@ export function BidBadge({ bid, tricks, variant = 'wide', hidden = false, premiu
         style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}
         {...(hidden ? { 'aria-label': `secret bid, ${tricks} taken`, title: 'Bid laid aside face down' } : {})}
       >
-        {bidding ? 'Bid: ?' : `Bid: ? · ${tricks} taken`}
+        {bidding ? 'Bid: ?' : `Bid: ?${not.length > 0 ? ` (not ${not.join(', ')})` : ''} · ${tricks} taken`}
       </span>
     );
   }
-  const premiumTag = premium ? (premium === 'reveal' ? ' · revealed' : ' · declared') : '';
+  const premiumTag = premium ? (premium === 'reveal' ? ' · revealed' : ' · declared') : hidden === false && calls?.some((c) => c.right) ? ' · called' : '';
 
   // On track or over means something only once tricks are being taken.
   const onTrack = !bidding && tricks === bid;

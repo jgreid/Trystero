@@ -128,7 +128,8 @@ export function progressOrdinal(state: HandState): number {
     case 'briefing':
       return (state.coop?.tasks.filter((t) => t.owner !== null).length ?? 0) + (state.phase.step === 'signal' ? 100 - state.phase.left : 0);
     case 'playing':
-      return PHASE + state.completedTricks.length * 100 + state.phase.trick.plays.length;
+      // A challenge of a sealed bid is a step too: it comes before the lead it was made at.
+      return PHASE + state.completedTricks.length * 100 + state.phase.trick.plays.length + (state.challenges?.length ?? 0);
     case 'scoring':
       return 2 * PHASE + state.completedTricks.length * 100;
   }

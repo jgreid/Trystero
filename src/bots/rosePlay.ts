@@ -15,7 +15,7 @@
 // (follow suit, highest trump or highest of the suit led); the same test
 // checks them against modules/trickWinner.ts.
 //
-// Not a bot at the table: see modules/underTheRose.ts.
+// The bot at the table (bots/roseBot.ts) is built on this.
 
 import type { Card, PRNG } from '../core/types.js';
 

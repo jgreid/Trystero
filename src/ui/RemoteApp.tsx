@@ -121,7 +121,7 @@ import type {
   TrumpCall,
   Claim,
 } from '../core/types.js';
-import { atSeats, playingSeats } from '../core/types.js';
+import { atSeats, challengeOpen, playingSeats } from '../core/types.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 import { setPack } from './data/cardLabels.js';
@@ -722,6 +722,10 @@ function RemoteBoard({
     if (seat === null || hand.phase.kind !== 'trumpSelection' || hand.phase.toAct !== seat) return;
     submitMove({ kind: 'trumpCall', seat, call });
   };
+  const onChallenge = (target: SeatIndex, bid: number) => {
+    if (seat === null || hand.phase.kind !== 'playing' || hand.phase.currentPlayer !== seat) return;
+    submitMove({ kind: 'challenge', seat, target, bid });
+  };
   const onPass = (cards: readonly Card[], premium?: Premium) => {
     if (seat === null || hand.phase.kind !== 'passing' || hand.phase.pass.selections[seat] !== null) {
       return;
@@ -743,6 +747,8 @@ function RemoteBoard({
   const tableFree = connected && !inFlight && !matchOver && !trickHoldActive;
   // The decision tray (3.1 redesign): on the felt at lg and above (inert while the
   // socket is down, as the dock's controls are), above the hand below it.
+  // About to lead where a sealed bid may be called first (Under the Rose).
+  const mayCall = seat !== null && tableFree && challengeOpen(def, hand, seat) !== null;
   const remotePickers = (
     <PhasePickers
       def={def}
@@ -757,11 +763,12 @@ function RemoteBoard({
       onCall={onCall}
       onTrumpCall={onTrumpCall}
       {...(def.coop ? { briefing: { live: action.isBriefing === true && tableFree, onClaim, onSignal } } : {})}
+      {...(mayCall ? { challenge: { onChallenge } } : {})}
     />
   );
   const briefingOn = hand.phase.kind === 'briefing';
   const remoteDeciding =
-    wide && !matchOver && (briefingOn || (seat !== null && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection)));
+    wide && !matchOver && (briefingOn || (seat !== null && !inFlight && (action.isBidding || action.isAuction || action.isTrumpSelection || mayCall)));
 
   return (
     <>

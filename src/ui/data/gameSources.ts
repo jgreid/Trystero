@@ -353,13 +353,25 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
     history:
       'Written for Trystero in 2026. Co-operative trick-taking, where the table wins or loses together against a set of tasks and may say very little, became a genre of its own in the late 2010s; this is an original game in that family, with its own pack, orders and lots. The name and the four Horns are the muted post horn, the mark of the secret mail.',
     standard:
-      'There is no older game to measure against: the rules on this tab are the game.',
+      'No older game to measure against: the rules on this tab are the game.',
     differences: [],
     variants: [
       'An easier table: two postcards each (a house rule here).',
       'A harder table: two postcards for the whole table, and one letter more (a house rule here).',
     ],
     sources: [{ title: 'Trick-taking game (Wikipedia)', url: 'https://en.wikipedia.org/wiki/Trick-taking_game', note: 'The family, including its co-operative branch.' }],
+  },
+
+  underTheRose: {
+    history:
+      'Written for Trystero in 2026. Exact-bid games (Oh Hell and its family) have you name your tricks aloud. Here every card is shown and every bid is hidden, so the bid has to be read from the play. Dealing a few thousand hands before the game was built settled one rule: a right call is paid by the player read, because when the bank paid nobody bid anything but the obvious number. "Under the rose" (sub rosa) is the old phrase for what is said in confidence, and the title of a 1961 story by Thomas Pynchon.',
+    standard:
+      'No older game to measure against: the rules on this tab are the game.',
+    differences: [],
+    variants: [],
+    sources: [
+      { title: 'Oh Hell (pagat.com)', url: 'https://www.pagat.com/exact/ohhell.html', note: `The exact-bid family. ${PAGAT}.` },
+    ],
   },
 
   pinochle: {

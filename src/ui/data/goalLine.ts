@@ -111,7 +111,7 @@ export function raceLine(input: GoalInput): string | null {
 }
 
 /** Games where each player bids the exact number of tricks they will take. */
-const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist', 'underTheRose']);
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -433,6 +433,21 @@ export function goalLine(input: GoalInput): GoalLine {
       if (bid > 0) progress = { have, need: bid };
       if (left === 0 && bid > 0) moment = { text: 'Exactly', good: true };
       else if (left < 0) moment = { text: 'Over', good: false };
+    }
+    // Under the Rose: a call just made is the news until its trick is in.
+    const call = hand.phase.kind === 'playing' ? hand.challenges?.at(-1) : undefined;
+    if (call && call.trick === hand.completedTricks.length + 1) {
+      const by = playerNames[call.by];
+      const them = playerNames[call.target];
+      const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
+      moment =
+        call.by === viewerSeat
+          ? { text: `${call.right ? 'Right' : 'Wrong'}: ${signed(call.right ? call.stake : -call.stake)}`, good: call.right }
+          : call.target === viewerSeat
+            ? call.right
+              ? { text: `${by} read you: ${signed(-call.stake)}`, good: false }
+              : { text: `${by} guessed ${call.bid}: ${signed(call.stake)}`, good: true }
+            : { text: `${by} ${call.right ? 'read' : 'misread'} ${them}`, good: true };
     }
   } else {
     // Whist and plain trick-takers.

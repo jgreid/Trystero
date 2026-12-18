@@ -18,6 +18,7 @@ import type {
   Card,
   CompletedTrick,
   Contract,
+  Challenge,
   CoopState,
   HandScoreResult,
   HouseRules,
@@ -134,8 +135,14 @@ export interface Vulnerability {
  *       calls, and `loners` / `alone` on the trump-selection phase. The
  *       partner who sits out is `seatsInPlay` (v5). A v17 client would draw
  *       a lone hand with a seat that never plays, so it reloads.
+ *   v19: Under the Rose: a new game id; the `challenge` move; on the hand
+ *       views `hands` (every seat's cards, sent only when the hand is played
+ *       face up) and `challenges` (public). A sealed bid is null in `bids`
+ *       and in the bidding phase's own `bids` for every viewer but its owner
+ *       (`hiddenBids`, v12, now also set from the deal). A v18 client does
+ *       not know the game, so it reloads.
  */
-export const WIRE_VERSION = 18 as const;
+export const WIRE_VERSION = 19 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -275,6 +282,13 @@ export interface PlayerView {
   readonly discards?: SeatTuple<readonly Card[] | null>;
   /** Bid-by-discard: the premium (declare / reveal) that stood this hand, or null. */
   readonly premium?: PremiumBid | null;
+  /**
+   * Every seat's cards, sent only when the hand is played face up (Under the
+   * Rose, wire v19): the whole table is open, so this hides nothing.
+   */
+  readonly hands?: SeatTuple<readonly Card[]>;
+  /** The challenges of sealed bids made this hand (wire v19); public. */
+  readonly challenges?: readonly Challenge[];
   /** The exposed dummy seat (after the opening lead); null until then. */
   readonly dummySeat: SeatIndex | null;
   /**
@@ -367,6 +381,10 @@ export interface SpectatorView {
   readonly hiddenBids?: SeatTuple<boolean>;
   readonly discards?: SeatTuple<readonly Card[] | null>;
   readonly premium?: PremiumBid | null;
+  /** Every seat's cards, when the hand is played face up (wire v19). */
+  readonly hands?: SeatTuple<readonly Card[]>;
+  /** The challenges of sealed bids made this hand (wire v19); public. */
+  readonly challenges?: readonly Challenge[];
   readonly dummySeat: SeatIndex | null;
   readonly dummyHand: readonly Card[] | null;
   /** The completed auction — public to spectators too. Empty during the auction. */

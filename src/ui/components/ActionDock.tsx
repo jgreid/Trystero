@@ -20,6 +20,8 @@ const TrumpPicker = lazy(() => import('./TrumpPicker.js').then((m) => ({ default
 // Off the first-paint path: only a co-operative game has a briefing or a postcard.
 const Briefing = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.Briefing })));
 const PostcardInPlay = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.PostcardInPlay })));
+// Off the first-paint path too: only a game whose sealed bids may be called shows it.
+const CallPicker = lazy(() => import('./CallPicker.js').then((m) => ({ default: m.CallPicker })));
 const SeatOrders = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.SeatOrders })));
 
 type Names = readonly [string, string, string, string];
@@ -49,15 +51,23 @@ interface PhasePickersProps {
   readonly briefing?: { readonly live: boolean; readonly onClaim: (claim: Claim) => void; readonly onSignal: (card: Card | null) => void };
   /** Tap, then confirm (the card-play setting): an auction call is raised by the first tap and made by the second. */
   readonly confirm?: boolean;
+  /** Sealed bids (Under the Rose): the viewer is about to lead and may call one first. */
+  readonly challenge?: { readonly onChallenge: (target: SeatIndex, bid: number) => void };
 }
 
 /** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
-export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements, briefing, confirm = false }: PhasePickersProps) {
+export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements, briefing, confirm = false, challenge }: PhasePickersProps) {
   // The bids made so far, summed: shown with the picker unless some bid is secret (Ninety-Nine).
   const made = hand.bids.filter((b): b is number => b !== null);
   const spoken = made.length > 0 && !hand.hiddenBids?.some(Boolean) ? { sum: made.reduce((a, b) => a + b, 0), of: handCountsBySeat(hand)[viewerSeat] } : null;
   return (
     <>
+      {challenge && (
+        <Suspense fallback={null}>
+          {/* Keyed by the trick: a picker left open does not stay open at the next lead. */}
+          <CallPicker key={hand.completedTricks.length} def={def} hand={hand} viewerSeat={viewerSeat} playerNames={playerNames} onChallenge={challenge.onChallenge} />
+        </Suspense>
+      )}
       {briefing && hand.phase.kind === 'briefing' && (
         <Suspense fallback={null}>
           <Briefing def={def} hand={hand} viewerSeat={viewerSeat} playerNames={playerNames} live={briefing.live} onClaim={briefing.onClaim} onSignal={briefing.onSignal} />

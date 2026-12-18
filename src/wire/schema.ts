@@ -177,6 +177,14 @@ const moveSignalSchema = z.object({
   card: z.nullable(cardSchema),
 });
 
+// Under the Rose (wire v19): the seat about to lead names another seat's sealed bid.
+const moveChallengeSchema = z.object({
+  kind: z.literal('challenge'),
+  seat: seatIndexSchema,
+  target: seatIndexSchema,
+  bid: z.int().check(z.nonnegative(), z.maximum(63)),
+});
+
 const moveSchema = z.discriminatedUnion('kind', [
   moveBidSchema,
   moveCallSchema,
@@ -185,6 +193,7 @@ const moveSchema = z.discriminatedUnion('kind', [
   movePassSelectSchema,
   moveClaimSchema,
   moveSignalSchema,
+  moveChallengeSchema,
 ]);
 
 // ─── ClientMessage ──────────────────────────────────────────────────────────

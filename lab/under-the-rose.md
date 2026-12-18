@@ -1,9 +1,11 @@
 # Under the Rose: the paper test
 
-Under the Rose is a **proposed** game, not one at the table: an exact-bid
+Under the Rose is at the table since 5.0 (`src/games/underTheRose.ts`; the
+numbers for the game as built are at the foot of this page). What follows is
+the paper testing done before it was built, written when it was a proposal: an exact-bid
 trick game with every hand face up and every bid sealed, in which a player on
 lead may once a hand call another player's bid for a stake that shrinks each
-trick (rules: `src/modules/underTheRose.ts`). New games are frozen until 5.0.
+trick (rules: `src/modules/underTheRose.ts`).
 This page is the paper testing done before anything is built: first, **can a
 sealed bid be read from open play at about the right rate?**, and then
 **what should a call cost?**
@@ -223,3 +225,29 @@ npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.35,0.4
 npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.3,0.5 --stakes=steep   # flat, open
 npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.4 --margin=0.15       # 0.25; --disguise=0.15
 ```
+
+## The game as built (2026-12-18)
+
+`npm run lab -- underTheRose` (and `--seats=3`, `5`, `6`), recorded in
+`lab/baselines/underTheRose*.json`. Field: Tacticians (the Standard level).
+60 matches of seven hands a table size; ± is a 95 % interval.
+
+| Seats | Random's share (fair) | Expert's share (fair) | Same winner on every replay | Biggest seat edge | Plays that change the score |
+|---|---|---|---|---|---|
+| 3 | 12.4 % ± 4.1 (33.3) | 40.6 % ± 6.1 (33.3) | 28.3 % ± 8.1 | 3.7 % | 37.6 % ± 2.3 |
+| 4 | 5.2 % ± 2.7 (25.0) | 28.1 % ± 5.5 (25.0) | 10.0 % ± 5.4 | 3.0 % | 36.7 % ± 2.0 |
+| 5 | 2.0 % ± 1.7 (20.0) | 19.2 % ± 4.9 (20.0) | 13.3 % ± 6.1 | 4.3 % | 36.0 % ± 1.8 |
+| 6 | 3.2 % ± 2.2 (16.7) | 24.3 % ± 5.2 (16.7) | 5.0 % ± 3.9 | 2.9 % | 36.7 % ± 1.7 |
+
+Reading: play decides the hand far more than the deal (at four, the same
+seat wins every replay of a deal one time in ten), a careless player is
+punished hard, and the biggest seat edge is 3 to 4 points of share (the
+dealer at five seats; worth a look once people play). The Expert's
+edge over the Standard level by the hand is inside the interval at four and
+five seats; by whole matches at four it is 38.6 % ± 4.8 of 400 against an
+even 25 % (`lab/bot-experiments.md`). A third of plays are forced (seven
+cards, follow suit), and a third change the player's own score.
+
+What no bench can say is whether being called feels fair. Calls are frequent
+and usually right; that is the thing to watch at the table.
+

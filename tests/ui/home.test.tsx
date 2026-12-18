@@ -25,9 +25,9 @@ describe('gameTraits', () => {
   it('filters combine with AND', () => {
     const pick = (on: Parameters<typeof passesFilters>[1]) => GAME_ORDER.filter((id) => passesFilters(traits(id), on));
     expect(pick(new Set(['partners', 'bidding']))).toEqual(['spades', 'bridge', 'bridgeImps', 'fiveHundred', 'pitch', 'bidWhist', 'pinochle', 'rook']);
-    // Oh Hell, Hearts and Wizard play at three to six and The Muted Horn at three to five, so they answer to both size chips.
-    expect(pick(new Set(['three']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard', 'ninetyNine', 'blackMaria', 'skat', 'mutedHorn'].includes(id)));
-    expect(pick(new Set(['crowd']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard', 'mutedHorn'].includes(id)));
+    // Oh Hell, Hearts, Wizard and Under the Rose play at three to six and The Muted Horn at three to five, so they answer to both size chips.
+    expect(pick(new Set(['three']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard', 'ninetyNine', 'blackMaria', 'skat', 'mutedHorn', 'underTheRose'].includes(id)));
+    expect(pick(new Set(['crowd']))).toEqual(GAME_ORDER.filter((id) => ['ohHell', 'hearts', 'wizard', 'mutedHorn', 'underTheRose'].includes(id)));
     expect(pick(new Set())).toHaveLength(GAME_ORDER.length);
   });
 });
@@ -57,7 +57,7 @@ describe('the home screen', () => {
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
     expect(within(games).queryByRole('group', { name: 'Rook' })).toBeNull();
-    const door = within(games).getByRole('button', { name: /^The back room · 10 more games/ });
+    const door = within(games).getByRole('button', { name: /^The back room · 11 more games/ });
     expect(door.getAttribute('aria-expanded')).toBe('false');
     // A filter looks through the back room too, and the door stands down while it does.
     fireEvent.click(screen.getByRole('button', { name: 'Three players' }));
