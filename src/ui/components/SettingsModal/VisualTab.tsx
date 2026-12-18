@@ -104,8 +104,8 @@ export function VisualTab({
   readonly onChangeFourColour: (v: boolean) => void;
 }) {
   return (
-    // Rows 12 px apart: with the web fonts loaded (wider than a fallback face) the tab was 22 px past a phone's screen.
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+    // Rows 10 px apart: with the web fonts loaded (CI has them, a sandbox may not) the tab ran 10 to 22 px past a phone's screen.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
       {/* Comfort first (4.8): what a player with tired eyes opens this tab for. */}
       <Row label="Text size">
         <Choice options={[['standard', 'Standard'], ['large', 'Large'], ['largest', 'Largest']]} value={textSize} onChange={onChangeTextSize} />
@@ -124,7 +124,7 @@ export function VisualTab({
           pushed this tab past a phone's screen. The longer name is what a screen reader says. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.5rem' }}>
         <Switch label="Contrast" name="Stronger contrast: quiet text and thin lines at full strength" value={contrast} onChange={onChangeContrast} />
-        <Switch label="4-colour cards" name="Four-colour cards: clubs green and diamonds blue" value={fourColour} onChange={onChangeFourColour} />
+        <Switch label="4 colours" name="Four-colour cards: clubs green and diamonds blue" value={fourColour} onChange={onChangeFourColour} />
         <Switch label="Less motion" name="Reduce motion" value={reducedMotion} onChange={onChangeReducedMotion} />
         {/* Turning the sound on plays the tick once, so the player hears what they chose. */}
         <Switch
