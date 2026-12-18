@@ -44,6 +44,15 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   The rules bot leaves the whistle to the search, and plays a bundle and a
   turned-up letter plainly; a search bot plans for partners who play its
   rules. The marks and the card alone are not told apart by the bots.
+- **The daily hand (Hearts, Spades).** No friends board yet (the Bridge
+  board's is scored in IMPs; the hand's figure is tables beaten of eight, and
+  the Worker's `DailyLeague` would need a second scale). The field's eight
+  tables take about 15 seconds to play on a laptop, on the other-table worker
+  while the player plays; a hand played faster than that waits for them. The
+  field seats bots in the player's chair, so a deal where every bot is forced
+  the same way gives eight equal tables and little to beat. One hand only: a
+  three-hand set would steady the luck, and was left out to keep the day
+  short. Largest text and the five other looks were not checked on the page.
 - **The Muted Horn: the daily dispatch.** Its recorded picks
   (`PICKS`, `src/ui/data/hornDaily.ts`) end on 2028-12-18; past that the day's
   first deal is dealt unvetted, so extend the record before then

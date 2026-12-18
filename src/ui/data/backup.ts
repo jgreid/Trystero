@@ -124,6 +124,8 @@ export interface BackupSummary {
   readonly matchGame: string | null;
   readonly dailyDays: number;
   readonly dispatchDays: number;
+  /** Daily hands of Hearts and Spades played (the keys are data/dailyHand.ts's; not imported, so this file carries no game). */
+  readonly handDays: number;
 }
 
 const countKeys = (json: string | undefined): number => {
@@ -150,6 +152,7 @@ export function summarizeBackup(backup: Backup): BackupSummary {
     matchGame,
     dailyDays: countKeys(backup.keys[DAILY_RESULTS_KEY]),
     dispatchDays: countKeys(backup.keys[DISPATCH_RESULTS_KEY]),
+    handDays: countKeys(backup.keys['trystero:daily-hearts:results']) + countKeys(backup.keys['trystero:daily-spades:results']),
   };
 }
 

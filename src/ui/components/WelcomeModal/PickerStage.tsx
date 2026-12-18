@@ -33,8 +33,16 @@ export function dailyTileText(now: Date = new Date()): string {
   return s.current > 0 ? `${streakText(s)}, today's deal is waiting` : "Today's deal is waiting";
 }
 
-const DAILY_CLASS = 't-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-semibold';
-const DAILY_STYLE = { border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' } as const;
+const DAILY_CLASS = 't-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md text-sm font-semibold';
+const DAILY_STYLE = { minWidth: 0, paddingInline: '0.4rem', border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' } as const;
+
+/** The daily pages: the address, the button's word, and the link's whole name. */
+const DAILIES = [
+  ['?daily', 'Bridge', "Today's Bridge board"],
+  ['?daily=hearts', 'Hearts', "Today's Hearts hand"],
+  ['?daily=spades', 'Spades', "Today's Spades hand"],
+  ['?daily=horn', 'Muted Horn', "Today's Muted Horn lot"],
+] as const;
 
 export function PickerStage({
   onSelect,
@@ -91,22 +99,29 @@ export function PickerStage({
             ))}
           </div>
         )}
-        {!friends && (
-          <>
-          <a
-            href="?daily"
-            className={DAILY_CLASS}
-            style={DAILY_STYLE}
-          >
-            Today's <span className="t-who-x">&nbsp;Bridge</span>&nbsp;board
-            {dailyTileText() !== '' && <span className="t-who-x font-normal" style={{ color: 'var(--t-text-muted)' }}>&nbsp;· {dailyTileText()}</span>}
-          </a>
-          <a href="?daily=horn" className={DAILY_CLASS} style={DAILY_STYLE}>
-            Today's<span className="t-who-x">&nbsp;Muted Horn</span>&nbsp;lot
-          </a>
-          </>
-        )}
         </div>
+        {!friends && (
+          <div className="t-home-acts" style={{ alignItems: 'center' }}>
+          {/* Today's deals: one word and a short button each, so four fit where two stood. The streak is the Bridge board's (its own result card has the rest). */}
+          <span className="text-sm font-semibold" style={{ flex: 'none', color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }} aria-hidden="true">
+            Today
+          </span>
+          {DAILIES.map(([href, name, label]) => {
+            const tile = href === '?daily' ? dailyTileText() : '';
+            return (
+              <a key={href} href={href} className={DAILY_CLASS} style={DAILY_STYLE} aria-label={tile === '' ? label : `${label} · ${tile}`} title={tile === '' ? label : `${label} · ${tile}`}>
+                {name === 'Muted Horn' ? (
+                  <>
+                    <span className="t-who-x">Muted&nbsp;</span>Horn
+                  </>
+                ) : (
+                  name
+                )}
+              </a>
+            );
+          })}
+          </div>
+        )}
       </div>
       <GameLibrary onSelect={onSelect} />
 
