@@ -18,6 +18,7 @@ import {
   type Keeping,
 } from '../../data/backup.js';
 import { BUILD } from '../../data/diagnostics.js';
+import { REPO_URL } from '../../data/reportProblem.js';
 import { copyText } from '../../data/share.js';
 import { gameById } from '../../../games/index.js';
 import { Row } from './primitives.js';
@@ -238,6 +239,16 @@ export function ProgressTab({ reload = () => window.location.reload() }: { reado
           )}
         </Row>
       )}
+      {/* The short privacy note (4.8); docs/PRIVACY.md is the whole of it. */}
+      <Row label="Privacy">
+        <p className={`m-0 ${NOTE}`} style={noteStyle}>
+          No account, no ads, no tracking. Your progress lives in this browser. A friends’ table, a daily board and a note you choose to send go to
+          the server, and nothing else about your play does.{' '}
+          <a href={`${REPO_URL}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer" style={{ color: 'var(--t-gold-bright)', textDecoration: 'underline' }}>
+            The whole note
+          </a>
+        </p>
+      </Row>
     </div>
   );
 }

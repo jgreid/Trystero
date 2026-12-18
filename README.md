@@ -92,6 +92,7 @@ to run it locally. On Windows, start with
 - [`ROADMAP.md`](./ROADMAP.md): what is open. [`CHANGELOG.md`](./CHANGELOG.md): what changed and why.
 - [`STAGE3_PROTOCOL.md`](./STAGE3_PROTOCOL.md): the wire protocol and the trust model.
 - [`docs/TESTING.md`](./docs/TESTING.md): the tester kit. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md): operating a deployment.
+- [`docs/PRIVACY.md`](./docs/PRIVACY.md): what the app keeps and what reaches a server, in plain words.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`CLAUDE.md`](./CLAUDE.md): how to work in the repository and the conventions that matter.
 - [`lab/`](./lab/): Playtest Lab baselines and the log of bot experiments, kept and reverted.
 - [`docs/history/`](./docs/history/): finished plans and audits, for why something is the way it is.

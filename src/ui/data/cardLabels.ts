@@ -54,6 +54,18 @@ export const IS_RED: Readonly<Record<Suit, boolean>> = byFace(
   { diamonds: false, joker: false },
 );
 
+/**
+ * The ink of a card's face, on its cream ground: red and black, or with the
+ * four-colour pack (Settings → Visual, `<html data-deck="four">`) clubs green
+ * and diamonds blue. The two are variables that `applyComfort` (persistence.ts) sets on <html>, so the
+ * setting repaints every card with no render.
+ */
+export function cardInk(suit: Suit): string {
+  if (suit === 'clubs') return 'var(--t-ink-clubs, #111)';
+  if (suit === 'diamonds') return 'var(--t-ink-diamonds, #c8102e)';
+  return IS_RED[suit] ? '#c8102e' : '#111';
+}
+
 // Four-color suit palette. The two-color scheme (IS_RED) leaves ♣ and ♠ sharing
 // a single "black" color, and on small controls (the bid panel) they blur into
 // each other — hard to tell 2♠ from 2♣ at a glance. The four-color-deck

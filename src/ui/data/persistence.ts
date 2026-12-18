@@ -126,6 +126,16 @@ export interface SettingsSnapshot {
   /** The your-turn tick, the table's one sound (3.6): absent means off. */
   readonly sound?: boolean;
   /**
+   * Comfort (4.8), each absent at its default. `textSize` is a step up on the
+   * type scale the window already chose (styles/theme.css, `--t-type-user`);
+   * `contrast` draws the quieter text and the rules at full strength;
+   * `fourColour` gives each suit its own ink on the cards (clubs green,
+   * diamonds blue). All three go on <html> (`applyComfort`).
+   */
+  readonly textSize?: TextSize;
+  readonly contrast?: true;
+  readonly fourColour?: true;
+  /**
    * Anonymous error reports (4.6, data/errorReports.ts): absent means on;
    * `false` is the player's off switch (Settings → Network).
    */
@@ -143,6 +153,73 @@ export interface SettingsSnapshot {
 }
 
 export const BOTS_REVISION = 3;
+
+/** A step up in type from the size the window chose; the standard size is the absent setting. */
+export type TextSize = 'large' | 'largest';
+
+/**
+ * How far each step lifts the type scale the window chose (styles/theme.css,
+ * `--t-type`): on a tablet or wider, and on a phone, where a line is short
+ * and the hand must stay on the screen.
+ */
+export const TEXT_SIZE_FACTOR: Readonly<Record<TextSize, readonly [wide: number, phone: number]>> = { large: [1.12, 1.07], largest: [1.25, 1.14] };
+
+/**
+ * The comfort settings as CSS, keyed on <html>'s data attributes.
+ *
+ * Text size: one factor on the root font size, so everything set in rem
+ * follows. The decision pickers (the bid numbers, the auction box, the trump
+ * and pass pickers) are already the largest things on the table and are
+ * fitted to the felt, so their contents are zoomed back to the standard size:
+ * at Largest a bid picker otherwise ran off both edges of a phone. Cards are
+ * sized from the window, not from the type, and are left alone.
+ *
+ * Stronger contrast: the quieter text tones become the full text colour and
+ * each rule the next one up. It is set on every element, so a look or a panel
+ * that repaints `--t-text` for its own ground is followed there too.
+ *
+ * Four-colour cards: the two inks `cardInk` (cardLabels.ts) reads.
+ */
+const COMFORT_CSS = [
+  ...(['large', 'largest'] as const).map(
+    (size) =>
+      `html[data-type=${size}]{--t-user:${TEXT_SIZE_FACTOR[size][0]}}@media (max-width:767.98px){html[data-type=${size}]{--t-user:${TEXT_SIZE_FACTOR[size][1]}}}`,
+  ),
+  // The side column keeps its width, so the felt keeps the room its pickers were fitted to.
+  'html[data-type]{font-size:calc(100% * var(--t-type) * var(--t-user));--t-log-w:calc(18rem / var(--t-user))}',
+  'html[data-type] :is(.t-felt-trick,.t-dock-tray,.t-fan-dock) .rounded-xl:not(:has(.t-fan))>*{zoom:calc(1 / var(--t-user))}',
+  'html[data-contrast] *{--t-text-2:var(--t-text);--t-text-3:var(--t-text);--t-text-muted:var(--t-text);--t-border-soft:var(--t-border-mid);--t-border-mid:var(--t-border-strong)}',
+  'html[data-deck]{--t-ink-clubs:#0b6b2e;--t-ink-diamonds:#0a56b0}',
+].join('');
+
+/**
+ * The comfort settings on <html>: before the first paint (main.tsx) and
+ * whenever one changes (App). The rules ride in one <style> element written
+ * here, not in the stylesheet: they cost the first-paint CSS nothing, a
+ * player who never touches them never loads them, and they are in place with
+ * no flash. With no stronger-contrast setting saved, a device that asks for
+ * more contrast gets it.
+ */
+export function applyComfort(root: HTMLElement, s: Pick<SettingsSnapshot, 'textSize' | 'contrast' | 'fourColour'> | undefined, prefersMore = false): void {
+  const set = (key: 'type' | 'contrast' | 'deck', value: string | undefined): void => {
+    if (value === undefined) delete root.dataset[key];
+    else root.dataset[key] = value;
+  };
+  set('type', s?.textSize);
+  set('contrast', s?.contrast === true || prefersMore ? 'more' : undefined);
+  set('deck', s?.fourColour === true ? 'four' : undefined);
+  const doc = root.ownerDocument;
+  const sheet = doc.getElementById('t-comfort');
+  const wanted = root.dataset.type !== undefined || root.dataset.contrast !== undefined || root.dataset.deck !== undefined;
+  if (wanted && !sheet) {
+    const el = doc.createElement('style');
+    el.id = 't-comfort';
+    el.textContent = COMFORT_CSS;
+    doc.head.appendChild(el);
+  } else if (!wanted) {
+    sheet?.remove();
+  }
+}
 
 /** Interface density (3.1 redesign): how much the table explains. Independent of bot strength. */
 export type Density = 'learn' | 'play' | 'expert';
@@ -459,7 +536,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, errorReports: rawErrorReports, guide: rawGuide, bots: _bots, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, textSize: rawTextSize, contrast: rawContrast, fourColour: rawFourColour, errorReports: rawErrorReports, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   const tableSize = sanitizeTableSize(rawTableSize);
@@ -489,6 +566,9 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(rawCardPlay === 'confirm' || rawCardPlay === 'tap' ? { cardPlay: rawCardPlay } : {}),
     ...(rawLook !== 'parlor' && LOOKS.includes(rawLook as Look) ? { look: rawLook as Look } : {}),
     ...(rawSound === true ? { sound: true } : {}),
+    ...(rawTextSize === 'large' || rawTextSize === 'largest' ? { textSize: rawTextSize } : {}),
+    ...(rawContrast === true ? { contrast: true as const } : {}),
+    ...(rawFourColour === true ? { fourColour: true as const } : {}),
     ...(rawErrorReports === false ? { errorReports: false } : {}),
     ...(isObject(rawGuide) && typeof rawGuide.game === 'string' && gameById(rawGuide.game) !== null && typeof rawGuide.left === 'number' && rawGuide.left >= 1
       ? { guide: { game: rawGuide.game, left: Math.floor(rawGuide.left) } }

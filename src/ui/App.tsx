@@ -25,7 +25,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
 import { parseInviteHash, type InvitePayload } from './data/inviteLink.js';
-import { sizedDef, snapshotFits, stagePlace, withGameSwitch, withStageAt, withStageCleared, withTableSize, type MatchSnapshot } from './data/persistence.js';
+import { applyComfort, sizedDef, snapshotFits, stagePlace, withGameSwitch, withStageAt, withStageCleared, withTableSize, type MatchSnapshot } from './data/persistence.js';
 import { formatDiagnostics } from './data/diagnostics.js';
 import { bridgeEngineSummary } from './data/botRunner.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
@@ -136,6 +136,10 @@ export function App() {
     if (settings.reducedMotion) root.classList.add('reduce-motion');
     else root.classList.remove('reduce-motion');
   }, [settings.reducedMotion]);
+  // Comfort (4.8): the type step, stronger contrast, the four-colour pack.
+  useEffect(() => {
+    applyComfort(document.documentElement, settings, typeof window.matchMedia === 'function' && window.matchMedia('(prefers-contrast: more)').matches);
+  }, [settings.textSize, settings.contrast, settings.fourColour]); // eslint-disable-line react-hooks/exhaustive-deps
   // The table's look: <html data-look>, and the looks' stylesheet the first
   // time one other than the standing table is chosen (a lazy chunk).
   useEffect(() => {
@@ -642,6 +646,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const phasePickersEl = (): ReactElement => (
     <PhasePickers
       def={def}
+      confirm={confirm}
       hand={hand}
       viewerSeat={viewerSeat}
       playerNames={playerNames}

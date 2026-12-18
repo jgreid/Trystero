@@ -318,6 +318,7 @@ function DailyTable(props: DailyTableProps) {
   // The decision tray (3.1 redesign): on the felt at lg and above, above the hand below it.
   const pickers = (
     <PhasePickers
+      confirm={coarse}
       def={bridge}
       hand={hand}
       viewerSeat={VIEWER}

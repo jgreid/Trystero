@@ -93,7 +93,8 @@ const BUDGETS: readonly Budget[] = [
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.
-  { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6, description: 'Settings modal (lazy)' },
+  // 5.9 before the comfort settings (4.8: a text size, stronger contrast, four-colour cards on the Visual tab), 6.06 with them: 6 → 6.4.
+  { pattern: /^SettingsModal-.*\.js$/, maxKbGz: 6.4, description: 'Settings modal (lazy)' },
   // The hand summary (the scores table, the hand story, the recap): ~6 KB gz
   // when it was split out of the main chunk (2026-12-07), which went from 66.1
   // to 60 KB. Loaded when the first hand ends.
