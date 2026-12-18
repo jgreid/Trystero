@@ -268,8 +268,11 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       if (move.blind === 'declare') return { act: 'Bid blind', why: 'Your side is far behind: the big bonus is worth the gamble.', kind: 'blind' };
       const strong = strongCards(def, hand, seat);
       const trumps = hand.hands[seat].filter((c) => c.suit === hand.trump.suit).length;
-      const why =
-        move.bid === 0
+      const why = hand.openHands
+        ? move.bid === 0
+          ? 'The coach has looked at every hand: no card of yours is sure to win a trick.'
+          : `The coach has looked at every hand: it counts ${move.bid} ${move.bid === 1 ? 'trick' : 'tricks'} for you.`
+        : move.bid === 0
           ? strong.length > 0
             ? `Even ${cardList(strong)} may not win here: the coach promises nothing.`
             : 'No card here is likely to take a trick.'
@@ -294,6 +297,8 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       return { act: 'Take this order', why: '', kind: 'claim' };
     case 'signal':
       return { act: move.card ? `Show ${cardName(move.card)}` : 'Keep your signal', why: '', kind: 'signal' };
+    case 'challenge':
+      return { act: `Call their bid: ${move.bid}`, why: 'Their play so far fits that number best.', kind: 'challenge' };
     case 'passSelect': {
       const discard = hand.phase.kind === 'passing' && hand.phase.pass.direction === 'discard';
       // In a game of penalty cards the lesson says to pass the high ones: a pass that does is the plain case.

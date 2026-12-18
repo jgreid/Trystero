@@ -23,7 +23,7 @@
 
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import { chooseMoveForPhase, legalizeBotMove } from '../src/core/botMove.js';
-import { playingSeats, recommendedBot, teamOf } from '../src/core/types.js';
+import { coachBot, playingSeats, teamOf } from '../src/core/types.js';
 import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
 import { BOTS } from '../src/bots/index.js';
 import { prepareBots } from '../src/bots/types.js';
@@ -43,7 +43,7 @@ interface Trial {
 }
 
 function tryDeal(def: GameDef, gameId: GameId, seed: number, suitBid = false): Trial | null {
-  const bot = BOTS[recommendedBot(def)]!;
+  const bot = BOTS[coachBot(def)]!;
   const rngs = [0, 1, 2, 3].map((i) => mulberry32(seed + 1000 + i));
   let hand: HandState = dealHand(def, makeMatch(def), mulberry32(seed));
   const kinds = new Set<string>();
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   const ids = (named.length > 0 ? named : Object.keys(GAMES)) as GameId[];
   for (const id of ids) {
     const def = GAMES[id];
-    await prepareBots([BOTS[recommendedBot(def)]!], def);
+    await prepareBots([BOTS[coachBot(def)]!], def);
     // Bridge's Strategist solves layouts for every card: fewer deals in the same time.
     const n = def.botHints.useDoubleDummy ? Math.min(tries, 40) : tries;
     let best: Trial | null = null;

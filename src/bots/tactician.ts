@@ -47,7 +47,7 @@ import { legalTrumpCalls } from '../modules/trumpSelection.js';
 import { moonCard, moonDefenceCard } from './moon.js';
 import { prizeKeepers, prizePass, prizePlay } from './prize.js';
 import { penaltyAvoidanceCard, penaltyAvoidancePass } from './penaltyAvoidance.js';
-import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, ordersPlay, ordersPostcard, ordersTake, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits, rookCall, rookCard, rookTrumpCall, skatCall, skatCard, skatTrumpCall } from './botKits.js';
+import { bidWhistCall, bidWhistTrumpCall, bridgeCall, exactBidChoose, fiveHundredCall, fiveHundredDiscard, heuristicDiscard, misereCard, sealedBid, sealedChallenge, sealedPlay, ordersPlay, ordersPostcard, ordersTake, pinochleCall, pinochleCard, pinochlePass, pinochleTrumpCall, pitchCall, pitchCard, prepareBotKits, rookCall, rookCard, rookTrumpCall, skatCall, skatCard, skatTrumpCall } from './botKits.js';
 import { computeTableMemory, voidCount } from '../modules/memory.js';
 import { partnershipStatus } from './partnership.js';
 import { determineWinner, wouldWin } from '../modules/trickWinner.js';
@@ -336,6 +336,8 @@ function heuristicCard(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS
   if (legal.length === 1) return legal[0]!;
   // A co-operative game is played to its orders, by its kit.
   if (def.coop) return ordersPlay(ctx, legal);
+  // Sealed bids read from open play (Under the Rose): its kit's search.
+  if (def.challenge) return sealedPlay(ctx, legal, 1);
   const mem = computeTableMemory(state, rankingOf(def, state));
   switch (def.botHints.tacticianStyle) {
     case 'suitPointsSecond':
@@ -433,6 +435,7 @@ function pickBidTable(def: GameDef): BidTable {
 
 export function tacticianBid(ctx: BotContext, opts: TacticianOptions = DEFAULT_OPTIONS): number {
   const { state, def, seat } = ctx;
+  if (def.challenge) return sealedBid(ctx, 1);
   const hand = state.hands[seat] ?? [];
   const trumpSuit = state.trump.suit;
   const t = pickBidTable(def);
@@ -721,6 +724,7 @@ export function makeTactician(opts: TacticianOptions): BotStrategy {
     chooseTrumpCall: tacticianTrumpCall,
     chooseClaim: (ctx) => ordersTake(ctx),
     chooseSignal: ordersPostcard,
+    chooseChallenge: (ctx) => sealedChallenge(ctx, 1),
     prepare: prepareBotKits,
   };
 }

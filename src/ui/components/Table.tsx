@@ -190,6 +190,7 @@ export function Table({
   const bidFlags = (s: SeatIndex) => ({
     ...(secret(s) ? { hidden: true } : {}),
     ...(hand.premium?.seat === s ? { premium: hand.premium.kind } : {}),
+    ...(hand.challenges?.some((c) => c.target === s) ? { calls: hand.challenges.filter((c) => c.target === s) } : {}),
   });
   const shownBids = hand.hiddenBids ? bids.map((b, s) => (secret(s as SeatIndex) ? null : b)) : bids;
 
@@ -279,7 +280,8 @@ export function Table({
   // first trick is in (the score column keeps the list after that).
   const showing = hand.melds !== undefined && hand.completedTricks.length === 0 && hand.phase.kind === 'playing';
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
-    showAllHands && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : showing ? hand.melds![seat].cards : null;
+    // A hand played face up (Under the Rose): every seat's cards lie open, for everyone, all hand.
+    (showAllHands || hand.openHands) && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : showing ? hand.melds![seat].cards : null;
 
   const cardButton = (seat: SeatIndex): ReactNode => {
     const l = bidCards?.label(seat) ?? null;
@@ -388,6 +390,7 @@ export function Table({
               position={position}
               speech={seatSpeech[s] ?? null}
               revealCards={revealFor(s)}
+              {...(hand.openHands ? { openHand: true } : {})}
               {...presenceAt(s)}
               out={isOut(s)}
               exposed={dummyAt(s)}
@@ -410,6 +413,7 @@ export function Table({
           position="west"
           speech={seatSpeech[seatAt.west] ?? null}
           revealCards={revealFor(seatAt.west)}
+          {...(hand.openHands ? { openHand: true } : {})}
           {...presenceAt(seatAt.west)}
           out={isOut(seatAt.west)}
           exposed={dummyAt(seatAt.west)}
@@ -447,6 +451,7 @@ export function Table({
           position="east"
           speech={seatSpeech[seatAt.east] ?? null}
           revealCards={revealFor(seatAt.east)}
+          {...(hand.openHands ? { openHand: true } : {})}
           {...presenceAt(seatAt.east)}
           out={isOut(seatAt.east)}
           exposed={dummyAt(seatAt.east)}
@@ -549,6 +554,7 @@ function SeatSlot({
   speech,
   revealCards,
   revealWord = 'hand',
+  openHand = false,
   presence,
   out,
   exposed,
@@ -574,6 +580,8 @@ function SeatSlot({
   readonly revealCards: readonly Card[] | null;
   /** What the revealed cards are: the whole hand, or the meld a Pinochle seat shows. */
   readonly revealWord?: 'hand' | 'meld';
+  /** The cards are this seat's hand in a game played face up: they are read all hand, so drawn larger. */
+  readonly openHand?: boolean;
   readonly presence?: SeatPresence;
 }) {
   const meta = STRATEGY_META[strategyId];
@@ -597,9 +605,9 @@ function SeatSlot({
       />
       {revealCards !== null && revealCards.length > 0 && (
         <div
-          className="mt-1 flex flex-wrap justify-center pl-2"
+          className={`mt-1 flex flex-wrap justify-center pl-2${openHand ? ' t-open-hand' : ''}`}
           role="group"
-          aria-label={`${playerNames[seat]}'s ${revealWord} (revealed): ${revealCards.length} cards`}
+          aria-label={`${playerNames[seat]}'s ${revealWord}${openHand ? '' : ' (revealed)'}: ${revealCards.length} cards`}
         >
           {sortHandForDisplay(revealCards, revealWord === 'meld').map((card) => (
             <MiniCard key={card.id} card={card} />

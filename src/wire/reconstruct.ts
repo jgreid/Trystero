@@ -89,6 +89,8 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     ...(view.hiddenBids !== undefined ? { hiddenBids: view.hiddenBids } : {}),
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),
+    ...(view.hands !== undefined ? { openHands: true as const } : {}),
+    ...(view.challenges !== undefined ? { challenges: view.challenges } : {}),
     vulnerability: view.vulnerability,
     ...declarerVulnerableFields(view.contract, view.vulnerability),
   };
@@ -166,12 +168,15 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   // Own hand is verbatim; the exposed dummy's hand is the REAL cards (so a
   // declarer's bot can pick legally from it); every other seat is placeholders.
   const handFor = (s: SeatIndex): readonly Card[] => {
+    // A hand played face up: every seat's cards are real.
+    if (view.hands) return view.hands[s];
     if (s === seat) return view.hand;
     if (view.dummySeat === s && view.dummyHand) return view.dummyHand;
     return fill(view.handSizes[s]);
   };
   const realSeats = new Set<SeatIndex>([seat]);
   if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
+  if (view.hands) view.hands.forEach((_, s) => realSeats.add(s as SeatIndex));
   const hands = seatFlippedCard(mapSeats(view.handSizes, (_, s) => handFor(s)), view, realSeats);
   return {
     ...commonReconstructFields(view),
@@ -196,9 +201,10 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     Array.from({ length: size }, () => placeholderCard(next++));
   // Spectators see the exposed dummy's real cards (public after the opening lead).
   const handFor = (s: SeatIndex): readonly Card[] =>
-    view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
+    view.hands ? view.hands[s] : view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
   const realSeats = new Set<SeatIndex>();
   if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
+  if (view.hands) view.hands.forEach((_, s) => realSeats.add(s as SeatIndex));
   const specHands = seatFlippedCard(mapSeats(view.handSizes, (_, s) => handFor(s)), view, realSeats);
   let phase: HandPhase;
   switch (view.phase.kind) {

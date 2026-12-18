@@ -2,7 +2,7 @@
 
 > *"It's the only thing they leave us, the right to imagine."* — Pynchon, *The Crying of Lot 49*
 
-A cardroom for trick-taking games. Twenty-three games, from Whist (1742) to
+A cardroom for trick-taking games. Twenty-four games, from Whist (1742) to
 Contract Bridge, playable in the browser against bots of several strengths or
 with friends over an invite link. Underneath is a platform: a TypeScript engine
 that knows nothing about any particular game, a React UI, a server-authoritative
@@ -36,6 +36,7 @@ characters and the muted post horn is the logo.
 | Ninety-Nine | 3 | Your discard is your bid. |
 | Skat | 3 | One against two, and the bidding is a dare. |
 | The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 49 lots in seven circuits. |
+| Under the Rose | 3–6 | Every hand face up, every bid sealed: read a bid from the play and call it for a stake. Our own. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |
@@ -189,6 +190,8 @@ src/
 │   ├── mutedHorn.ts    — The Muted Horn: co-operative (`GameDef.coop`), 40 cards with four Horns as trumps,
 │   │                     a briefing of claims and postcards, a sitting of lots (`mutedHornLots.ts`: the 49
 │   │                     lots of seven circuits and each one's postcard rule); house rules: Beginner, Expert
+│   ├── underTheRose.ts — Under the Rose: every hand open (`GameDef.openHands`), every bid sealed
+│   │                     (`BiddingProtocol.sealed`), and the call (`GameDef.challenge`, the `challenge` move)
 │   ├── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
 │                         (`GameDef.meld`), follow / head / trump; house rules: no passing, only trumps
 │   │                     must be beaten, the 11-10-4-3-2 count
@@ -236,8 +239,10 @@ src/
 │   │                      the search that plays each choice out with those rules in every chair
 │   ├── mutedHornSolver.ts — The Muted Horn with every hand open: is any clearing line left? The search bots ask
 │   │                      it of each deal they imagine; bench/muted-horn-ceiling.ts asks it of whole deals
-│   ├── rosePlay.ts, roseReader.ts — Under the Rose (a proposal, not at the table): the paper test's player and
-│   │                      reader, for bench/under-the-rose.ts and bench/under-the-rose-price.ts
+│   ├── roseBot.ts       — Under the Rose at the table: the bid, the card and the call at three levels, from a
+│   │                      public belief about every sealed bid (nothing a spectator could not see)
+│   ├── rosePlay.ts, roseReader.ts — its fast player and bid reader, which the paper tests
+│   │                      (bench/under-the-rose.ts, bench/under-the-rose-price.ts) and roseBot.ts share
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
 │   │                      (bench/pinochle-calibrate.ts), the suit to name, the four cards to pass, card play
 │   ├── rookBot.ts       — Rook: the bid from a fitted model of the counters a hand takes
@@ -369,7 +374,7 @@ npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local i
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
 npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted Horn: clear rate per lot (lab/muted-horn.md)
 npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and its ceiling: deals with a clearing line, hands open
-npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose, a proposed game: can a sealed bid be read? (lab/under-the-rose.md)
+npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose: can a sealed bid be read? (lab/under-the-rose.md)
 npx tsx bench/under-the-rose-price.ts --deals=200 --rule=seat1   # ... and what should a call cost?
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)

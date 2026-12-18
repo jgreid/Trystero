@@ -10,11 +10,10 @@
 // The stake is the number of tricks still to play. Exactly your bid scores 10
 // and a point a trick; a miss scores nothing.
 //
-// This is NOT a game at the table. No GameDef uses it, the engine and the wire
-// know nothing of it, and new games are frozen until 5.0. It exists for the
-// paper tests (bench/under-the-rose*.ts, lab/under-the-rose.md), which ask
-// whether a sealed bid can be read from open play before anything is built.
-// Every number here is a first guess the bench is there to tune.
+// The game at the table is src/games/underTheRose.ts, which takes its stake
+// and its score from here; the deal below is the paper tests' own
+// (bench/under-the-rose*.ts, lab/under-the-rose.md), which asked whether a
+// sealed bid can be read from open play before anything was built.
 
 import type { Card, PRNG } from '../core/types.js';
 import { buildDeck, STANDARD_52 } from './deck.js';

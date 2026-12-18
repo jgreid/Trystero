@@ -64,6 +64,10 @@ checked against are listed on that game's Rules tab
   [parlettgames.uk](https://parlettgames.uk/oricards/ninety9.html)).
 - **Sloppy Seconds** follows the rules contributed to pagat.com's invented
   games by Peter Schell.
+- **Under the Rose** was written for Trystero in 2026: its rules and every
+  word of its text are original. It stands on the old family of exact-bid
+  games (Oh Hell and its kin); the sealed bid read from open hands, and the
+  call, are its own.
 - **The Muted Horn** was written for Trystero in 2026: its pack, orders, lots
   and every word of its text are original. It belongs to the family of
   co-operative trick-taking games that The Crew (Thomas Sing; KOSMOS, 2019)

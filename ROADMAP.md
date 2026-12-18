@@ -8,12 +8,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Rules and variants
 
-- **Under the Rose (a proposal; new games are frozen until 5.0).** An
-  exact-bid game with open hands and sealed bids. Two paper tests
-  (`lab/under-the-rose.md`) say bids can be read, and that the call works
-  when the stake passes between the two players (the seat read pays a right
-  call). Next, when the freeze lifts: the engine seams and the game in the
-  text seat, to find out whether people enjoy it.
+- **Under the Rose: what only play can say.** The game is at the table (the
+  back room). The paper tests found calls frequent and usually right, which
+  could feel like a tax on being readable: watch what players say before
+  touching the stake. Not built: "how you were read" after a hand (the
+  table's belief about your bid, trick by trick) and a daily hand. On a phone the
+  guided hand's first bid stands where the other seats' cards were (the coach
+  counts them for you), and the open call picker covers the side seats'
+  cards; close it to look again.
 - **The Muted Horn: what the table still lacks.** A friends' table always
   starts at lot 1 (the stage a table has reached is kept in the browser, not
   in the room). The dead letter (three players) is shown at the briefing and

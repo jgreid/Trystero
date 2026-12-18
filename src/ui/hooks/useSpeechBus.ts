@@ -69,7 +69,7 @@ export function useSpeechBus({
         if (line) setSpeechFor(seat, line);
         return;
       }
-      if (move.kind === 'call' || move.kind === 'trumpCall' || move.kind === 'claim' || move.kind === 'signal') {
+      if (move.kind === 'call' || move.kind === 'trumpCall' || move.kind === 'claim' || move.kind === 'signal' || move.kind === 'challenge') {
         // Auction and trump-selection calls get no bot chatter in v1 (cosmetic; can add lines later).
         return;
       }

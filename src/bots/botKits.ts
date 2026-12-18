@@ -42,6 +42,7 @@ import type * as Pinochle from './pinochleBot.js';
 import type * as Rook from './rookBot.js';
 import type * as Skat from './skatBot.js';
 import type * as Orders from './mutedHornBot.js';
+import type * as Rose from './roseBot.js';
 
 interface Kits {
   readonly bridgeBidding: typeof BridgeBidding;
@@ -53,6 +54,7 @@ interface Kits {
   readonly rook: typeof Rook;
   readonly skat: typeof Skat;
   readonly orders: typeof Orders;
+  readonly rose: typeof Rose;
 }
 
 export type BotKitName = keyof Kits;
@@ -67,9 +69,10 @@ const IMPORTERS: { readonly [K in BotKitName]: () => Promise<Kits[K]> } = {
   rook: () => import('./rookBot.js'),
   skat: () => import('./skatBot.js'),
   orders: () => import('./mutedHornBot.js'),
+  rose: () => import('./roseBot.js'),
 };
 
-export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat', 'orders'];
+export const BOT_KIT_NAMES: readonly BotKitName[] = ['bridgeBidding', 'fiveHundred', 'bidByDiscard', 'pitch', 'bidWhist', 'pinochle', 'rook', 'skat', 'orders', 'rose'];
 
 const loaded: { -readonly [K in BotKitName]?: Kits[K] } = {};
 const pending: { -readonly [K in BotKitName]?: Promise<Kits[K]> } = {};
@@ -86,6 +89,8 @@ export function botKitsFor(def: GameDef): readonly BotKitName[] {
   }
   // A co-operative game's orders (The Muted Horn): the card, the claim and the postcard.
   if (def.coop) kits.push('orders');
+  // Sealed bids that may be challenged (Under the Rose): the reader, and the bid, card and call it informs.
+  if (def.challenge) kits.push('rose');
   if (def.passing?.bidOf !== undefined || def.botHints.tacticianStyle === 'exactBid') kits.push('bidByDiscard');
   return kits;
 }
@@ -342,6 +347,24 @@ export function ordersTake(ctx: BotContext, samples = 0): { readonly task: numbe
 /** A co-operative game's signal: the kit's, or none while it loads. */
 export function ordersPostcard(ctx: BotContext): Card | null {
   return botKit('orders')?.ordersSignal(ctx.def, ctx.state, ctx.seat) ?? null;
+}
+
+/**
+ * A game of sealed bids read from open play (Under the Rose): the bid to
+ * seal. `level` is the chair's skill (bots/roseBot.ts). Nought while the kit loads.
+ */
+export function sealedBid(ctx: BotContext, level: 0 | 1 | 2): number {
+  return botKit('rose')?.roseBid(ctx, level) ?? 0;
+}
+
+/** Sealed bids: the card. The first legal card while the kit loads. */
+export function sealedPlay(ctx: BotContext, legal: readonly Card[], level: 0 | 1 | 2): Card {
+  return botKit('rose')?.rosePlay(ctx, legal, level) ?? legal[0]!;
+}
+
+/** Sealed bids: the call to make at this lead, or null. */
+export function sealedChallenge(ctx: BotContext, level: 0 | 1 | 2): { readonly target: SeatIndex; readonly bid: number } | null {
+  return botKit('rose')?.roseChallenge(ctx, level) ?? null;
 }
 
 /** Bid-by-discard: the heuristic discard (Tactician, Specialist). */

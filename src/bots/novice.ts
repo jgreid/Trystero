@@ -23,6 +23,7 @@
 
 import { rankingOf, type Card } from '../core/types.js';
 import { wouldWin } from '../modules/trickWinner.js';
+import { sealedPlay } from './botKits.js';
 import { avoidancePenalty, tacticianBot } from './tactician.js';
 import type { BotContext, BotStrategy } from './types.js';
 
@@ -34,6 +35,8 @@ function noviceChooseCard(ctx: BotContext): Card {
   // In a co-operative game a partner who ignores the orders loses every lot for the table
   // (lab/muted-horn.md): the Novice plays the orders' rules there, as the Tactician does.
   if (def.coop) return tacticianBot.chooseCard(ctx);
+  // Under the Rose: it plays toward its number by rule, reads nobody and never calls.
+  if (def.challenge) return sealedPlay(ctx, legal, 0);
   const trump = state.trump.suit;
   const ranking = rankingOf(def, state);
   const rv = (c: Card): number => ranking.rankValue(c, trump);

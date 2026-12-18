@@ -42,7 +42,8 @@ export function trickRace(def: GameDef, hand: HandState, viewerSeat: SeatIndex, 
     cardRace && contract ? [[contract.declarer], seats.filter((s) => s !== contract.declarer)] : (def.partnerships ?? seats.map((s) => [s]));
   const sideOf = (s: SeatIndex): number => sides.findIndex((side) => side.includes(s));
   const mySide = sideOf(viewerSeat);
-  const bids = hand.bids;
+  // A sealed bid that is not the viewer's own is not a number the chart may draw.
+  const bids = hand.bids.map((b, s) => (hand.hiddenBids?.[s] === true && s !== viewerSeat ? null : b));
   const noBids = bids.every((b) => b === null);
   // A penalty game: low score wins and nobody named a number of tricks.
   const points = cardRace !== null || (def.lowScoreWins === true && contract === null && noBids);

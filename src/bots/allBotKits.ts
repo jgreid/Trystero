@@ -15,5 +15,6 @@ import * as pinochle from './pinochleBot.js';
 import * as rook from './rookBot.js';
 import * as skat from './skatBot.js';
 import * as orders from './mutedHornBot.js';
+import * as rose from './roseBot.js';
 
-registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, pitch, bidWhist, pinochle, rook, skat, orders });
+registerBotKits({ bridgeBidding, fiveHundred, bidByDiscard, pitch, bidWhist, pinochle, rook, skat, orders, rose });

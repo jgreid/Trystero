@@ -23,7 +23,7 @@
 // instead of freezing the table.
 
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, Premium, PRNG, SeatIndex, TrumpCall } from './types.js';
-import { auctionPairs, fallbackBid, maySignal, teamOf } from './types.js';
+import { auctionPairs, challengeOpen, fallbackBid, mapSeats, maySignal, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { fallbackTrumpCall } from '../modules/trumpSelection.js';
@@ -56,6 +56,26 @@ export interface MoveChooser {
   readonly chooseTrumpCall?: (ctx: MoveContext) => TrumpCall;
   readonly chooseClaim?: (ctx: MoveContext) => { readonly task: number; readonly value?: number };
   readonly chooseSignal?: (ctx: MoveContext) => Card | null;
+  readonly chooseChallenge?: (ctx: MoveContext) => { readonly target: SeatIndex; readonly bid: number } | null;
+}
+
+/**
+ * The hand as `seat` may know it where bids are sealed: every other seat's
+ * bid still under seal is blanked, on the hand and in the bidding phase's own
+ * copy. Drivers that hold the whole hand (the local table, the Lab, the text
+ * seat) hand a bot this, so no bot can read a sealed bid even by mistake; a
+ * state rebuilt from a wire view is blank there already. The same hand back
+ * when no bid is sealed.
+ */
+export function sealedFor(state: HandState, seat: SeatIndex): HandState {
+  const hidden = state.hiddenBids;
+  if (!hidden) return state;
+  const mask = (bids: HandState['bids']): HandState['bids'] => mapSeats(bids, (b, s) => (s !== seat && hidden[s] ? null : b));
+  return {
+    ...state,
+    bids: mask(state.bids),
+    ...(state.phase.kind === 'bidding' ? { phase: { ...state.phase, bids: mask(state.phase.bids) } } : {}),
+  };
 }
 
 /**
@@ -103,11 +123,14 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
  *   - no `choosePass`: the first `passSize` cards of the hand;
  *   - no `chooseDiscard` (bid-by-discard): `choosePass`, without a premium;
  *   - no `chooseClaim` (co-operative briefing): the first open task;
- *   - no `chooseSignal`: the signal is held, and never sent.
+ *   - no `chooseSignal`: the signal is held, and never sent;
+ *   - no `chooseChallenge` (sealed bids): no bid is ever called.
  * The bot's own choice is NOT validated here: drivers pass it through
  * `legalizeBotMove` / `applyBotMoveWithFallback`. May throw (the bot's code).
  */
-export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | null {
+export function chooseMoveForPhase(bot: MoveChooser, given: MoveContext): Move | null {
+  // Sealed bids stay sealed from the bots, whoever drives them.
+  const ctx: MoveContext = given.state.hiddenBids ? { ...given, state: sealedFor(given.state, given.seat) } : given;
   const { state, def, seat } = ctx;
   switch (state.phase.kind) {
     case 'bidding': {
@@ -149,6 +172,11 @@ export function chooseMoveForPhase(bot: MoveChooser, ctx: MoveContext): Move | n
       if (bot.chooseSignal && state.coop && maySignal(state.coop, seat)) {
         const card = bot.chooseSignal(ctx);
         if (card) return { kind: 'signal', seat, card };
+      }
+      // A seat about to lead may challenge a sealed bid first; it then leads.
+      if (bot.chooseChallenge && challengeOpen(def, state, seat)) {
+        const call = bot.chooseChallenge(ctx);
+        if (call) return { kind: 'challenge', seat, target: call.target, bid: call.bid };
       }
       return { kind: 'play', seat, card: bot.chooseCard(ctx) };
     }
