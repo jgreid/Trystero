@@ -7,6 +7,9 @@
 //     and the follow-suit rule;
 //   - no peeking: a seat is handed its own bid and the public belief, so what
 //     it plays must not change when the other seats' sealed bids do;
+//   - live calls (the second paper test): a seat calls at most once and never
+//     at a trick with no stake, a broken seal is not called again, and the
+//     points move as the rule says (between the two seats, or from the bank);
 //   - the reader is a belief (weights that sum to one), a forced card tells it
 //     nothing, and over a fixed set of deals play moves weight toward the
 //     true bid.
@@ -15,7 +18,7 @@ import { mulberry32 } from '../src/modules/prng.js';
 import { determineWinner } from '../src/modules/trickWinner.js';
 import { dealRose, roseScore, roseStake } from '../src/modules/underTheRose.js';
 import { ROSE_SUITS, cloneRose, roseBids, roseCard, roseLegal, rosePlayCard, rosePos, type RosePos } from '../src/bots/rosePlay.js';
-import { ROSE_DEFAULTS, observe, playRoseHand, rosePrior, strayBid } from '../src/bots/roseReader.js';
+import { ROSE_DEFAULTS, observe, playRoseHand, rosePrior, strayBid, type RoseCallRule } from '../src/bots/roseReader.js';
 import type { Card, SeatIndex } from '../src/core/types.js';
 
 const table = (seed: number, seats = 4, cards = 7): { pos: RosePos; hands: readonly (readonly Card[])[]; trump: Card['suit'] } => {
@@ -166,5 +169,59 @@ describe('Under the Rose: the reader', () => {
     }
     // The bench puts these at about 0.40 and 0.64 a seat; a margin of 0.1 a seat leaves room for the sample.
     expect(after / 160).toBeGreaterThan(before / 160 + 0.1);
+  });
+});
+
+describe('Under the Rose: calls that are really made', () => {
+  const STAKES = [0, 6, 5, 4, 3, 2, 1];
+  const hands = (rule: RoseCallRule): ReturnType<typeof playRoseHand>[] =>
+    Array.from({ length: 40 }, (_, i) => {
+      const seed = i + 1;
+      const { pos } = table(seed);
+      const bids = roseBids(pos, 12, mulberry32(seed), 0.1);
+      const pick = mulberry32(seed * 17);
+      const sealed = bids.natural.map((n, s) => (pick.next() < 0.5 ? strayBid(bids, s, pick.next()) : n));
+      return playRoseHand(pos, sealed, rosePrior(bids, 0.5), { ...ROSE_DEFAULTS, live: rule }, mulberry32(seed + 1), mulberry32(seed + 2));
+    });
+
+  it('lets a seat call once, only where there is a stake, and never a seal already broken', () => {
+    const played = hands({ stakes: STAKES, wrongTimes: 1, paidBy: 'seat', margin: 0.05 });
+    let calls = 0;
+    let wrong = 0;
+    for (const hand of played) {
+      const callers = hand.calls.map((c) => c.caller);
+      expect(new Set(callers).size).toBe(callers.length);
+      const broken = new Set<number>();
+      for (const c of hand.calls) {
+        expect(c.trick).toBeGreaterThan(1);
+        expect(c.stake).toBe(STAKES[c.trick - 1]);
+        expect(c.target).not.toBe(c.caller);
+        expect(broken.has(c.target)).toBe(false);
+        if (c.right) broken.add(c.target);
+        else wrong++;
+        calls++;
+      }
+    }
+    // Both kinds of call must turn up, or the checks above and below prove little.
+    expect(calls).toBeGreaterThan(40);
+    expect(wrong).toBeGreaterThan(5);
+  });
+
+  it('passes the stake between the two seats when the seat read pays', () => {
+    for (const hand of hands({ stakes: STAKES, wrongTimes: 1, paidBy: 'seat', margin: 0.05 })) {
+      const moved = hand.callPoints.reduce((a, b) => a + b, 0) + hand.targetPoints.reduce((a, b) => a + b, 0);
+      expect(moved).toBe(0);
+      for (const c of hand.calls) expect(Math.abs(hand.callPoints[c.caller]!)).toBe(c.stake);
+    }
+  });
+
+  it('pays a right call from the bank, and charges a wrong one its multiple to the seat called', () => {
+    for (const hand of hands({ stakes: STAKES, wrongTimes: 2, paidBy: 'bank', margin: 0.05 })) {
+      const fromBank = hand.calls.filter((c) => c.right).reduce((a, c) => a + c.stake, 0);
+      const moved = hand.callPoints.reduce((a, b) => a + b, 0) + hand.targetPoints.reduce((a, b) => a + b, 0);
+      expect(moved).toBe(fromBank);
+      for (const c of hand.calls) expect(hand.callPoints[c.caller]).toBe(c.right ? c.stake : -2 * c.stake);
+      expect(hand.targetPoints.every((x) => x >= 0)).toBe(true);
+    }
   });
 });
