@@ -20,6 +20,7 @@ import {
   rook,
   skat,
   mutedHorn,
+  underTheRose,
   ohHell,
   romanianWhist,
   contractWhist,
@@ -180,6 +181,12 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     era: '2026',
     tagline: 'One table, one side, and almost nothing you may say.',
   },
+  underTheRose: {
+    id: 'underTheRose',
+    def: underTheRose,
+    era: '2026',
+    tagline: 'Every card face up. Every bid a secret.',
+  },
 };
 
 /**
@@ -220,6 +227,7 @@ export const GAME_ORDER: readonly GameId[] = [
   'rook',
   'skat',
   'mutedHorn',
+  'underTheRose',
 ] as const;
 
 /**
@@ -273,4 +281,5 @@ export const scoreboardKind: Readonly<Record<GameId, ScoreboardKind>> = {
   rook: 'tricks',
   skat: 'tricks',
   mutedHorn: 'tricks',
+  underTheRose: 'tricks',
 };

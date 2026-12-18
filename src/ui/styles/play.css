@@ -721,3 +721,13 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
      offer shares that line, at its right, in place of covering a seat. */
   .t-fan-dock:has(> .t-slip[data-row]) > .t-postcard-offer.t-postcard-offer { position: static; align-self: flex-end; margin-top: calc(-40px - 0.75rem); }
 }
+
+/* A hand played face up (Under the Rose): the other seats' cards are read all hand, so they are drawn larger
+   than a revealed meld wherever the felt has the room. A phone keeps the small chip. */
+@media (min-width: 1024px) { .t-open-hand { zoom: 1.4; } }
+@media (min-width: 1440px) and (min-height: 860px) { .t-open-hand { zoom: 1.7; } }
+/* The call picker's rows: a name, then every number in one line, on a phone too (eight numbers in 440 px). */
+.t-call-row { gap: 4px; }
+.t-call-name { flex: none; width: 5rem; }
+.t-call-n { height: 2rem; min-width: 1.75rem; padding-inline: 0.25rem; }
+@media (min-width: 640px) { .t-call-row { gap: 6px; } .t-call-name { width: 7rem; } .t-call-n { min-width: 2rem; padding-inline: 0.375rem; } }

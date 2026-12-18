@@ -9,12 +9,11 @@
 
 import { useEffect, useState } from 'react';
 import type { BiddingAgreements, GameDef, HandState, Move, SeatIndex } from '../../core/types.js';
-import { usesBiddingSystems } from '../../core/types.js';
+import { coachBot, usesBiddingSystems } from '../../core/types.js';
 import { legalizeBotMove } from '../../core/botMove.js';
 import { advise, coachSeed, decisionSeat, trickStory, type Advice } from '../data/coach.js';
 import { LESSONS } from '../data/lessons.js';
 import type { GameId } from '../data/gameCatalog.js';
-import { RECOMMENDED_BOT } from '../data/persistence.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
 import { Notice } from './AppShell.js';
 
@@ -43,7 +42,7 @@ export function Coach({ def, gameId, hand, viewerSeat, dealSeed, playerNames, li
   useEffect(() => {
     if (seat === null) return;
     let on = true;
-    void consult(RECOMMENDED_BOT[gameId], seat, coachSeed(dealSeed ?? hand.handNumber, hand)).then((raw) => {
+    void consult(coachBot(def), seat, coachSeed(dealSeed ?? hand.handNumber, hand)).then((raw) => {
       const move = raw === null ? null : legalizeBotMove(def, hand, seat, raw);
       if (on && move !== null) setAnswer({ hand, move });
     });

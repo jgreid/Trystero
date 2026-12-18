@@ -19,6 +19,7 @@ import type {
   AuctionPhase,
   Call,
   Card,
+  Challenge,
   CompletedTrick,
   Contract,
   CoopState,
@@ -43,7 +44,7 @@ import type {
   TrumpCall,
   Suit,
 } from './types.js';
-import { InvalidMoveError, auctionPairs, chairCount, fillSeats, isSpecialCard, mapSeats, maySignal, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
+import { InvalidMoveError, auctionPairs, chairCount, challengeOpen, struckBid, fillSeats, isSpecialCard, mapSeats, maySignal, playingSeats, seatAfter, setSeat, teamOf } from './types.js';
 
 /** Every chair of the table a tuple describes. */
 const seatsOf = (t: { readonly length: number }): readonly SeatIndex[] => Array.from({ length: t.length }, (_, i) => i as SeatIndex);
@@ -226,6 +227,10 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(initial.standing !== undefined ? { standing: initial.standing } : {}),
     // Tasks and signal allowances only for a co-operative def.
     ...(initial.coop !== undefined ? { coop: initial.coop } : {}),
+    // Sealed bids: every seat dealt in holds a secret from the deal.
+    ...(def.bidding?.sealed ? { hiddenBids: mapSeats(hands, (h) => h.length > 0) } : {}),
+    // Every hand face up, for a def that plays so.
+    ...(def.openHands ? { openHands: true as const } : {}),
   };
   // A briefing opens on the first step that has something to do (a lot whose
   // tasks are all dealt with their owners has nothing to claim).
@@ -277,7 +282,45 @@ export function applyMove(def: GameDef, state: HandState, move: Move): HandState
       return applyClaim(def, state, move);
     case 'signal':
       return applySignal(def, state, move);
+    case 'challenge':
+      return applyChallenge(def, state, move);
   }
+}
+
+// ─── Challenging a sealed bid ───────────────────────────────────────────────
+
+function applyChallenge(def: GameDef, state: HandState, move: { seat: SeatIndex; target: SeatIndex; bid: number }): HandState {
+  const asMove = { kind: 'challenge', ...move } as Move;
+  if (!def.challenge) throw new InvalidMoveError(`challenge: game ${def.id} has none`, asMove);
+  if (state.phase.kind !== 'playing') throw new InvalidMoveError(`challenge: phase is ${state.phase.kind}`, asMove);
+  if (state.phase.currentPlayer !== move.seat) {
+    throw new InvalidMoveError(`challenge: out of turn (expected ${state.phase.currentPlayer})`, asMove);
+  }
+  const open = challengeOpen(def, state, move.seat);
+  if (!open) throw new InvalidMoveError('challenge: none may be made now', asMove);
+  if (!open.targets.includes(move.target)) throw new InvalidMoveError(`challenge: seat ${String(move.target)} holds no sealed bid`, asMove);
+  // The most a seat could have bid: its hand as dealt (a challenge is made between tricks).
+  const dealt = state.hands[move.target].length + state.completedTricks.length;
+  const most = def.bidding ? def.bidding.maxBid(dealt) : dealt;
+  if (!Number.isInteger(move.bid) || move.bid < 0 || move.bid > most) {
+    throw new InvalidMoveError(`challenge: ${String(move.bid)} is not a bid`, asMove);
+  }
+  if (struckBid(state, move.target, move.bid)) throw new InvalidMoveError(`challenge: ${move.bid} was already named and was wrong`, asMove);
+  const right = state.bids[move.target] === move.bid;
+  const made: Challenge = {
+    by: move.seat,
+    target: move.target,
+    bid: move.bid,
+    right,
+    stake: open.stake,
+    trick: state.completedTricks.length + 1,
+  };
+  return {
+    ...state,
+    challenges: [...(state.challenges ?? []), made],
+    // A bid named rightly lies face up from here on.
+    ...(right && state.hiddenBids ? { hiddenBids: setSeat(state.hiddenBids, move.target, false) } : {}),
+  };
 }
 
 // ─── Co-operative briefing: claims and signals ──────────────────────────────

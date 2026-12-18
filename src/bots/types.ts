@@ -63,7 +63,7 @@ export interface Temperament {
 export function withTemperament(bot: BotStrategy, temperament: Temperament): BotStrategy {
   const wrap = <R>(f: ((ctx: BotContext) => R) | undefined): ((ctx: BotContext) => R) | undefined =>
     f ? (ctx) => f(ctx.temperament ? ctx : { ...ctx, temperament }) : undefined;
-  const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall' | 'chooseClaim' | 'chooseSignal'>(k: K): Pick<BotStrategy, K> | object => {
+  const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall' | 'chooseClaim' | 'chooseSignal' | 'chooseChallenge'>(k: K): Pick<BotStrategy, K> | object => {
     const f = wrap(bot[k] as ((ctx: BotContext) => unknown) | undefined);
     return f ? { [k]: f } : {};
   };
@@ -77,6 +77,7 @@ export function withTemperament(bot: BotStrategy, temperament: Temperament): Bot
     ...opt('chooseTrumpCall'),
     ...opt('chooseClaim'),
     ...opt('chooseSignal'),
+    ...opt('chooseChallenge'),
   } as BotStrategy;
 }
 
@@ -99,6 +100,8 @@ export interface BotStrategy {
   readonly chooseClaim?: (ctx: BotContext) => { readonly task: number; readonly value?: number };
   /** Co-operative play: the card to show as a signal now, or null to hold it. Optional: drivers never signal. */
   readonly chooseSignal?: (ctx: BotContext) => Card | null;
+  /** Sealed bids (Under the Rose): the bid to call at this lead, or null to call nobody. Optional: drivers never call. */
+  readonly chooseChallenge?: (ctx: BotContext) => { readonly target: SeatIndex; readonly bid: number } | null;
   /**
    * Optional: load code this bot needs to play `def` at full strength (a lazy
    * chunk). Returns a promise while there is something to wait for, `null`

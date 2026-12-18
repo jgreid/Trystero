@@ -24,6 +24,7 @@ export {
   rook,
   skat,
   mutedHorn,
+  underTheRose,
   diminishingWhist,
   ninetyNine,
   hearts,

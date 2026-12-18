@@ -866,6 +866,76 @@ export interface HandState {
   readonly melds?: SeatTuple<MeldShow>;
   /** A co-operative hand's tasks, signals and result (`GameDef.coop`). Public. */
   readonly coop?: CoopState;
+  /**
+   * Every hand lies face up for the whole hand (`GameDef.openHands`; Under
+   * the Rose). Stamped at the deal. The projection then sends every seat's
+   * cards to everyone: a deliberate, whole-table relaxation of hidden hands,
+   * as `exposedSeat` is for one seat.
+   */
+  readonly openHands?: true;
+  /**
+   * The challenges made this hand, in order (`GameDef.challenge`). Public:
+   * each was said aloud and answered in front of the table.
+   */
+  readonly challenges?: readonly Challenge[];
+}
+
+/**
+ * One challenge of a sealed bid (`GameDef.challenge`): `by`, about to lead,
+ * said that `target` bid `bid`. `right` is the answer, stamped by the engine
+ * from the bid itself; `stake` is what the def put on it at that moment.
+ */
+export interface Challenge {
+  readonly by: SeatIndex;
+  readonly target: SeatIndex;
+  readonly bid: number;
+  readonly right: boolean;
+  readonly stake: number;
+  /** The trick it was made at the lead to, counted from 1. */
+  readonly trick: number;
+}
+
+/**
+ * Challenging a sealed bid during play (Under the Rose's call). A seat about
+ * to lead may name another seat's bid: right, the seal is broken for everyone
+ * (`hiddenBids`); wrong, that number is known not to be it. The engine keeps
+ * the record (`HandState.challenges`); what it costs and pays is the def's
+ * scoring.
+ */
+export interface ChallengeProtocol {
+  /** What a challenge made now would stake; 0 when none may be made at this lead. */
+  readonly stake: (state: HandState) => number;
+  /** How many challenges one seat may make in a hand. */
+  readonly perSeat: number;
+}
+
+/** Has `target`'s bid already been named wrongly as `bid` this hand? */
+export const struckBid = (state: HandState, target: SeatIndex, bid: number): boolean =>
+  (state.challenges ?? []).some((c) => c.target === target && c.bid === bid && !c.right);
+
+/**
+ * The seats `seat` may challenge now, with the stake, or null when it may
+ * challenge nobody: it must be about to lead, the def must put a stake on
+ * this lead, it must have a challenge left, and a target must still hold a
+ * sealed bid.
+ */
+export function challengeOpen(
+  def: { readonly challenge?: ChallengeProtocol },
+  state: HandState,
+  seat: SeatIndex,
+): { readonly stake: number; readonly targets: readonly SeatIndex[] } | null {
+  const phase = state.phase;
+  if (!def.challenge || phase.kind !== 'playing' || phase.currentPlayer !== seat || phase.trick.plays.length > 0) return null;
+  const made = (state.challenges ?? []).filter((c) => c.by === seat).length;
+  if (made >= def.challenge.perSeat) return null;
+  const stake = def.challenge.stake(state);
+  if (stake <= 0) return null;
+  const targets: SeatIndex[] = [];
+  // By the flags alone: a seat's view of another's sealed bid is blank, and it may still call it.
+  state.hiddenBids?.forEach((hidden, s) => {
+    if (hidden && s !== seat) targets.push(s as SeatIndex);
+  });
+  return targets.length > 0 ? { stake, targets } : null;
 }
 
 /**
@@ -996,7 +1066,12 @@ export type Move =
    * the seat on turn answers with a card or with null (hold it for later);
    * during play a seat may send one on its own turn, before it plays.
    */
-  | { readonly kind: 'signal'; readonly seat: SeatIndex; readonly card: Card | null };
+  | { readonly kind: 'signal'; readonly seat: SeatIndex; readonly card: Card | null }
+  /**
+   * Challenge a sealed bid (`GameDef.challenge`): the seat about to lead says
+   * `target` bid `bid`. It stays on lead whatever the answer.
+   */
+  | { readonly kind: 'challenge'; readonly seat: SeatIndex; readonly target: SeatIndex; readonly bid: number };
 
 // ─── Score results ──────────────────────────────────────────────────────────
 
@@ -1114,6 +1189,12 @@ export type BiddingProtocol = {
    * (`InitialHandState.blind`); the engine does the rest.
    */
   readonly blind?: { readonly bid: number };
+  /**
+   * Sealed bids (Under the Rose): each seat's bid is written down, not said.
+   * The engine marks every bid secret from the deal (`HandState.hiddenBids`),
+   * so a seat is sent only its own until a seal is broken or the hand is scored.
+   */
+  readonly sealed?: true;
 };
 
 export interface PassingProtocol {
@@ -1274,6 +1355,8 @@ export interface AuctionProtocol {
  */
 /** The id of the bot a table of this game seats by default (`BotHints.recommended`). */
 export const recommendedBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.recommended ?? 'tactician';
+/** The id of the bot the guided hand's coach asks (`BotHints.coach`, else the recommended bot). */
+export const coachBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.coach ?? recommendedBot(def);
 
 /**
  * The pairing an auction's protocol is asked about. A game with no fixed
@@ -1355,6 +1438,10 @@ export interface GameDef {
 
   readonly phaseSequence: readonly HandPhaseKind[];
   readonly bidding?: BiddingProtocol;
+  /** Every hand is dealt face up and stays so (`HandState.openHands`). */
+  readonly openHands?: true;
+  /** Sealed bids may be challenged during play (`ChallengeProtocol`). */
+  readonly challenge?: ChallengeProtocol;
   readonly passing?: PassingProtocol;
   /** Bridge: the multi-round auction protocol (used when phaseSequence has 'auction'). */
   readonly auction?: AuctionProtocol;
@@ -1553,6 +1640,13 @@ export interface BotHints {
    * hand's coach asks. Absent: the Tactician. Read it through `recommendedBot`.
    */
   readonly recommended?: 'forecaster' | 'strategist';
+  /**
+   * The bot the guided hand's coach asks, where the game's best bot would
+   * teach the wrong thing first (Under the Rose: the expert seals a bid meant
+   * to mislead four hands in ten; a first hand wants the plain one). Absent:
+   * the recommended bot. Read it through `coachBot`.
+   */
+  readonly coach?: 'tactician';
   /**
    * Optional per-seat terminal reward for the search bots (Forecaster /
    * Strategist), overriding the default `handScores[seat]`. Partnership-contract

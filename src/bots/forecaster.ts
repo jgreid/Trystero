@@ -33,7 +33,7 @@ import { tricksWon } from '../modules/scoring.js';
 import { simulateToScoring } from '../modules/simulator.js';
 import type { BotContext, BotStrategy } from './types.js';
 import { terminalReward } from './reward.js';
-import { misereCard, ordersPlay, ordersPostcard, ordersTake, prepareBotKits, searchDiscard } from './botKits.js';
+import { misereCard, sealedBid, sealedChallenge, sealedPlay, ordersPlay, ordersPostcard, ordersTake, prepareBotKits, searchDiscard } from './botKits.js';
 import { tempoLead, type LeadReading } from './tempo.js';
 import { moonThreshold, shooterCard, shooterPass } from './moon.js';
 import { avoidancePenalty, tacticianBid, tacticianCall, tacticianPass, tacticianPlayoutCard, tacticianStandingCard, tacticianTrumpCall } from './tactician.js';
@@ -120,6 +120,8 @@ function forecasterChooseCard(ctx: BotContext): Card {
   if (legal.length === 1) return legal[0]!;
   // A co-operative game: its own search, with its orders' rules in every chair (bots/mutedHornBot.ts).
   if (def.coop) return ordersPlay(ctx, legal, COOP_SAMPLES);
+  // Sealed bids read from open play (Under the Rose): the kit's expert, which hides its number.
+  if (def.challenge) return sealedPlay(ctx, legal, 2);
   // A rule the play-outs cannot judge (stopping a moon) is not searched.
   const standing = tacticianStandingCard(ctx);
   if (standing && legal.some((c) => c.id === standing.id)) return standing;
@@ -282,6 +284,7 @@ function forecasterChooseCall(ctx: BotContext): Call {
 function forecasterChooseBid(ctx: BotContext): number {
   const { state, def, seat, rng } = ctx;
   if (!def.bidding) return tacticianBid(ctx);
+  if (def.challenge) return sealedBid(ctx, 2);
   const handSize = (state.hands[seat] ?? []).length;
   const maxBid = def.bidding.maxBid(handSize);
   const policies = tacticianPolicies(def);
@@ -473,5 +476,6 @@ export const forecasterBot: BotStrategy = {
   chooseTrumpCall: tacticianTrumpCall,
   chooseClaim: (ctx) => ordersTake(ctx, COOP_SAMPLES),
   chooseSignal: ordersPostcard,
+  chooseChallenge: (ctx) => sealedChallenge(ctx, 2),
   prepare: prepareBotKits,
 };

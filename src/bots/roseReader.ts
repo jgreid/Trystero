@@ -17,7 +17,7 @@
 // is struck for everyone, and the points move (the second paper test, of what
 // a call should cost).
 //
-// Not a bot at the table: see modules/underTheRose.ts.
+// The bot at the table (bots/roseBot.ts) keeps its belief with `observe`.
 
 import type { PRNG } from '../core/types.js';
 import { roseScore, roseStake } from '../modules/underTheRose.js';

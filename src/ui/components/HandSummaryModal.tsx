@@ -13,7 +13,7 @@ import '../styles/summary.css';
 import type { GameDef, HandScoreResult, HandState, MatchState, Partnerships, SeatIndex } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { GameId } from '../data/gameCatalog.js';
-import { BidTookDiffRows, BidTookRows } from './HandSummaryModal/BidBreakdowns.js';
+import { BidTookDiffRows, BidTookRows, RoseCalls, RoseRows } from './HandSummaryModal/BidBreakdowns.js';
 import { FiveHundredBreakdown } from './HandSummaryModal/FiveHundredBreakdown.js';
 import { handRow } from './HandSummaryModal/handRow.js';
 import { PitchBreakdown } from './HandSummaryModal/PitchBreakdown.js';
@@ -198,6 +198,7 @@ export function HandSummaryModal({
               {gameId === 'sloppySeconds' && <SuitsBreakdown result={result} />}
               {(gameId === 'ohHell' || gameId === 'contractWhist') && <BidTookRows result={result} seats={seats} />}
               {(gameId === 'wizard' || gameId === 'romanianWhist') && <BidTookDiffRows result={result} seats={seats} />}
+              {gameId === 'underTheRose' && <RoseRows result={result} seats={seats} />}
               {gameId === 'hearts' && <HeartsBreakdown result={result} seats={seats} />}
               {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} />}
               {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
@@ -214,6 +215,7 @@ export function HandSummaryModal({
                 lowScoreWins={def.lowScoreWins === true}
               />
             </Sheet>}
+            {gameId === 'underTheRose' && hand?.challenges && <RoseCalls calls={hand.challenges} playerNames={playerNames} />}
             {gameId === 'hearts' && <HeartsMoonNote result={result} match={match} playerNames={playerNames} seats={seats} />}
             {gameId === 'blackMaria' && <BlackMariaMoonNote result={result} seats={seats} playerNames={playerNames} />}
             {gameId === 'spades' && <SpadesBreakdown result={result} playerNames={playerNames} />}

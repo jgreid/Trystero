@@ -23,7 +23,7 @@ interface SkatFields { readonly won?: boolean; readonly declarerPoints?: number;
 interface PinochleFields { readonly made?: boolean; readonly meld?: number; readonly trickPoints?: number }
 
 const STRAIN: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
-const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist']);
+const EXACT_BID: ReadonlySet<GameId> = new Set<GameId>(['ohHell', 'wizard', 'ninetyNine', 'romanianWhist', 'contractWhist', 'underTheRose']);
 
 export interface StoryInput {
   readonly gameId: GameId;

@@ -32,7 +32,7 @@ import type {
   Task,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS, auctionPairs, maySignal, playingSeats, rankingOf } from '../core/types.js';
+import { STANDARD_SUITS, auctionPairs, challengeOpen, maySignal, playingSeats, rankingOf, struckBid } from '../core/types.js';
 import { declarationName } from '../modules/declaration.js';
 import type { CardRanking, Contract } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
@@ -211,6 +211,8 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: number
       return `${who} took an order`;
     case 'signal':
       return move.card ? `${who} sent a postcard: ${cardText(move.card)}` : `${who} held ${move.seat === you ? 'your' : 'their'} postcard`;
+    case 'challenge':
+      return `${who} called ${seatName(move.target, you, P)}'s bid: ${move.bid}`;
   }
 }
 
@@ -277,6 +279,20 @@ function coopMoveText(move: Move, after: HandState, you: SeatIndex, P: number): 
     const sent = after.coop?.signals[move.seat]?.at(-1);
     return `${who} sent a postcard: ${sent ? signalText(sent) : cardText(move.card)}`;
   }
+  // A sealed bid is not said aloud: only its owner's line names the number.
+  if (move.kind === 'bid' && after.hiddenBids?.[move.seat]) {
+    return move.seat === you ? `You sealed a bid of ${move.bid}` : `${who} sealed a bid`;
+  }
+  if (move.kind === 'challenge') {
+    const made = after.challenges?.at(-1);
+    if (!made) return null;
+    const them = seatName(move.target, you, P);
+    const caller = who === 'You' ? 'You call' : `${who} calls`;
+    const pays = (from: string, to: string) => `${from === 'You' ? 'you pay' : `${from} pays`} ${to === 'You' ? 'you' : to} ${made.stake}`;
+    return made.right
+      ? `${caller} ${them === 'You' ? 'your' : `${them}'s`} bid: ${made.bid}. Right: ${pays(them, who)}, and the bid lies face up.`
+      : `${caller} ${them === 'You' ? 'your' : `${them}'s`} bid: ${made.bid}. Wrong: ${pays(who, them)}.`;
+  }
   return null;
 }
 
@@ -330,7 +346,25 @@ export function textOptions(def: GameDef, state: HandState): readonly TextOption
         move: { kind: 'play', seat, card },
       }));
       // A co-operative seat that still holds a postcard may send it before it plays.
-      return state.coop && def.coop && maySignal(state.coop, seat) ? [...plays, ...signalOptions(def, state, seat)] : plays;
+      if (state.coop && def.coop && maySignal(state.coop, seat)) return [...plays, ...signalOptions(def, state, seat)];
+      // About to lead where sealed bids may be called: one option a seat and number, after the cards.
+      const open = challengeOpen(def, state, seat);
+      if (!open) return plays;
+      const P = playersOf(def);
+      const most = def.bidding?.maxBid(state.hands[seat].length + state.completedTricks.length) ?? 0;
+      const calls: TextOption[] = [];
+      for (const target of open.targets) {
+        const name = seatName(target, seat, P);
+        for (let bid = 0; bid <= most; bid++) {
+          if (struckBid(state, target, bid)) continue;
+          calls.push({
+            label: `Call ${name}'s bid: ${bid}`,
+            keys: [`call ${name.toLowerCase()} ${bid}`, `call ${name[0]!.toLowerCase()} ${bid}`, `call ${name[0]!.toLowerCase()}${bid}`],
+            move: { kind: 'challenge', seat, target, bid },
+          });
+        }
+      }
+      return [...plays, ...calls];
     }
     case 'briefing': {
       if (state.phase.step === 'signal') {
@@ -542,6 +576,9 @@ export function handSummary(def: GameDef, state: HandState, you: SeatIndex): str
     const bidPart = bid !== null && bid !== undefined ? `, bid ${bid}${bid === tricks[s] ? ' (made)' : ''}` : '';
     lines.push(`  ${seatName(s, you, P).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
   }
+  for (const c of state.challenges ?? []) {
+    lines.push(`  Call: ${seatName(c.by, you, P)} said ${seatName(c.target, you, P)} bid ${c.bid}: ${c.right ? 'right' : 'wrong'}, ${c.stake} point${c.stake === 1 ? '' : 's'} ${c.right ? 'to' : 'from'} the caller.`);
+  }
   if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you, P)} shot the moon.`);
   if (state.contract) lines.push(`  ${def.auction?.bidLabel ? 'Bid' : 'Contract'} ${contractWords(def, state.contract) ?? callText({ kind: 'bid', level: state.contract.level, strain: state.contract.strain }, def.auction?.bidLabel)} by ${seatName(state.contract.declarer, you, P)}.`);
   if (def.partnerships) lines.push(`  (You and North are partners.)`);
@@ -666,7 +703,7 @@ export function render(def: GameDef, s: TextSession): string {
     const bidText = (seat: SeatIndex) =>
       v.bids[seat] !== null && v.bids[seat] !== undefined
         ? `${v.bids[seat]}${v.premium?.seat === seat ? ` (${v.premium.kind === 'reveal' ? 'revealed' : 'declared'})` : ''}`
-        : v.hiddenBids?.[seat]
+        : v.hiddenBids?.[seat] && seat !== s.you
           ? '?'
           : '–';
     out.push('Bids: ' + seats.map((seat) => `${seatName(seat, s.you, P)} ${bidText(seat)}`).join(' · '));
@@ -691,6 +728,16 @@ export function render(def: GameDef, s: TextSession): string {
   if (note) out.push(note);
   if (v.coop) out.push(...coopLines(v.coop, s.you, P, def.coop?.brief?.(s.hand) ?? []));
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
+  if (v.challenges?.length) {
+    out.push('Calls: ' + v.challenges.map((c) => `${seatName(c.by, s.you, P)} said ${seatName(c.target, s.you, P)} ${c.bid} (${c.right ? 'right' : 'wrong'}, ${c.stake})`).join(' · '));
+  }
+  // A hand played face up: everyone's cards, in turn order from your left.
+  if (v.hands && v.hands.some((h) => h.length > 0)) {
+    for (let i = 1; i < P; i++) {
+      const seat = seats[(seats.indexOf(s.you) + i) % seats.length]!;
+      out.push(`${`${seatName(seat, s.you, P)}:`.padEnd(10)} ${handLine(rankingOf(def, v), v.hands[seat], v.trump.suit)}`);
+    }
+  }
   out.push(`Your hand: ${handLine(rankingOf(def, v), v.hand, v.trump.suit)}`);
   out.push('');
 
@@ -712,7 +759,13 @@ export function render(def: GameDef, s: TextSession): string {
     out.push(sortCards(s.hand.hands[s.you]).map((c) => cardText(c)).join(' '));
     return out.join('\n');
   }
-  const opts = textOptions(def, s.hand);
+  const every = textOptions(def, s.hand);
+  // Calling a sealed bid is typed, not picked from a list of every seat and number.
+  const opts = every.filter((o) => o.move.kind !== 'challenge');
+  const open = challengeOpen(def, s.hand, d.seat);
+  if (open && every.length > opts.length) {
+    out.push(`You are about to lead. You may first call one sealed bid, for a stake of ${open.stake}: type "call west 2" (${open.targets.map((t) => seatName(t, s.you, P)).join(', ')}).`);
+  }
   out.push(`Your move${forWhom}:`);
   // Short labels (bids, calls, cards) go several to a line so a 38-call auction stays readable.
   // A long ladder of bids (Pinochle's 250 to 1000): the lowest few, and the rest by typing the number.

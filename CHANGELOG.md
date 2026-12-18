@@ -30,6 +30,58 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   window the hand's result card stands in columns: the result, the boards, the
   whole hand. `tests/worker/dailyLeague.test.ts`,
   `tests/ui/friendsBoard.test.tsx`.
+- **Under the Rose, the twenty-fourth game, and our own.** Every hand lies
+  face up and every bid is sealed. Seven cards each, a turned trump, and
+  you score 10 and a point a trick for taking exactly your bid, nothing for
+  a miss. Because the cards are open, a bid can be worked out from the play,
+  and that is the game: once a hand, a player about to lead to any trick
+  after the first may **call** another player's bid. The stake is the tricks
+  still to play (6 down to 1). Right, the player called pays the caller and
+  their bid lies face up; wrong, the caller pays them, and that number is
+  struck. So an honest bid is easy to make and easy to read, an odd one is a
+  trap for callers and hard to make, and you need the lead to call at all.
+  Three to six play; a match is seven hands. It is in the back room (eleven
+  games there now), with a rules page, a guided first hand and the text seat
+  (`npm run play -- new underTheRose`). Two paper tests came first
+  (`lab/under-the-rose.md`): they set the stake and moved a right call's
+  payment from the bank to the player read.
+  - **Three engine seams, none of them about this game:**
+    `BiddingProtocol.sealed` (bids stamped `hiddenBids` from the deal),
+    `GameDef.openHands`, and `GameDef.challenge` with the `challenge` move
+    (`applyChallenge` in `src/core/engine.ts`; `challengeOpen` and
+    `struckBid` in `src/core/types.ts` answer what the table may ask).
+  - **Wire version 19** (the Worker deploys with the app): `hands` and
+    `challenges` on both views, the `challenge` move, and a sealed bid is
+    `null` to everyone but its owner, in `bids` and in the bidding phase's
+    own copy, which used to be projected whole. `STAGE3_PROTOCOL.md` also
+    gains the v18 note it lacked.
+  - **Bots cannot peek.** A driver that holds the whole hand gives a bot
+    `sealedFor(state, seat)` (`src/core/botMove.ts`), and the bots
+    (`src/bots/roseBot.ts`) work from a public belief about each bid,
+    replayed from the cards. Beginner bids its hopes and never calls;
+    Standard bids the natural number, reads and calls; Expert also seals odd
+    bids and minds what its cards give away. Whole matches at a table of
+    four: Standard beats three Beginners 90.3 % ± 4.1 of 200 (even 25 %),
+    Expert beats three Standards 38.6 % ± 4.8 of 400
+    (`lab/bot-experiments.md`). The Lab's first reading is in
+    `lab/baselines/underTheRose*.json` and `lab/under-the-rose.md`.
+  - **At the table:** every seat's cards under its name, "Bid: ?" until a
+    bid is called or the hand ends, a call offer over your hand when you
+    lead ("Call a bid for 4"), the call's result in the goal bar, and a
+    summary with bid, tricks and call points a player and one line a call.
+    The trick chart in the Data view no longer draws a sealed bid's target.
+  - **The guided hand's coach may ask a plainer bot** (`BotHints.coach`,
+    read through `coachBot`): here the Standard level, because the Expert
+    seals a misleading bid four hands in ten and a first hand should not
+    start there. The Rules tab's history budget goes from 13 to 13.5 KB for
+    the new entry (13.24).
+  - Tests: `tests/underTheRoseTable.test.ts` (the deal, what each viewer is
+    told and when, the call's legality and its points, `sealedFor`, no level
+    choosing differently when the other bids change, whole matches at three
+    to six seats with every bot), `tests/ui/callPicker.test.tsx`, eleven new
+    rows in `tests/botTrajectory.test.ts`, and the every-game checks
+    (catalog, sources, coach, push size, `e2e/games.spec.ts`).
+
 - **A daily hand of Hearts and a daily hand of Spades.** The first piece of
   the 5.0 plan's return-visit milestone: a reason to open the app on a day
   with no time for a match. The home page's top row now reads "Today" with

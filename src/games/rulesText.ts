@@ -54,6 +54,19 @@ const MUTED_HORN =
   'The hand stops the moment every order is met, or one can no longer be. A lot that fails is dealt again; a lot that clears moves the table on to the next. ' +
   'A lot that has failed three deals running is dealt with more postcards until it clears: one more for each courier, two more where the table shares them, and one for the whole table on a lot that allows none.';
 
+const UNDER_THE_ROSE =
+  'Every hand is dealt face up, and stays face up: you can see every card at the table. What you cannot see is a bid. ' +
+  'Seven cards each from the standard pack. The next card is turned up: its suit is trump. ' +
+  'Each player in turn writes down exactly how many tricks they will take. Nobody is told. ' +
+  'The player on the dealer\u2019s left leads. Follow suit if you can; if you cannot, play anything. The highest trump wins the trick, or else the highest card of the suit led. ' +
+  'Take exactly the tricks you wrote down and you score 10, and a point for each trick. One more or one fewer scores nothing. ' +
+  'The call: once in a hand, when you are about to lead to any trick after the first, you may name another player\u2019s bid aloud. ' +
+  'If you are right, they pay you the stake and their bid lies face up for the rest of the hand. If you are wrong, you pay them the stake, and everyone knows that number is not theirs. ' +
+  'The stake is the number of tricks still to play: 6 before the second trick, down to 1 before the last. ' +
+  'A bid that lies face up cannot be called again. You then lead as usual. ' +
+  'So every card you play tells the table something about your number, and the plain bid is the easiest to read. ' +
+  'All bids are shown when the hand ends. A match is seven hands, and the highest total wins.';
+
 const TEXT: Readonly<Record<GameId, string | ((n: SeatCount) => string)>> = {
   sloppySeconds: 
     'Score the second-most card-points in each suit — ranked by distinct total, so if seats tie at that second-highest value they all credit it (aces count 1, not their face 14). Trump emerges mid-hand from the second suit broken (the first off-suit play marks a suit ineligible; the second sets trump). Every hand scores at least 5: anything less, a blank hand included, is raised to 5. First to 300 wins.',
@@ -120,6 +133,7 @@ const TEXT: Readonly<Record<GameId, string | ((n: SeatCount) => string)>> = {
     'Three players, 32 cards (7 to ace), ten each and two face down: the skat. One player, the declarer, plays alone against the other two. Who declares is settled by bidding numbers. Each number is the least value of the game its bidder is willing to play; 18 is the lowest. The player after the dealer’s left-hand neighbour bids first, to that neighbour, who answers each number with “hold” (I would play at that too) or passes; whoever passes is out. The dealer then bids on to the survivor in the same way. The last player in is the declarer, at the last number named. If nobody bids, the dealer’s left-hand neighbour may play at 18 or the hand is thrown in. The declarer may pick up the skat and discard any two cards, or leave it and play “Hand”, then announces the game. In a suit game that suit is trumps; in a Grand only the four jacks are. In both, the jacks are the highest trumps, ranking clubs, spades, hearts, diamonds, and in every suit the ten ranks just below the ace: A 10 K Q 9 8 7. A jack belongs to the trump suit, not the suit printed on it. The dealer’s left-hand neighbour leads; follow suit if you can, otherwise play anything. The cards count: ace 11, ten 10, king 4, queen 3, jack 2, which is 120 in all, and the declarer needs 61, counting the two cards of the skat. Taking 90 is schneider; taking every trick is schwarz. In Null there are no trumps, the cards rank A K Q J 10 9 8 7, and the declarer must lose every trick: the hand stops the moment the declarer takes one. What a game is worth: its base value (diamonds 9, hearts 10, spades 11, clubs 12, Grand 24) times a multiplier. Count the matadors: the top trumps in unbroken sequence from the jack of clubs that the declarer holds (“with”) or lacks (“without”), counting the skat. Add 1 for the game, 1 for Hand, 1 for schneider, 1 for schwarz. A Hand player may also announce schneider (1 more), schwarz (1 more) or play Ouvert, cards face up, undertaking every trick (1 more). Clubs with two matadors is 3 × 12 = 36. Null is worth 23, Null Hand 35, Null Ouvert 46, Null Ouvert Hand 59. A declarer who wins scores the game’s value; one who loses, or whose game turns out worth less than the bid, loses twice the value. The defenders score nothing. After the agreed number of deals the highest score wins.',
   mutedHorn: (n) =>
     n === 3 ? `${MUTED_HORN} At a table of three, one card is left over and turned face up: the dead letter. It is never a Horn and no order names it.` : MUTED_HORN,
+  underTheRose: UNDER_THE_ROSE,
 };
 
 /** The rules of `def` in prose, at its table size; empty for a def that is not a shipped game. */

@@ -104,7 +104,8 @@ const BUDGETS: readonly Budget[] = [
   // options; it grows by ~0.5 KB a game. Loaded when the Rules tab opens.
   // 9.8 with nineteen games, 10.6 with Pinochle: 10 → 12 (2026-12-09).
   // 11.3 with Rook, 12.63 with Rook and Skat (2026-12-14; Skat's entry is the longest, 1.3 KB): 12 → 13.
-  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 13, description: 'Rules tab history and sources (lazy)' },
+  // 13.24 with Under the Rose (2026-12-18, after trimming its entry): 13 → 13.5.
+  { pattern: /^GameSourcesPanel-.*\.js$/, maxKbGz: 13.5, description: 'Rules tab history and sources (lazy)' },
   // 4.7 KB gz before the streak strip and friends-board wiring (2026-12-07), 6.6 after.
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // 4.1 KB gz when it was added (2026-12-15), 0.3 of it the two years of recorded picks.
