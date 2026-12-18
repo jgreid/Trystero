@@ -10,9 +10,12 @@
 // player turned around, so it reads that player about as well as it can be
 // read; a person may be easier or harder.
 //
-// Calls are scored here as if made, and change nothing: no seal is broken and
-// no weight is struck. That keeps the reader's accuracy by trick a clean
-// number, at the price of ignoring what a broken seal does to the play.
+// Calls come two ways. By default they are scored as if made and change
+// nothing: no seal is broken and no weight is struck, which keeps the reader's
+// accuracy by trick a clean number (the first paper test). With `live` set
+// they are really made under a rule to be tried: the seal opens or the number
+// is struck for everyone, and the points move (the second paper test, of what
+// a call should cost).
 //
 // Not a bot at the table: see modules/underTheRose.ts.
 
@@ -39,6 +42,38 @@ export interface RoseOptions {
    * its true bid lowest. 0: it plays its best card and hides nothing.
    */
   readonly disguise: number;
+  /** Which seats disguise, when not all of them do. */
+  readonly disguiseBy?: readonly boolean[];
+  /**
+   * Calls that are really made, under a rule to be tried: a right call breaks
+   * the seal for everyone, a wrong one strikes that number, and the points
+   * move as the rule says. Absent: calls are scored as if made by `callAt`
+   * and change nothing (the first paper test).
+   */
+  readonly live?: RoseCallRule;
+}
+
+/** A rule for what a call costs and pays. */
+export interface RoseCallRule {
+  /** The stake of a call at the lead to each trick, the first trick first; 0 where no call may be made. */
+  readonly stakes: readonly number[];
+  /** A wrong call costs the caller this many stakes, paid to the seat it called. */
+  readonly wrongTimes: number;
+  /** Who pays a right call: the bank, or the seat that was read. */
+  readonly paidBy: 'bank' | 'seat';
+  /** How far past break-even a seat's top guess must be before it calls. */
+  readonly margin: number;
+}
+
+/** A call that was made. */
+export interface RoseCall {
+  readonly trick: number;
+  readonly caller: number;
+  readonly target: number;
+  readonly bid: number;
+  readonly right: boolean;
+  readonly weight: number;
+  readonly stake: number;
 }
 
 export const ROSE_DEFAULTS: RoseOptions = { playSamples: 16, readSamples: 8, beta: 8, eps: 0.1, firstCall: 2, callAt: 0.6, disguise: 0 };
@@ -131,6 +166,10 @@ export interface RoseHand {
   readonly scores: readonly number[];
   /** Each seat's points from its one call, had it called the first time its top guess passed `callAt` (0: never called). */
   readonly callPoints: readonly number[];
+  /** Live calls only: each seat's points from being called (lost to a right call it pays for, won from a wrong one). */
+  readonly targetPoints: readonly number[];
+  /** Live calls only: the calls made, in order. */
+  readonly calls: readonly RoseCall[];
   readonly reads: readonly RoseRead[];
   readonly leads: readonly RoseLead[];
   /** Cards chosen from two or more. */
@@ -161,6 +200,10 @@ export function playRoseHand(
   const plays: { seat: number; card: number }[] = [];
   const callPoints = new Array<number>(p.seats).fill(0);
   const called = new Array<boolean>(p.seats).fill(false);
+  const targetPoints = new Array<number>(p.seats).fill(0);
+  const exposed = new Array<boolean>(p.seats).fill(false);
+  const calls: RoseCall[] = [];
+  const live = opts.live;
   let decisions = 0;
   while (p.left > 0) {
     const seat = p.turn;
@@ -173,8 +216,41 @@ export function playRoseHand(
         reads.push({ trick, seat: s, right, top: guess.weight, truth: belief[s]![bids[s]!]! });
         if (s !== seat && (best === null || guess.weight > best.weight)) best = { trick, leader: seat, target: s, right, weight: guess.weight };
       }
-      if (best !== null) {
-        leads.push(best);
+      if (best !== null) leads.push(best);
+      if (live) {
+        // The seat on lead calls the unbroken seal it is surest of, if that clears break-even by the margin.
+        const stake = live.stakes[trick - 1] ?? 0;
+        let target = -1;
+        let surest = live.wrongTimes / (1 + live.wrongTimes) + live.margin;
+        if (stake > 0 && !called[seat]) {
+          for (let s = 0; s < p.seats; s++) {
+            const w = topGuess(belief[s]!).weight;
+            if (s !== seat && !exposed[s] && w >= surest) {
+              surest = w;
+              target = s;
+            }
+          }
+        }
+        if (target >= 0) {
+          const guess = topGuess(belief[target]!);
+          const right = guess.bid === bids[target];
+          called[seat] = true;
+          calls.push({ trick, caller: seat, target, bid: guess.bid, right, weight: guess.weight, stake });
+          if (right) {
+            callPoints[seat]! += stake;
+            if (live.paidBy === 'seat') targetPoints[target]! -= stake;
+            exposed[target] = true;
+          } else {
+            callPoints[seat]! -= stake * live.wrongTimes;
+            targetPoints[target]! += stake * live.wrongTimes;
+          }
+          // Everyone heard the call and its answer: the seal is open, or that number is struck.
+          const was = belief[target]!;
+          const left = 1 - was[guess.bid]!;
+          const now = was.map((w, b) => (right ? (b === guess.bid ? 1 : 0) : b === guess.bid ? 0 : w / left));
+          belief = belief.map((w, s) => (s === target ? now : w));
+        }
+      } else if (best !== null) {
         const stake = roseStake(trick, cards, opts.firstCall);
         if (stake > 0 && !called[seat] && best.weight > opts.callAt) {
           called[seat] = true;
@@ -192,7 +268,7 @@ export function playRoseHand(
         if (v > values[at]!) at = i;
       });
       card = legal[at]!;
-      if (opts.disguise > 0) {
+      if (opts.disguise > 0 && (opts.disguiseBy === undefined || opts.disguiseBy[seat] === true)) {
         // The seat runs the public reader on itself: it knows what an onlooker would make of each card.
         let shown = Infinity;
         values.forEach((v, i) => {
@@ -209,5 +285,5 @@ export function playRoseHand(
     plays.push({ seat, card });
     rosePlayCard(p, card);
   }
-  return { won: p.won, scores: p.won.map((w, s) => roseScore(bids[s]!, w)), callPoints, reads, leads, decisions, plays };
+  return { won: p.won, scores: p.won.map((w, s) => roseScore(bids[s]!, w)), callPoints, targetPoints, calls, reads, leads, decisions, plays };
 }

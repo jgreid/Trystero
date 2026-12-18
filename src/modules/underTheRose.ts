@@ -3,14 +3,16 @@
 // An exact-bid trick game with every hand face up and every bid sealed. Seven
 // cards each from the standard pack, the next card turned for trump, the
 // player on the dealer's left leading. Once a hand, a player about to lead to
-// any trick after the first may call another player's bid: right, the stake
-// comes from the bank and the bid lies face up; wrong, the caller pays the
-// stake to the player called. The stake is the number of tricks still to
-// play. Exactly your bid scores 10 and a point a trick; a miss scores nothing.
+// any trick after the first may call another player's bid: right, the player
+// called pays the caller the stake and the bid lies face up; wrong, the caller
+// pays the stake to the player called. (As first proposed the bank paid a
+// right call; the second paper test found nobody would then seal an odd bid.)
+// The stake is the number of tricks still to play. Exactly your bid scores 10
+// and a point a trick; a miss scores nothing.
 //
 // This is NOT a game at the table. No GameDef uses it, the engine and the wire
 // know nothing of it, and new games are frozen until 5.0. It exists for the
-// paper test (bench/under-the-rose.ts, lab/under-the-rose.md), which asks
+// paper tests (bench/under-the-rose*.ts, lab/under-the-rose.md), which ask
 // whether a sealed bid can be read from open play before anything is built.
 // Every number here is a first guess the bench is there to tune.
 

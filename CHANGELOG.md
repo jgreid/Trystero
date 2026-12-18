@@ -45,6 +45,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   board, a note a player chooses to send, an error report), and who else sees
   a request (Cloudflare, Google Fonts). Settings → Save carries the short
   form and a link.
+- **Under the Rose: the second paper test, of what a call should cost.**
+  Still not a game at the table. The first test found the proposed call close
+  to free money, so nobody would seal an odd bid. `bench/under-the-rose-price.ts`
+  makes the calls real (`RoseCallRule` in `src/bots/roseReader.ts`: a right
+  call breaks the seal, a wrong one strikes the number, the points move) and
+  asks, rule by rule, how often a table would stray if straying were left to
+  pay for itself. With the bank paying a right call nobody strays; when the
+  seat that was read pays it, the table settles near 45 % odd bids and a call
+  is right about four times in five. The proposal's rule changes to that: the
+  stake passes between the two players. Numbers in `lab/under-the-rose.md`;
+  `tests/underTheRose.test.ts` covers a live call's effects and where its
+  points go.
 - **Under the Rose: a paper test of a proposed game.** Not a game at the
   table: no `GameDef`, nothing in the engine, the wire or the UI, and new
   games stay frozen until 5.0. Under the Rose would be an exact-bid trick game

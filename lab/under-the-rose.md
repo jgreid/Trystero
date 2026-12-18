@@ -4,42 +4,37 @@ Under the Rose is a **proposed** game, not one at the table: an exact-bid
 trick game with every hand face up and every bid sealed, in which a player on
 lead may once a hand call another player's bid for a stake that shrinks each
 trick (rules: `src/modules/underTheRose.ts`). New games are frozen until 5.0.
-This page is the test run before anything is built: **can a sealed bid be read
-from open play at about the right rate?**
+This page is the paper testing done before anything is built: first, **can a
+sealed bid be read from open play at about the right rate?**, and then
+**what should a call cost?**
 
-The instrument is `bench/under-the-rose.ts`. Everything here is one model
+The instruments are `bench/under-the-rose.ts` and
+`bench/under-the-rose-price.ts`. Everything here is one model
 playing itself; nothing says yet how a table of people plays. Intervals are
 95 % (Wilson for a share, 1.96 standard errors for a mean). Recorded
-2026-12-17, seed 1, four seats and seven cards unless a row says otherwise.
+2026-12-17 (the first test) and 2026-12-18 (the second), seed 1, four seats and seven cards unless a row says otherwise.
 
 ## Verdict
 
-**Readable: yes. Priced right: no. Do not build the game on these numbers;
-retune the call first, on paper.**
+**With one rule changed, the design holds on paper: the stake passes between
+the two players.** A right call is paid by the seat that was read, not by the
+bank; a wrong call pays that seat the same stake.
 
-- A bid can be read from play. Against a table that strays from its natural
-  bid half the time (so the reader starts at a coin toss, 50 % [49, 51]), the
-  reader's likeliest bid is the true one 71 % [70, 72] of the time by the lead
-  to the fourth trick and 78 % [77, 79] by the seventh, over 2,000 deals.
-- The call as proposed is close to free money. Under "stake = tricks left,
-  a wrong call costs what a right one pays", the leader's best call is worth
-  points at every trick in every table tried: +2.4 to +2.9 a call at tricks
-  two to four even when half the bids are odd. A seat that simply calls once
-  its top guess passes 0.6 is right 85 % [84, 85] of the time and gains
-  1.97 ± 0.07 points a hand.
-- So the odd bid does not pay. It is makeable (62 % [58, 66] against 77 %
-  [73, 80] for the natural bid, 600 deals), but it costs about two points a
-  hand in missed bids and earns the stake only when someone calls wrong,
-  which is rare. A table that knows this bids honestly, and then every call is
-  right. The three-way trade the design rests on is not there yet.
-- Hiding in the play works and has a price, which is the part of the design
-  that held up best: see Disguise below.
+- **First test: readable, yes; priced right, no.** A bid can be read from
+  play (a reader that starts at a coin toss is right 71 % [70, 72] of the time
+  by the fourth trick), but with the bank paying right calls a call was close
+  to free money and the odd bid did not pay, so a table would bid honestly
+  and every call would be right.
+- **Second test: the changed rule fixes it.** When being read costs the stake,
+  straying from the natural bid pays until about 45 % of bids are odd and
+  costs beyond that, so a table settles there by itself. At that habit a call
+  is right about four times in five (81 % [80, 82]) and earns the caller about
+  1.8 points a hand; hiding in the play is worth a little (+0.33 ± 0.32 a
+  hand). See "What a call should cost" below.
 
-What to try next, still on paper: a wrong call that costs more than a right
-one pays (the last column of the call tables), a right call paid by the seat
-that was read and not by the bank, and a bench in which callers and bidders
-answer each other, so that how often a table strays is an outcome and not a
-setting.
+These are bots playing bots, with the limits listed below. What paper cannot
+say is whether a person enjoys it. The next step is the game itself, in the
+text seat, when the freeze on new games lifts.
 
 ## What was measured, and how
 
@@ -56,11 +51,13 @@ setting.
   starts from the table's habit (how often seats stray, which it is told) and
   after each card asks how good that card was for a player wanting each number
   (`observe`). It is the player turned around.
-- **Calls** are scored as if made and change nothing: no seal is broken.
+- **Calls** in the first test are scored as if made and change nothing: no
+  seal is broken. In the second they are really made.
 
 Limits that matter when reading the numbers:
 
-1. How often a table strays is a setting here, not a choice the bidders make.
+1. In the first test, how often a table strays is a setting, not a choice the
+   bidders make. The second test is there to settle it.
 2. The honest table's 100 % is by construction: bidder and reader share one
    way of working out the natural bid. People's natural bids will differ,
    which acts like straying.
@@ -115,6 +112,61 @@ gamble (−1.27 at the second trick) and a late one small, sure money. That is
 the shape the design wants; whether a table would hide that much is what the
 next bench has to answer.
 
+## What a call should cost (the second test)
+
+`bench/under-the-rose-price.ts`. Calls are really made here: a right call
+breaks the seal for everyone, a wrong one strikes that number, the points
+move. A seat on lead calls the unbroken seal it is surest of once that clears
+break-even by 0.05. Each row sets a habit (every seat strays that share of the
+time, and the reader is told so) and asks whether it holds: straying is dealt
+at random, so **stray − natural**, the mean hand total of the seats that
+strayed less that of the seats that did not, is what straying is worth at that
+habit. Above nought the table strays more, below it less; the habit settles
+where it crosses. 2,000 deals a cell, stakes 6 5 4 3 2 1 from the second
+trick.
+
+| Rule | Strays 10 % | 30 % | 50 % | 70 % | Settles near |
+| --- | --- | --- | --- | --- | --- |
+| Bank pays a right call, wrong costs one stake (as proposed) | −0.88 ± 0.51 | −0.81 ± 0.34 | −0.92 ± 0.30 | −2.26 ± 0.32 | nobody strays |
+| Bank pays, wrong costs two stakes | +0.39 ± 0.58 | −0.27 ± 0.37 | −1.01 ± 0.31 | −2.14 ± 0.33 | 25 to 30 % |
+| **The seat read pays, wrong costs one stake** | +1.96 ± 0.51 | +1.14 ± 0.34 | −0.38 ± 0.30 | −2.89 ± 0.33 | **45 %** |
+| The seat read pays, wrong costs two stakes | +3.34 ± 0.58 | +1.42 ± 0.37 | −0.47 ± 0.31 | −2.71 ± 0.34 | 40 to 50 % |
+
+Finer steps for the two that cross: bank pays with a double cost, +0.85 ± 0.50
+at 15 %, +0.72 ± 0.45 at 20 %, +0.20 ± 0.39 at 25 %; the seat read pays,
++1.32 ± 0.33 at 35 %, +0.65 ± 0.32 at 40 %, −0.01 ± 0.31 at 45 %.
+
+The chosen rule ("the seat read pays, wrong costs one stake") is also the
+simplest to say: the stake passes between the two players, and there is no
+bank. At a 40 to 45 % habit under it:
+
+- 0.72 calls a seat a hand at a mean trick of 3.5, right 81 % [80, 82], worth
+  +1.87 a hand to the caller. One call in five costs the caller the stake.
+- Bids made 65 %. Straying costs about 2.0 points a hand in missed bids and
+  wins back about 2.6 in calls that go wrong or are never made.
+- **The stake's shape.** A steeper stake (9 6 4 3 2 1) settles at the same
+  place (+2.33 ± 0.39 at 30 %, −0.01 ± 0.35 at 50 %). A flat stake of 3 does
+  not reward straying at all (−0.22 ± 0.30 at 30 %). Allowing a call at the
+  opening lead for 7 moves calls earlier (mean trick 2.8 at a 30 % habit) and
+  makes straying pay more there (+3.16 ± 0.38), settling in the same region.
+  The proposed stake stands.
+- **A choosier caller.** Waiting for 0.15 past break-even gives 0.64 calls a
+  seat a hand, 84 % right, +1.80; for 0.25, 0.55 calls, 88 % right, +1.66.
+  Calling early and often earns most, so calls stay frequent.
+- **Hiding.** With half the seats, picked at random each hand, hiding at a
+  margin of 0.15, a call is right 76 % [75, 77] and the hiders come out
+  +0.33 ± 0.32 a hand ahead of the rest: about worth doing.
+- **The reader knows what it knows.** A call made at a weight of 0.5 to 0.6
+  was right 60 % [57, 63] of the time, 0.6 to 0.7 67 % [66, 69], 0.7 to 0.8
+  77 % [76, 79], 0.8 to 0.9 89 % [88, 90], above 0.9 97 % [96, 97] (22,736
+  calls).
+
+What this still does not model: a seat strays only to one more or one fewer;
+nobody spoils a seat it has read; and every seat calls by the same simple
+rule. Calls are frequent and usually right at every setting tried, so the
+call is less a gamble than a tax on being readable. Whether that is fun is a
+question for play.
+
 ## The odd bid's price
 
 One seat forced to a bid, the rest natural; 600 deals.
@@ -166,4 +218,8 @@ npx tsx bench/under-the-rose.ts --deals=2000                                  # 
 npx tsx bench/under-the-rose.ts --deals=2000 --only=mixed --odd=0.5           # 50 % stray
 npx tsx bench/under-the-rose.ts --deals=2000 --only=mixed --odd=0.5 --disguise=0.15
 npx tsx bench/under-the-rose.ts --deals=1000 --cards=6 --odd=0.5              # and --cards=8, --seats=3, --seats=5
+npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --calibration # and bank1, bank2, seat2
+npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.35,0.4,0.45
+npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.3,0.5 --stakes=steep   # flat, open
+npx tsx bench/under-the-rose-price.ts --deals=2000 --rule=seat1 --stray=0.4 --margin=0.15       # 0.25; --disguise=0.15
 ```
