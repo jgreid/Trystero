@@ -9,6 +9,24 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Under the Rose: a paper test of a proposed game.** Not a game at the
+  table: no `GameDef`, nothing in the engine, the wire or the UI, and new
+  games stay frozen until 5.0. Under the Rose would be an exact-bid trick game
+  with every hand face up and every bid sealed, where a player on lead may
+  call another's bid for a stake that shrinks each trick. Before building it
+  the one question was whether a sealed bid can be read from open play at
+  about the right rate. `bench/under-the-rose.ts` plays it with a play-out
+  search in every chair (`src/bots/rosePlay.ts`) while a public reader
+  watches (`src/bots/roseReader.ts`); the rules are
+  `src/modules/underTheRose.ts`. The answer, in `lab/under-the-rose.md`: bids
+  can be read, but the call as proposed is close to free money and the odd
+  bid does not pay, so the call is to be retuned on paper before anything is
+  built. `tests/underTheRose.test.ts` holds the fast trick play to
+  `modules/trickWinner.ts`, and shows a seat's play does not change with the
+  other seats' sealed bids.
+
 ## 4.7.0 — 2026-12-17
 
 Every game finished to one standard: twelve games up front and ten in the back room, bots in three levels by

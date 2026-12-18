@@ -235,6 +235,8 @@ src/
 │   │                      the search that plays each choice out with those rules in every chair
 │   ├── mutedHornSolver.ts — The Muted Horn with every hand open: is any clearing line left? The search bots ask
 │   │                      it of each deal they imagine; bench/muted-horn-ceiling.ts asks it of whole deals
+│   ├── rosePlay.ts, roseReader.ts — Under the Rose (a proposal, not at the table): the paper test's player and
+│   │                      reader, for bench/under-the-rose.ts
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
 │   │                      (bench/pinochle-calibrate.ts), the suit to name, the four cards to pass, card play
 │   ├── rookBot.ts       — Rook: the bid from a fitted model of the counters a hand takes
@@ -366,6 +368,7 @@ npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local i
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
 npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted Horn: clear rate per lot (lab/muted-horn.md)
 npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and its ceiling: deals with a clearing line, hands open
+npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose, a proposed game: can a sealed bid be read? (lab/under-the-rose.md)
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000

@@ -8,6 +8,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## Rules and variants
 
+- **Under the Rose (a proposal; new games are frozen until 5.0).** An
+  exact-bid game with open hands and sealed bids. The paper test
+  (`lab/under-the-rose.md`) found bids readable but the call close to free
+  money: next is a second paper test of the call's price (a wrong call that
+  costs more, a right call paid by the seat read, callers and bidders
+  answering each other). Nothing is built until that passes.
 - **The Muted Horn: what the table still lacks.** A friends' table always
   starts at lot 1 (the stage a table has reached is kept in the browser, not
   in the room). The dead letter (three players) is shown at the briefing and
