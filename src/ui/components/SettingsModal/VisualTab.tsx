@@ -64,16 +64,6 @@ function Switch({ label, name, value, onChange }: { readonly label: string; read
   );
 }
 
-/** The chosen look in a line (all six at once were a paragraph that pushed the tab past a phone's screen). */
-const LOOK_NOTE: Readonly<Record<Look, string>> = {
-  parlor: 'Paris: Art Nouveau turning Deco.',
-  ledger: 'New York: drafting paper, ink, one red.',
-  compass: 'Berlin: Bauhaus primaries.',
-  theatre: 'London: baize and brass.',
-  shanghai: 'Shanghai: lacquer, jade and cinnabar.',
-  tokyo: 'Tokyo: ink on paper, one red seal.',
-};
-
 export function VisualTab({
   theme,
   reducedMotion,
@@ -114,7 +104,8 @@ export function VisualTab({
   readonly onChangeFourColour: (v: boolean) => void;
 }) {
   return (
-    <div className="space-y-4">
+    // Rows 12 px apart: with the web fonts loaded (wider than a fallback face) the tab was 22 px past a phone's screen.
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       {/* Comfort first (4.8): what a player with tired eyes opens this tab for. */}
       <Row label="Text size">
         <Choice options={[['standard', 'Standard'], ['large', 'Large'], ['largest', 'Largest']]} value={textSize} onChange={onChangeTextSize} />
@@ -122,7 +113,7 @@ export function VisualTab({
       <Row label="Theme">
         <Choice options={[['night', 'Night'], ['light', 'Light']]} value={theme} onChange={onChangeTheme} />
       </Row>
-      <Row label="Table look" hint={LOOK_NOTE[look]}>
+      <Row label="Table look">
         <Choice
           options={[['parlor', 'Paris'], ['ledger', 'New York'], ['compass', 'Berlin'], ['theatre', 'London'], ['shanghai', 'Shanghai'], ['tokyo', 'Tokyo']]}
           value={look}

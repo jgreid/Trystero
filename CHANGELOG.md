@@ -27,8 +27,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   element, before the first paint: nothing was added to the first-paint
   stylesheet, which is at its budget. So that the Visual tab still fits a
   phone's screen, its four switches (Contrast, 4-colour cards, Less motion,
-  Sound) stand two by two as one button each. The Settings chunk's budget goes
-  from 6 to 6.4 KB (6.06 measured). `tests/ui/comfort.test.tsx`.
+  Sound) stand two by two as one button each, its rows stand a little closer,
+  and the one-line note describing the chosen look is gone. `tests/ui/comfort.test.tsx`.
 - **On a touch screen, the first tap on a call says what it would mean.** The
   auction picker explained a call when it was pointed at, and a finger cannot
   point: a phone never saw the meanings (ROADMAP, "What a call would mean, on a
