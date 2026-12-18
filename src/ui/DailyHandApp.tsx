@@ -7,7 +7,7 @@
 // played on the other-table worker while you play, and stores the day's
 // result: the first play only.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Card, SeatIndex } from '../core/types.js';
 import { mulberry32 } from '../modules/prng.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
@@ -25,9 +25,12 @@ import {
   DAILY_HANDS,
   FIELD_CHAIRS,
   HOUSE,
+  boardRowWords,
+  boardWeekWords,
   dailyHandDeal,
   dailyHandFromSearch,
   fieldRow,
+  handBoardBody,
   handDays,
   handShareLine,
   playedWords,
@@ -38,9 +41,12 @@ import {
   type DailyHandResult,
   type DailyHandSpec,
 } from './data/dailyHand.js';
+import { codeFromUrl, leagueBase, type BoardSource } from './data/dailyLeague.js';
 import { computeStreak, dailyKey, streakText, type Streak } from './data/dailyStreak.js';
+import { testerId } from './data/feedback.js';
+import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { pickRandomBotNames } from './data/names.js';
-import type { MatchSnapshot } from './data/persistence.js';
+import { loadState, type MatchSnapshot } from './data/persistence.js';
 import { dimReason } from './data/playHints.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
@@ -78,6 +84,9 @@ function writeJson(key: string, value: unknown): void {
     /* storage full or blocked: the day still plays */
   }
 }
+
+// Friends boards: a chunk of their own (the Bridge board's), loaded only when the build has a Worker to keep them.
+const FriendsBoard = lazy(() => import('./components/FriendsBoard.js').then((m) => ({ default: m.FriendsBoard<DailyHandResult> })));
 
 const MUTED = { color: 'var(--t-text-muted)' } as const;
 const QUIET_BUTTON = 'min-h-11 rounded-sm border px-3 text-xs uppercase tracking-widest';
@@ -131,9 +140,40 @@ export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
     [deal.key, saved, spec],
   );
 
+  // Friends boards live on the lobby Worker; a build without one doesn't offer them. The
+  // boards are the Bridge page's own (the same friends, the same link), with a table for this game.
+  const base = useMemo(() => leagueBase(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')), []);
+  const [invite, setInvite] = useState(() => codeFromUrl(window.location.search));
+  const allResults = useCallback(() => readJson<Results>(spec.resultsKey) ?? {}, [spec]);
+  const source = useMemo<BoardSource<DailyHandResult>>(() => ({ game: spec.id, body: (r, name, run) => handBoardBody(spec, r, name, run, testerId()) }), [spec]);
+  const words = useMemo(() => ({ today: (r: Parameters<typeof boardRowWords>[1]) => boardRowWords(spec, r), week: (r: { readonly imps: number }) => boardWeekWords(r.imps), unit: 'hand' }), [spec]);
+  const friends = (view: 'peek' | 'full') =>
+    base === null ? null : (
+      <Suspense fallback={null}>
+        <FriendsBoard
+          base={base}
+          today={deal.key}
+          results={allResults}
+          source={source}
+          words={words}
+          streak={streak.current}
+          invite={invite}
+          version={saved === null ? 0 : 1}
+          mode={view}
+          defaultName={loadState()?.settings.remoteName.trim() ?? ''}
+          onInviteDone={() => {
+            setInvite(null);
+            window.history.replaceState(null, '', `${window.location.pathname}?daily=${spec.id}${window.location.hash}`);
+          }}
+        />
+      </Suspense>
+    );
+
   return (
     <HandTable
       key={`${mode}:${replays}`}
+      friendsPeek={friends('peek')}
+      friendsFull={friends('full')}
       spec={spec}
       deal={deal}
       names={names}
@@ -168,9 +208,13 @@ interface HandTableProps {
   readonly onLeave: () => void;
   readonly onReplay: () => void;
   readonly onResult: (r: DailyHandResult) => void;
+  /** Above the table: an invite to join, or who on your boards has played today. */
+  readonly friendsPeek: ReactNode;
+  /** On the result card: the friends boards in full. */
+  readonly friendsFull: ReactNode;
 }
 
-function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, onLeave, onReplay, onResult }: HandTableProps) {
+function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, onLeave, onReplay, onResult, friendsPeek, friendsFull }: HandTableProps) {
   const def = spec.def;
   const wide = useMediaQuery(WIDE_QUERY);
   // Tap-then-confirm on a touch screen (the daily pages have no settings of their own).
@@ -223,6 +267,9 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
   const shown = mode === 'done' ? saved : over ? result : null;
   const [dismissed, setDismissed] = useState(false);
   const title = `Daily ${spec.title} #${deal.number}`;
+  // The result card's columns: the result, the friends boards (a build with a Worker; not on a replay), the whole hand (once played here).
+  const boards = friendsFull !== null && mode !== 'replay';
+  const cols = 1 + (boards ? 1 : 0) + (over ? 1 : 0);
 
   const pickers = (
     <PhasePickers
@@ -249,6 +296,7 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
         </Header>
       }
       banners={
+        <>
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={MUTED}>
           {mode === 'scored' ? "Today's deal, the same for everyone · one hand, scored against eight bot tables" : mode === 'done' ? 'Played today' : 'Replay, not scored'}
           {dismissed && shown !== null && (
@@ -257,6 +305,8 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
             </button>
           )}
         </p>
+        {friendsPeek}
+        </>
       }
     >
       <TableLayout
@@ -307,8 +357,9 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
         </p>
       )}
       {shown !== null && !dismissed && (
-        <Modal ariaLabel={`Daily ${spec.title} #${shown.number} result`} maxWidth={over ? 920 : 460} onClose={() => setDismissed(true)}>
-          <div style={over && wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)', gap: '0 28px', alignItems: 'center' } : undefined}>
+        <Modal ariaLabel={`Daily ${spec.title} #${shown.number} result`} maxWidth={460 * cols} onClose={() => setDismissed(true)}>
+          {/* One page on a wide window: the result, the friends boards and the whole hand side by side. */}
+          <div style={wide && cols > 1 ? { display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: '0 28px', alignItems: 'start' } : undefined}>
             <div>
               <ResultCard spec={spec} r={shown} title={`Daily ${spec.title} #${shown.number}${mode === 'replay' ? ' · replay' : ''}`} />
               {mode !== 'replay' && streak.total > 0 && (
@@ -331,6 +382,7 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
                 A new deal at midnight. The other tables held the same cards, with a bot in your chair.
               </p>
             </div>
+            {boards && <div>{friendsFull}</div>}
             {over && (
               <div className="mt-4">
                 <HandRecap hand={hand} playerNames={names} viewerSeat={VIEWER} />

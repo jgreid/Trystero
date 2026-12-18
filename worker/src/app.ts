@@ -15,7 +15,7 @@
 //   DELETE /admin/errors                           → 204, every report gone (Bearer ADMIN_TOKEN)
 //   POST /api/daily/leagues                        → { code } (start a friends board, src/wire/dailyLeague.ts)
 //   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; also for a repeat: the first stands)
-//   GET  /api/daily/leagues/:code?day=D&me=T       → LeagueStandings (names only until T has played D)
+//   GET  /api/daily/leagues/:code?day=D&me=T[&game=G] → LeagueStandings (names only until T has played D; G: a daily hand's table)
 //
 // `bots` (0–5, default 0; at most the other seats) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
@@ -57,6 +57,7 @@ import {
   LEAGUE_CODE_RE,
   MAX_LEAGUE_BODY_BYTES,
   dayAcceptable,
+  isLeagueGame,
   leagueCode,
   parseLeagueCreate,
   parseLeagueResult,
@@ -635,7 +636,8 @@ async function handleLeague(
     const day = url.searchParams.get('day') ?? '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return new Response('bad day', { status: 400, headers: cors });
     const me = url.searchParams.get('me');
-    const q = new URLSearchParams({ code: code!, day, ...(me !== null && /^[A-Za-z0-9_-]{8,64}$/.test(me) ? { me } : {}) });
+    const game = url.searchParams.get('game');
+    const q = new URLSearchParams({ code: code!, day, ...(me !== null && /^[A-Za-z0-9_-]{8,64}$/.test(me) ? { me } : {}), ...(isLeagueGame(game) ? { game } : {}) });
     const res = await stubFor(code!).fetch(new Request(`https://do/board?${q.toString()}`));
     return new Response(res.body, { status: res.status, headers: { ...cors, 'Content-Type': 'application/json' } });
   }

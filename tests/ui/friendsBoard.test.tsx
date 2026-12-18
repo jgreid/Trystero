@@ -5,6 +5,8 @@
 // players; the peek line above the table names who has played without
 // scores; a reopened card doesn't post a day twice; and the helpers (board
 // base, invite link, ?friends= code, stored boards) read what they should.
+// And a daily hand's page on the same board: its own table, rows in the
+// hand's words, its own invite link and its own record of days posted.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -12,6 +14,7 @@ import { FriendsBoard, nameList, type FriendsBoardProps } from '../../src/ui/com
 import { codeFromUrl, inviteUrl, joinedBoards, leagueBase, rememberBoard } from '../../src/ui/data/dailyLeague.js';
 import { TESTER_KEY } from '../../src/ui/data/feedback.js';
 import type { DailyResult } from '../../src/ui/data/dailyBoard.js';
+import { DAILY_HANDS, boardRowWords, boardWeekWords, handBoardBody, type DailyHandResult } from '../../src/ui/data/dailyHand.js';
 
 const UI = 'https://trystero.pages.dev';
 const BASE = 'https://w.example/api/daily/leagues';
@@ -156,6 +159,46 @@ describe('FriendsBoard', () => {
     rememberBoard({ code: 'ABCDEFGH', name: 'Old' });
     render(<FriendsBoard {...props()} />);
     await waitFor(() => expect(screen.getByText(/isn't there any more/)).toBeTruthy());
+  });
+});
+
+describe('FriendsBoard on a daily hand', () => {
+  const spec = DAILY_HANDS.hearts;
+  const hand: DailyHandResult = { key: TODAY, number: 2, score: 6, beaten: 5, tied: 1, field: [3, 4, 6, 9, 10, 11, 25, 26] };
+  const handProps = (over: Partial<FriendsBoardProps<DailyHandResult>> = {}): FriendsBoardProps<DailyHandResult> => ({
+    ...(props() as unknown as FriendsBoardProps<DailyHandResult>),
+    results: () => ({ [TODAY]: hand }),
+    source: { game: 'hearts', body: (r, name, streak) => handBoardBody(spec, r, name, streak, window.localStorage.getItem(TESTER_KEY)!) },
+    words: { today: (r) => boardRowWords(spec, r), week: (r) => boardWeekWords(r.imps), unit: 'hand' },
+    ...over,
+  });
+
+  it('posts the hand to a board joined on the Bridge page and shows it in the hand’s words', async () => {
+    serve();
+    window.localStorage.setItem(TESTER_KEY, 't-alice-0001');
+    // The board exists already, with Alice's Bridge result on it.
+    const start = await fetch(BASE, { method: 'POST', body: JSON.stringify({ name: "Alice's table" }) });
+    const { code } = (await start.json()) as { code: string };
+    rememberBoard({ code, name: "Alice's table" });
+    window.localStorage.setItem('trystero:daily:name', 'Alice');
+    window.localStorage.setItem(`trystero:daily:posted:${code}`, JSON.stringify([TODAY]));
+    posts = [];
+    render(<FriendsBoard<DailyHandResult> {...handProps()} />);
+    await screen.findByText('beat 5 of 8, level with 1');
+    expect(screen.getByText('6 points')).toBeTruthy();
+    expect(screen.queryByText(/IMP/)).toBeNull();
+    // Posted although the Bridge board's day was already marked: the hand keeps its own record.
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0]!)).toMatchObject({ game: 'hearts', nsScore: 6, beaten: 5, tied: 1, tables: 8, contract: null });
+    expect(JSON.parse(window.localStorage.getItem(`trystero:daily:posted:${code}:hearts`)!)).toEqual([TODAY]);
+  });
+
+  it('words the week and the invite for the hand', () => {
+    expect(boardWeekWords(11.5)).toBe('11.5 tables beaten');
+    expect(boardWeekWords(1)).toBe('1 table beaten');
+    expect(boardRowWords(DAILY_HANDS.spades, { nsScore: -100, beaten: 0, tied: 0, tables: 8 })).toEqual(['−100', 'beat 0 of 8']);
+    expect(inviteUrl('https://x.dev', '/', 'ABCDEFGH', 'hearts')).toBe('https://x.dev/?daily=hearts&friends=ABCDEFGH');
+    expect(codeFromUrl('?daily=hearts&friends=abcdefgh')).toBe('ABCDEFGH');
   });
 });
 

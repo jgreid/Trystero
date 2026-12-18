@@ -10,6 +10,7 @@
 //   meta                  LeagueMeta
 //   m:<tester>            LeagueMember (name, streak, last day posted)
 //   r:<day>:<tester>      LeagueEntry, one per player per day: the first one wins
+//   r:<day>:<tester>:<game>   the same for a daily hand (Hearts, Spades), since 4.9
 // Results older than KEEP_DAYS are pruned on each post, so a board's storage
 // stays a few weeks of rows for at most MAX_LEAGUE_MEMBERS players.
 //
@@ -19,15 +20,17 @@
 //                                          (the first stands; a 409 here read
 //                                          as an error in a player's console);
 //                                          404 no such board; 507 board full
-//   GET  /board?code=&day=&me=           → LeagueStandings; 404 no such board
+//   GET  /board?code=&day=&me=&game=     → LeagueStandings (one game's; no `game`: the Bridge board); 404 no such board
 
 import {
   KEEP_DAYS,
   MAX_LEAGUE_MEMBERS,
   addDays,
+  isLeagueGame,
   standings,
   weekStart,
   type LeagueEntry,
+  type LeagueGame,
   type LeagueMember,
   type LeagueMeta,
   type LeagueResult,
@@ -48,7 +51,8 @@ export class DailyLeague implements DurableObject {
     if (url.pathname === '/init' && request.method === 'POST') return this.init((await request.json()) as { name: string });
     if (url.pathname === '/result' && request.method === 'POST') return this.post((await request.json()) as LeagueResult);
     if (url.pathname === '/board' && request.method === 'GET') {
-      return this.board(url.searchParams.get('code') ?? '', url.searchParams.get('day') ?? '', url.searchParams.get('me'));
+      const game = url.searchParams.get('game');
+      return this.board(url.searchParams.get('code') ?? '', url.searchParams.get('day') ?? '', url.searchParams.get('me'), isLeagueGame(game) ? game : undefined);
     }
     return new Response('not found', { status: 404 });
   }
@@ -63,7 +67,7 @@ export class DailyLeague implements DurableObject {
   private async post(r: LeagueResult, now: number = Date.now()): Promise<Response> {
     const storage = this.state.storage;
     if ((await storage.get<LeagueMeta>(LEAGUE_META_KEY)) === undefined) return new Response('no such board', { status: 404 });
-    const key = `${LEAGUE_RESULT_PREFIX}${r.day}:${r.tester}`;
+    const key = `${LEAGUE_RESULT_PREFIX}${r.day}:${r.tester}${r.game !== undefined ? `:${r.game}` : ''}`;
     // The day's first, scored play is the one that counts.
     if ((await storage.get<LeagueEntry>(key)) !== undefined) return new Response('already posted', { status: 200 });
     const memberKey = `${LEAGUE_MEMBER_PREFIX}${r.tester}`;
@@ -72,11 +76,15 @@ export class DailyLeague implements DurableObject {
       const members = await storage.list({ prefix: LEAGUE_MEMBER_PREFIX });
       if (members.size >= MAX_LEAGUE_MEMBERS) return new Response('board is full', { status: 507 });
     }
-    // A backfilled older day does not roll the member's latest streak back.
-    const newer = member === undefined || r.day >= member.last;
-    const nextMember: LeagueMember = newer
-      ? { name: r.name, streak: r.streak, last: r.day }
-      : { ...member, name: r.name };
+    // A backfilled older day does not roll the member's latest streak back. Each game keeps its own.
+    const base: LeagueMember = { ...(member ?? { streak: 0, last: '' }), name: r.name };
+    const mine = { streak: r.streak, last: r.day };
+    let nextMember: LeagueMember = base;
+    if (r.game === undefined) {
+      if (r.day >= base.last) nextMember = { ...base, ...mine };
+    } else if (r.day >= (base.games?.[r.game]?.last ?? '')) {
+      nextMember = { ...base, games: { ...base.games, [r.game]: mine } };
+    }
     await storage.put({ [key]: { ...r, ts: now } satisfies LeagueEntry, [memberKey]: nextMember });
     await this.prune(r.day);
     return new Response(null, { status: 204 });
@@ -92,7 +100,7 @@ export class DailyLeague implements DurableObject {
     if (old.size > 0) await storage.delete([...old.keys()]);
   }
 
-  private async board(code: string, day: string, me: string | null): Promise<Response> {
+  private async board(code: string, day: string, me: string | null, game?: LeagueGame): Promise<Response> {
     const storage = this.state.storage;
     const meta = await storage.get<LeagueMeta>(LEAGUE_META_KEY);
     if (meta === undefined) return new Response('no such board', { status: 404 });
@@ -103,7 +111,7 @@ export class DailyLeague implements DurableObject {
       storage.list<LeagueEntry>({ start: `${LEAGUE_RESULT_PREFIX}${start}`, end: `${LEAGUE_RESULT_PREFIX}${day};` }),
     ]);
     const members = new Map([...memberMap].map(([k, v]) => [k.slice(LEAGUE_MEMBER_PREFIX.length), v]));
-    const body = standings(code, meta, members, [...resultMap.values()], day, start, me);
+    const body = standings(code, meta, members, [...resultMap.values()], day, start, me, game);
     return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
   }
 }

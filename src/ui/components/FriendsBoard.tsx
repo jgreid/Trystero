@@ -1,4 +1,5 @@
-// Friends boards on the daily Bridge page (src/wire/dailyLeague.ts): start a
+// Friends boards on the daily pages (src/wire/dailyLeague.ts; the Bridge board
+// by default, a daily hand of Hearts or Spades with `source` and `words`): start a
 // board and send its link, join one from a link, and see how your friends did
 // on today's deal and this week. A lazy chunk of its own, off the table's path.
 //
@@ -23,16 +24,35 @@ import {
   setBoardName,
   startBoard,
   syncResults,
+  type BoardSource,
   type JoinedBoard,
 } from '../data/dailyLeague.js';
-import { cleanName, type LeagueStandings } from '../../wire/dailyLeague.js';
+import { cleanName, type LeagueGame, type LeagueStandings, type TodayRow, type WeekRow } from '../../wire/dailyLeague.js';
 
-export interface FriendsBoardProps {
+/** How a page's game reads on the board: a day's row, a week's figure, and what one day's play is called. */
+export interface BoardWords {
+  /** What the player did, and the day's figure ("4♠ by S +1", "+2 IMPs"). */
+  readonly today: (r: TodayRow) => readonly [string, string];
+  readonly week: (r: WeekRow) => string;
+  /** "board" / "hand": counted in the week's table. */
+  readonly unit: string;
+}
+const BRIDGE_WORDS: BoardWords = {
+  today: (r) => [r.contract === null ? 'passed out' : `${r.contract} ${r.result}`, impsText(r.imps)],
+  week: (r) => impsText(r.imps),
+  unit: 'board',
+};
+
+export interface FriendsBoardProps<R = DailyResult> {
   /** The Worker's friends-board base (dailyLeague.leagueBase). */
   readonly base: string;
   readonly today: string;
   /** Every stored day's first, scored result (read when syncing). */
-  readonly results: () => Readonly<Record<string, DailyResult>>;
+  readonly results: () => Readonly<Record<string, R>>;
+  /** A daily hand's page: its game and how its stored results post (absent: the Bridge board). */
+  readonly source?: BoardSource<R>;
+  /** A daily hand's page: how its rows read (absent: the Bridge board's contracts and IMPs). */
+  readonly words?: BoardWords;
   readonly streak: number;
   /** A board code from an invite link, or null. */
   readonly invite: string | null;
@@ -59,7 +79,7 @@ const inputStyle: CSSProperties = {
   fontFamily: 'Outfit, sans-serif',
 };
 
-const pageInvite = (code: string) => inviteUrl(window.location.origin, window.location.pathname, code);
+const pageInvite = (code: string, game?: LeagueGame) => inviteUrl(window.location.origin, window.location.pathname, code, game);
 
 /** "Ana", "Ana and Bo", "Ana, Bo and Cy". */
 export function nameList(names: readonly string[]): string {
@@ -71,8 +91,9 @@ export function nameList(names: readonly string[]): string {
 const members = (s: LeagueStandings): string[] =>
   [...new Set([...s.played, ...s.waiting, ...s.week.map((r) => r.name)])].sort((a, b) => a.localeCompare(b));
 
-export function FriendsBoard(props: FriendsBoardProps) {
-  const { base, today, results, streak, invite, version, mode, defaultName, onInviteDone } = props;
+export function FriendsBoard<R = DailyResult>(props: FriendsBoardProps<R>) {
+  const { base, today, results, streak, invite, version, mode, defaultName, onInviteDone, source, words = BRIDGE_WORDS } = props;
+  const game = source?.game;
   const [boards, setBoards] = useState<JoinedBoard[]>(joinedBoards);
   const [name, setName] = useState(() => boardName(defaultName));
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
@@ -84,17 +105,17 @@ export function FriendsBoard(props: FriendsBoardProps) {
       for (const b of list) {
         // Only the result card posts: the peek line above the table reads.
         if (who !== '' && mode === 'full') {
-          const synced = await syncResults(base, b.code, results(), today, who, streak);
+          const synced = await syncResults(base, b.code, results(), today, who, streak, source);
           if (synced === 'gone') {
             next[b.code] = 'gone';
             continue;
           }
         }
-        next[b.code] = await fetchStandings(base, b.code, today);
+        next[b.code] = await fetchStandings(base, b.code, today, game);
       }
       setLoaded((prev) => ({ ...prev, ...next }));
     },
-    [base, results, today, streak, mode],
+    [base, results, today, streak, mode, source, game],
   );
 
   useEffect(() => {
@@ -108,11 +129,11 @@ export function FriendsBoard(props: FriendsBoardProps) {
   useEffect(() => {
     if (pendingInvite === null) return;
     let live = true;
-    void fetchStandings(base, pendingInvite, today).then((s) => live && setInvited(s));
+    void fetchStandings(base, pendingInvite, today, game).then((s) => live && setInvited(s));
     return () => {
       live = false;
     };
-  }, [base, pendingInvite, today]);
+  }, [base, pendingInvite, today, game]);
 
   const join = (who: string) => {
     const clean = cleanName(who);
@@ -149,6 +170,8 @@ export function FriendsBoard(props: FriendsBoardProps) {
           key={b.code}
           board={b}
           s={loaded[b.code]}
+          words={words}
+          {...(game !== undefined ? { game } : {})}
           onLeave={() => setBoards(forgetBoard(b.code))}
         />
       ))}
@@ -171,7 +194,7 @@ export function FriendsBoard(props: FriendsBoardProps) {
   );
 }
 
-function BoardView({ board, s, onLeave }: { readonly board: JoinedBoard; readonly s: Loaded; readonly onLeave: () => void }) {
+function BoardView({ board, s, words, game, onLeave }: { readonly board: JoinedBoard; readonly s: Loaded; readonly words: BoardWords; readonly game?: LeagueGame; readonly onLeave: () => void }) {
   const title = s !== undefined && s !== null && s !== 'gone' ? s.name : board.name;
   return (
     <section className="mb-3" aria-label={`Friends board: ${title}`}>
@@ -180,7 +203,7 @@ function BoardView({ board, s, onLeave }: { readonly board: JoinedBoard; readonl
           {title}
         </h3>
         <span className="flex gap-1">
-          <CopyButton text={() => pageInvite(board.code)} label="invite" shareTitle={`Join ${title} on Trystero`} className={smallBtn} style={goldBtnStyle} />
+          <CopyButton text={() => pageInvite(board.code, game)} label="invite" shareTitle={`Join ${title} on Trystero`} className={smallBtn} style={goldBtnStyle} />
           <button type="button" onClick={onLeave} className={smallBtn} style={smallBtnStyle}>
             leave
           </button>
@@ -189,12 +212,12 @@ function BoardView({ board, s, onLeave }: { readonly board: JoinedBoard; readonl
       {s === undefined && <p className="mt-1 text-sm" style={dim}>Loading the board…</p>}
       {s === null && <p className="mt-1 text-sm" style={dim}>Couldn't reach the board just now. It will catch up next time.</p>}
       {s === 'gone' && <p className="mt-1 text-sm" style={dim}>This board isn't there any more.</p>}
-      {s !== undefined && s !== null && s !== 'gone' && <Standings s={s} />}
+      {s !== undefined && s !== null && s !== 'gone' && <Standings s={s} words={words} />}
     </section>
   );
 }
 
-function Standings({ s }: { readonly s: LeagueStandings }) {
+function Standings({ s, words }: { readonly s: LeagueStandings; readonly words: BoardWords }) {
   const solo = s.played.length <= 1 && s.week.length <= 1 && s.waiting.length === 0;
   return (
     <>
@@ -208,9 +231,9 @@ function Standings({ s }: { readonly s: LeagueStandings }) {
               <tr key={`${r.name}-${i}`} style={r.you ? { color: 'var(--t-gold-bright)' } : undefined}>
                 <td className="pr-2">{r.name}</td>
                 <td className="pr-2" style={r.you ? undefined : dim}>
-                  {r.contract === null ? 'passed out' : `${r.contract} ${r.result}`}
+                  {words.today(r)[0]}
                 </td>
-                <td className="text-right tabular-nums">{impsText(r.imps)}</td>
+                <td className="text-right tabular-nums">{words.today(r)[1]}</td>
               </tr>
             ))}
           </tbody>
@@ -231,10 +254,10 @@ function Standings({ s }: { readonly s: LeagueStandings }) {
               <tr key={`${r.name}-${i}`} style={r.you ? { color: 'var(--t-gold-bright)' } : undefined}>
                 <td className="pr-2">{r.name}</td>
                 <td className="pr-2 text-xs" style={dim}>
-                  {r.boards} board{r.boards === 1 ? '' : 's'}
+                  {r.boards} {words.unit}{r.boards === 1 ? '' : 's'}
                   {r.streak >= 2 ? ` · 🔥${r.streak}` : ''}
                 </td>
-                <td className="text-right tabular-nums">{impsText(r.imps)}</td>
+                <td className="text-right tabular-nums">{words.week(r)}</td>
               </tr>
             ))}
           </tbody>

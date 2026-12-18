@@ -4,7 +4,9 @@
 // unknown board 404; the member cap; a day out of range; bad bodies), the
 // standings (names only until you've played: no scores, the week leaves today
 // out), the weekly table, pruning old days, origin and rate limits, and the
-// shared validators in src/wire/dailyLeague.ts.
+// shared validators in src/wire/dailyLeague.ts; and a daily hand (Hearts,
+// Spades) on the same board: a table of its own, the figure worked out by the
+// Worker, its own first-of-the-day rule, streak and waiting list.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { LEAGUE_LIMIT, leagueLimiter, type Env } from '../../worker/src/app.js';
@@ -112,8 +114,8 @@ async function start(env: Env, name = "Jeff's table"): Promise<string> {
 const postResult = (env: Env, code: string, over: Record<string, unknown> = {}) =>
   worker.fetch(req(`/api/daily/leagues/${code}/results`, { method: 'POST', body: result(over) }), env);
 
-async function board(env: Env, code: string, me = 't-alice-0001', day = TODAY): Promise<LeagueStandings> {
-  const res = await worker.fetch(req(`/api/daily/leagues/${code}?day=${day}&me=${me}`), env);
+async function board(env: Env, code: string, me = 't-alice-0001', day = TODAY, game = ''): Promise<LeagueStandings> {
+  const res = await worker.fetch(req(`/api/daily/leagues/${code}?day=${day}&me=${me}${game ? `&game=${game}` : ''}`), env);
   expect(res.status).toBe(200);
   expect(res.headers.get('Access-Control-Allow-Origin')).toBe(UI);
   return (await res.json()) as LeagueStandings;
@@ -278,6 +280,79 @@ describe('standings', () => {
     const code = await start(env);
     expect((await worker.fetch(req(`/api/daily/leagues/${code}`), env)).status).toBe(400);
     expect((await worker.fetch(req(`/api/daily/leagues/${code}`, { method: 'DELETE' }), env)).status).toBe(405);
+  });
+});
+
+describe('a daily hand on the same board', () => {
+  const hand = (over: Record<string, unknown> = {}) => ({ game: 'hearts', nsScore: 6, beaten: 5, tied: 1, tables: 8, imps: 99, contract: null, result: null, streak: 2, ...over });
+
+  it('keeps a table per game: a hand never shows on the Bridge board, nor Bridge on the hand’s', async () => {
+    const { env } = setup();
+    const code = await start(env);
+    expect((await postResult(env, code)).status).toBe(204);
+    expect((await postResult(env, code, hand())).status).toBe(204);
+    expect((await postResult(env, code, hand({ game: 'spades', nsScore: 71, beaten: 2, tied: 0 }))).status).toBe(204);
+    const bridge = await board(env, code);
+    expect(bridge.game).toBeUndefined();
+    expect(bridge.today).toHaveLength(1);
+    expect(bridge.today![0]).toMatchObject({ imps: 2.3, contract: '4♠ by S' });
+    const hearts = await board(env, code, 't-alice-0001', TODAY, 'hearts');
+    expect(hearts.game).toBe('hearts');
+    // The figure is the Worker's own sum (5 beaten and half of 1 tied), not the 99 that was sent.
+    expect(hearts.today).toEqual([{ name: 'Alice', imps: 5.5, against: 'field', nsScore: 6, contract: null, result: null, beaten: 5, tied: 1, tables: 8, you: true }]);
+    expect(hearts.week).toEqual([{ name: 'Alice', imps: 5.5, boards: 1, streak: 2, you: true }]);
+    const spades = await board(env, code, 't-alice-0001', TODAY, 'spades');
+    expect(spades.today![0]).toMatchObject({ imps: 2, nsScore: 71 });
+  });
+
+  it('counts the first hand of the day, per game, and hides scores until you have played that game', async () => {
+    const { env, rooms } = setup();
+    const code = await start(env);
+    expect((await postResult(env, code, hand())).status).toBe(204);
+    expect((await postResult(env, code, hand({ beaten: 8, tied: 0 }))).status).toBe(204);
+    expect((await postResult(env, code, hand({ tester: 't-bob-000001', name: 'Bob', beaten: 7, tied: 0 }))).status).toBe(204);
+    expect([...rooms.get(`league:${code}`)!.storage.map.keys()].filter((k) => k.startsWith('r:')).sort()).toEqual([
+      `r:${TODAY}:t-alice-0001:hearts`,
+      `r:${TODAY}:t-bob-000001:hearts`,
+    ]);
+    const mine = await board(env, code, 't-alice-0001', TODAY, 'hearts');
+    expect(mine.today!.map((r) => [r.name, r.beaten])).toEqual([['Bob', 7], ['Alice', 5]]);
+    // Carol has played today's Bridge board but not the hand: names only.
+    await postResult(env, code, { tester: 't-carol-00001', name: 'Carol' });
+    const carols = await board(env, code, 't-carol-00001', TODAY, 'hearts');
+    expect(carols.youPlayed).toBe(false);
+    expect(carols.today).toBeNull();
+    expect(carols.played).toEqual(['Alice', 'Bob']);
+    expect(carols.week).toEqual([]);
+  });
+
+  it('waits only for those who play that game, and keeps a streak per game', async () => {
+    const { env } = setup();
+    const code = await start(env);
+    const yesterday = addDays(TODAY, -1);
+    await postResult(env, code, { streak: 9 }); // Alice: Bridge only, today
+    await postResult(env, code, hand({ tester: 't-bob-000001', name: 'Bob', day: yesterday, streak: 4 })); // Bob: Hearts only, yesterday
+    const hearts = await board(env, code, 't-alice-0001', TODAY, 'hearts');
+    expect(hearts.waiting).toEqual(['Bob']);
+    const bridge = await board(env, code);
+    expect(bridge.waiting).toEqual([]);
+    expect(bridge.week).toMatchObject([{ name: 'Alice', streak: 9 }]);
+    await postResult(env, code, hand({ tester: 't-bob-000001', name: 'Bob', streak: 5 }));
+    await postResult(env, code, hand());
+    expect((await board(env, code, 't-alice-0001', TODAY, 'hearts')).week).toMatchObject([
+      { name: 'Bob', imps: 11, boards: 2, streak: 5 },
+      { name: 'Alice', imps: 5.5, boards: 1, streak: 2 },
+    ]);
+    // Alice's Bridge streak is untouched by her hand.
+    expect((await board(env, code)).week).toMatchObject([{ name: 'Alice', streak: 9 }]);
+  });
+
+  it('refuses a hand that does not add up', () => {
+    expect(parseLeagueResult(result(hand()))).toMatchObject({ ok: true, value: { game: 'hearts', imps: 5.5, contract: null } });
+    expect(parseLeagueResult(result(hand({ game: 'whist' })))).toEqual({ ok: false, error: 'bad game' });
+    expect(parseLeagueResult(result(hand({ beaten: 8, tied: 1 })))).toEqual({ ok: false, error: 'bad standing' });
+    expect(parseLeagueResult(result(hand({ tables: 40 })))).toEqual({ ok: false, error: 'bad standing' });
+    expect(parseLeagueResult(result(hand({ nsScore: 99_999 })))).toEqual({ ok: false, error: 'bad score' });
   });
 });
 
