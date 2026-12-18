@@ -13,7 +13,7 @@
 // seeds, so every caller reproduces exactly.
 
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../core/engine.js';
-import { fieldSeed, fieldSizeOf, playReferenceField } from '../core/reference.js';
+import { fieldResult, fieldSeed, fieldSizeOf, playReferenceField } from '../core/reference.js';
 import { fieldLineup } from '../bots/fieldStyles.js';
 import { chooseMoveForPhase } from '../core/botMove.js';
 import type { GameDef, HandState, MatchState, Move, PRNG, ReferenceResult, SeatIndex, SeatTuple } from '../core/types.js';
@@ -132,6 +132,26 @@ export function otherTableResult(def: GameDef, lineup: readonly BotStrategy[], d
     // Deterministic: everyone scored against this field must get the same one.
     return (refDef, s) => botMove(refDef, bots, s, rng, { deterministic: true });
   });
+}
+
+/**
+ * A daily hand's field (Hearts, Spades): the freshly dealt `dealt` played once
+ * per entry of `chairs`, that bot in seat 0 and `lineup` in the other seats,
+ * each table on its own seed from the deal (`fieldSeed`), so everyone scored
+ * against the field gets the same one. The def's own scoring, no other table.
+ */
+export function chairFieldResult(def: GameDef, lineup: readonly BotStrategy[], chairs: readonly BotStrategy[], dealt: HandState): ReferenceResult {
+  return fieldResult(
+    chairs.map((chair, k) => {
+      const bots = [chair, ...lineup.slice(1)];
+      const rng = standardRngPool(fieldSeed(dealt, k));
+      let s = dealt;
+      let safety = HAND_SAFETY_CAP;
+      while (s.phase.kind !== 'scoring' && safety-- > 0) s = applyMove(def, s, botMove(def, bots, s, rng, { deterministic: true }));
+      if (s.phase.kind !== 'scoring') throw new Error(`chairFieldResult: ${def.id} hand did not terminate`);
+      return { handScores: s.phase.result.handScores, label: chair.id };
+    }),
+  );
 }
 
 /** Play `state` to the scoring phase with `bots` (attaching the other table first, if the def has one). Returns the terminal state. */

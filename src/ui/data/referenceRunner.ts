@@ -36,8 +36,8 @@ export class ReferenceRunner {
   constructor(private readonly makeWorker: (() => Worker) | null = defaultWorkerFactory()) {}
 
   /** The other table's result, or null if it could not be played. */
-  async play(defId: string, dealt: HandState, strategyIds: SeatTuple<string>): Promise<ReferenceResult | null> {
-    const reply = await this.send({ defId, dealt, strategyIds });
+  async play(defId: string, dealt: HandState, strategyIds: SeatTuple<string>, chairs?: readonly string[]): Promise<ReferenceResult | null> {
+    const reply = await this.send({ defId, dealt, strategyIds, ...(chairs ? { chairs } : {}) });
     if (!reply.ok) {
       console.error('[referenceRunner] the other table failed', reply.error);
       return null;

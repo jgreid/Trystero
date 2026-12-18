@@ -63,6 +63,27 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
     rows in `tests/botTrajectory.test.ts`, and the every-game checks
     (catalog, sources, coach, push size, `e2e/games.spec.ts`).
 
+- **A daily hand of Hearts and a daily hand of Spades.** The first piece of
+  the 5.0 plan's return-visit milestone: a reason to open the app on a day
+  with no time for a match. The home page's top row now reads "Today" with
+  four short buttons (Bridge, Hearts, Spades, Muted Horn), where two long ones
+  stood. A daily hand (`?daily=hearts`, `?daily=spades`,
+  `src/ui/DailyHandApp.tsx`) is one deal, the same for everyone, played from
+  South with three Expert bots; Hearts' pass goes left, right, across and
+  nowhere in turn through the week. One hand of Hearts means little as points,
+  so the day is scored the way a club scores a board: eight bot tables play
+  the same cards with a bot in your chair (two Beginners, three Standards,
+  three Experts), and the headline is how many of the eight you beat ("Beat 5
+  of 8 tables"). The card shows where that came from: every table's score in
+  one row, best first, yours boxed in its place. It keeps a streak, shares a
+  line with no card in it, holds a hand in progress across a reload (a look
+  and a reload is not a second go) and offers an unscored replay. The field
+  is played on the other-table worker while you play (`chairFieldResult`,
+  `src/sim/runner.ts`; a `chairs` list on the worker's request), seeded from
+  the deal so everyone's field is the same; eight tables take about 15
+  seconds on a laptop. Settings → Save counts the daily hands in what it
+  saves. `tests/ui/dailyHand.test.ts`, `e2e/dailyHand.spec.ts` (one Spades
+  hand is played to its result through the real worker).
 - **Comfort: a text size, stronger contrast and a four-colour pack.** Most of
   the people who play are older, and the 5.0 plan's fourth milestone is that
   the table is comfortable for them. Settings → Visual opens with three new

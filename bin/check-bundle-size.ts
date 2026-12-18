@@ -110,7 +110,9 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // 4.1 KB gz when it was added (2026-12-15), 0.3 of it the two years of recorded picks.
   { pattern: /^HornDailyApp-.*\.js$/, maxKbGz: 5, description: 'Daily dispatch page, The Muted Horn (lazy)' },
-  { pattern: /^DailyRoute-.*\.js$/, maxKbGz: 1.5, description: 'The door to the two daily pages (lazy)' },
+  // 4.1 KB gz when it was added (2026-12-18): one page for both games.
+  { pattern: /^DailyHandApp-.*\.js$/, maxKbGz: 5, description: 'Daily hand page, Hearts and Spades (lazy)' },
+  { pattern: /^DailyRoute-.*\.js$/, maxKbGz: 1.5, description: 'The door to the daily pages (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
   { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },

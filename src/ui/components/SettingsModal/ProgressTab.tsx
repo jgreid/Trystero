@@ -50,6 +50,7 @@ export function describeBackup(backup: Backup): string {
     ...(s.matchGame !== null ? [`a match of ${gameById(s.matchGame)?.name ?? s.matchGame} in progress`] : []),
     ...(s.dailyDays > 0 ? [plural(s.dailyDays, 'daily board', 'daily boards')] : []),
     ...(s.dispatchDays > 0 ? [plural(s.dispatchDays, 'daily dispatch', 'daily dispatches')] : []),
+    ...(s.handDays > 0 ? [plural(s.handDays, 'daily hand', 'daily hands')] : []),
   ];
   const from = `${s.savedDay !== '' ? `Saved ${s.savedDay}` : 'A save'}${s.version !== '' ? ` by Trystero ${s.version}` : ''}`;
   return `${from}: settings and records${holds.length > 0 ? `, ${holds.join(', ')}` : ''}.`;

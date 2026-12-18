@@ -41,6 +41,8 @@ const PROGRESS = {
   'trystero:rivals:v1': JSON.stringify({ mine: { hearts: { wins: 3, losses: 1, ties: 0 } } }),
   'trystero:daily:results': JSON.stringify({ '2026-12-14': { imps: 2.5 }, '2026-12-15': { imps: -1 } }),
   'trystero:dispatch:results': JSON.stringify({ '2026-12-15': { cleared: true } }),
+  'trystero:daily-hearts:results': JSON.stringify({ '2026-12-18': { beaten: 5 } }),
+  'trystero:daily-spades:results': JSON.stringify({ '2026-12-18': { beaten: 2 }, '2026-12-19': { beaten: 8 } }),
   'trystero:daily:posted:ABCD': '["2026-12-15"]',
 };
 
@@ -72,9 +74,9 @@ describe('a backup', () => {
 
   it('says what it holds', () => {
     const backup = collectBackup(memoryStore(PROGRESS), NOW, '4.6.0');
-    expect(summarizeBackup(backup)).toEqual({ savedDay: '2026-12-15', version: '4.6.0', matchGame: 'hearts', dailyDays: 2, dispatchDays: 1 });
+    expect(summarizeBackup(backup)).toEqual({ savedDay: '2026-12-15', version: '4.6.0', matchGame: 'hearts', dailyDays: 2, dispatchDays: 1, handDays: 3 });
     expect(describeBackup(backup)).toBe(
-      'Saved 2026-12-15 by Trystero 4.6.0: settings and records, a match of Hearts in progress, 2 daily boards, 1 daily dispatch.',
+      'Saved 2026-12-15 by Trystero 4.6.0: settings and records, a match of Hearts in progress, 2 daily boards, 1 daily dispatch, 3 daily hands.',
     );
   });
 
