@@ -178,7 +178,15 @@ test.describe('phone layout', () => {
       expect(Math.abs(now.y - before.y), `previewing bid ${i} moved the grid`).toBeLessThan(1);
       await bids.nth(i).dispatchEvent('mouseout');
     }
+    // On a touch screen the first tap raises the call and says what it would mean, in a notice over the top of the
+    // screen that takes no room from the box; the button holds still for the second tap, which makes the call (4.8).
     await first.tap();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('call-notice')).toContainText('Tap it again to make the call.');
+    expect(Math.abs((await first.boundingBox())!.y - before.y), 'raising a call moved the grid').toBeLessThan(1);
+    await noHorizontalScroll(page, 'bridge call raised');
+    await first.tap();
+    await expect(page.getByTestId('call-notice')).toHaveCount(0);
     // The lowest bid is never legal again once it has been made.
     await expect(picker.getByRole('button', { name, exact: true })).toHaveCount(0, { timeout: 15_000 });
   });

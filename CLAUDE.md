@@ -13,6 +13,8 @@ Where things are written down (keep it to these; a fact lives in one place):
 - `STAGE3_PROTOCOL.md` — the wire protocol spec.
 - `docs/TESTING.md` — the tester kit (the manual checklists live there, nowhere
   else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.
+- `docs/PRIVACY.md` — what the app keeps and what reaches a server, for players;
+  Settings → Save carries its short form. Change both when what is stored or sent changes.
 - `lab/` — Playtest Lab baselines and `lab/bot-experiments.md`, the append-only
   log of bot ideas tried, kept and reverted.
 - `docs/DESIGN_ETHOS.md` — what the table must say and the rules for laying

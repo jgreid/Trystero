@@ -185,8 +185,15 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The table looks (`docs/DESIGN_ETHOS.md`): a light New York and a dark Berlin (they
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
-- **What a call would mean, on a touch screen.** The auction picker explains a
-  call when it is pointed at; a tap makes the call, so a phone never sees it.
+- **Comfort (4.8), what is left.** The larger text sizes lift everything set in
+  type but the decision pickers and the cards; on the smallest phones
+  (375 × 667) Largest scrolls the table by about 130 px during the bidding,
+  and a game's intro scrolls on a laptop. Stronger contrast and the
+  four-colour pack were looked at in Paris only: the other five looks have
+  not been checked with them. A whole hand of each front-page game played by
+  keyboard alone and with a screen reader has still not been done by a
+  person, and neither has a help page in plain words or a "what's new" note
+  after an update.
 - A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a
   desktop fits it in one.
 - **Pinochle:** your own meld is not marked in your hand at the showing; a

@@ -75,6 +75,12 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
   };
   const setBotSpeed = (botSpeed: BotSpeed) => onChange({ ...settings, botSpeed });
   const setTheme = (theme: Theme) => onChange({ ...settings, theme });
+  /** A setting that is absent at its default: set it, or take it out of the save. */
+  const setOptional = <K extends 'sound' | 'textSize' | 'contrast' | 'fourColour' | 'look'>(key: K, value: SettingsSnapshot[K] | undefined): void => {
+    const rest: Record<string, unknown> = { ...settings };
+    delete rest[key];
+    onChange((value === undefined ? rest : { ...rest, [key]: value }) as unknown as SettingsSnapshot);
+  };
   const setReducedMotion = (reducedMotion: boolean) => onChange({ ...settings, reducedMotion });
   const setShowAllHands = (showAllHands: boolean) => onChange({ ...settings, showAllHands });
   const setShowBotReasoning = (showBotReasoning: boolean) =>
@@ -221,17 +227,15 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               cardPlay={settings.cardPlay ?? 'auto'}
               onChangeCardPlay={(cardPlay) => onChange({ ...settings, cardPlay })}
               sound={settings.sound === true}
-              onChangeSound={(on) => {
-                const { sound: _was, ...rest } = settings;
-                void _was;
-                onChange(on ? { ...rest, sound: true } : rest);
-              }}
+              onChangeSound={(on) => setOptional('sound', on ? true : undefined)}
+              textSize={settings.textSize ?? 'standard'}
+              onChangeTextSize={(size) => setOptional('textSize', size === 'standard' ? undefined : size)}
+              contrast={settings.contrast === true}
+              onChangeContrast={(on) => setOptional('contrast', on ? true : undefined)}
+              fourColour={settings.fourColour === true}
+              onChangeFourColour={(on) => setOptional('fourColour', on ? true : undefined)}
               look={settings.look ?? 'parlor'}
-              onChangeLook={(look) => {
-                const { look: _old, ...rest } = settings;
-                void _old;
-                onChange(look === 'parlor' ? rest : { ...rest, look });
-              }}
+              onChangeLook={(look) => setOptional('look', look === 'parlor' ? undefined : look)}
             />
           )}
           {tab === 'network' && (

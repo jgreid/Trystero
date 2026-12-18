@@ -746,6 +746,7 @@ function RemoteBoard({
   const remotePickers = (
     <PhasePickers
       def={def}
+      confirm={tableHelp.confirm}
       hand={hand}
       viewerSeat={viewerSeat}
       playerNames={playerNames}

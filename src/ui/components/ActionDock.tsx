@@ -47,10 +47,12 @@ interface PhasePickersProps {
   readonly agreements?: BiddingAgreements;
   /** A co-operative game's briefing: shown to everyone while it lasts; `live` when the choice is the viewer's to make now. */
   readonly briefing?: { readonly live: boolean; readonly onClaim: (claim: Claim) => void; readonly onSignal: (card: Card | null) => void };
+  /** Tap, then confirm (the card-play setting): an auction call is raised by the first tap and made by the second. */
+  readonly confirm?: boolean;
 }
 
 /** The bid picker, the auction box or the trump picker, when it is the viewer's decision. */
-export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements, briefing }: PhasePickersProps) {
+export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, calling, trumpCalling = false, onBid, onCall, onTrumpCall, agreements, briefing, confirm = false }: PhasePickersProps) {
   // The bids made so far, summed: shown with the picker unless some bid is secret (Ninety-Nine).
   const made = hand.bids.filter((b): b is number => b !== null);
   const spoken = made.length > 0 && !hand.hiddenBids?.some(Boolean) ? { sum: made.reduce((a, b) => a + b, 0), of: handCountsBySeat(hand)[viewerSeat] } : null;
@@ -80,6 +82,7 @@ export function PhasePickers({ def, hand, viewerSeat, playerNames, bidding, call
           onCall={onCall}
           label={actionLabel(playerNames, viewerSeat, 'calls')}
           {...(agreements ? { agreements } : {})}
+          confirm={confirm}
         />
       )}
       {bidding && hand.phase.kind === 'bidding' && def.bidding?.blind && hand.blind?.open[viewerSeat] && (

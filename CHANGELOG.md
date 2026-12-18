@@ -11,6 +11,40 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Comfort: a text size, stronger contrast and a four-colour pack.** Most of
+  the people who play are older, and the 5.0 plan's fourth milestone is that
+  the table is comfortable for them. Settings → Visual opens with three new
+  settings. **Text size** (Standard, Large, Largest) is a step up on the size
+  the window already chose: 12 and 25 % on a tablet or wider, 7 and 14 % on a
+  phone. The decision pickers and the side column keep their size, because
+  they are fitted to the felt (at Largest the bid numbers otherwise ran off
+  both edges of a phone); the cards are sized from the window and do not
+  change. **Contrast** draws the quiet text tones and the thin rules at full
+  strength, in every look, and is on by itself where the device asks for more
+  contrast. **Four-colour cards** prints clubs green and diamonds blue.
+  The three are written on `<html>` by `applyComfort`
+  (`src/ui/data/persistence.ts`) as data attributes and one small `<style>`
+  element, before the first paint: nothing was added to the first-paint
+  stylesheet, which is at its budget. So that the Visual tab still fits a
+  phone's screen, its four switches (Contrast, 4 colours, Less motion,
+  Sound) stand two by two as one button each, its rows stand a little closer,
+  and the one-line note describing the chosen look is gone. `tests/ui/comfort.test.tsx`.
+- **On a touch screen, the first tap on a call says what it would mean.** The
+  auction picker explained a call when it was pointed at, and a finger cannot
+  point: a phone never saw the meanings (ROADMAP, "What a call would mean, on a
+  touch screen"). Where a tap raises a card and a second plays it (the
+  default on a touch screen; Settings → Visual → Playing a card), a tap on a
+  call now rings it and says what it would mean, with "Tap it again to make
+  the call"; a tap on another call moves the ring. On a phone or an upright
+  tablet the meaning is a notice over the top of the screen, so the box does
+  not grow and the button stays under the finger. With a mouse nothing
+  changes. Bridge, Five Hundred, Skat, Pinochle, Rook, Bid Whist and Pitch.
+  `tests/ui/comfort.test.tsx`; the phone specs in `e2e/` tap twice.
+- **A privacy note.** `docs/PRIVACY.md` says in plain words what stays in the
+  browser, what reaches a server and when (a friends' table, a daily friends
+  board, a note a player chooses to send, an error report), and who else sees
+  a request (Cloudflare, Google Fonts). Settings → Save carries the short
+  form and a link.
 - **Under the Rose: the second paper test, of what a call should cost.**
   Still not a game at the table. The first test found the proposed call close
   to free money, so nobody would seal an odd bid. `bench/under-the-rose-price.ts`

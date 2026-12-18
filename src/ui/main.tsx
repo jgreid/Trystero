@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { App } from './App.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { registerOffline, warmFonts } from './data/offline.js';
-import { loadState } from './data/persistence.js';
+import { applyComfort, loadState } from './data/persistence.js';
 import './styles/theme.css';
 
 // After a redeploy, an open tab's lazy chunks (Settings, remote play, …) are
@@ -51,6 +51,7 @@ const saved = loadState()?.settings;
 if (saved?.theme === 'light') document.documentElement.classList.add('theme-light');
 if (saved?.reducedMotion) document.documentElement.classList.add('reduce-motion');
 if (saved?.look) document.documentElement.dataset.look = saved.look;
+applyComfort(document.documentElement, saved, typeof window.matchMedia === 'function' && window.matchMedia('(prefers-contrast: more)').matches);
 
 // Ask the browser to keep what the player has earned (data/backup.ts): silent
 // where the browser decides by itself, left to Settings → Save in Firefox.

@@ -16,7 +16,7 @@
 
 import { useMemo } from 'react';
 import type { Card, GameDef, HandState, SeatIndex, Suit } from '../../core/types.js';
-import { IS_RED, SUIT_COLOR, SUIT_NAME, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
+import { SUIT_COLOR, cardInk, SUIT_NAME, SUIT_SYM, rankLabel } from '../data/cardLabels.js';
 
 export interface DummyHandProps {
   readonly def: GameDef;
@@ -112,7 +112,7 @@ export function DummyHand({
                   className="t-dummy-card min-w-5 rounded-sm px-0.5 text-xs font-semibold leading-[22px] md:min-w-6 md:text-sm md:leading-[26px] lg:text-base"
                   style={{
                     background: '#f4ede0',
-                    color: IS_RED[suit] ? '#c8102e' : '#111',
+                    color: cardInk(suit),
                     border: `1px solid ${legal ? 'var(--t-gold)' : '#d8cfb8'}`,
                     boxShadow: legal ? '0 0 6px rgba(201,169,97,0.6)' : '0 1px 2px rgba(0,0,0,0.35)',
                     opacity: dimmed ? 0.4 : 1,

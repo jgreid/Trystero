@@ -7,6 +7,8 @@
 // mean: under the player's own Bridge system (bridgeExplain.describeCall, the
 // same words the auction ledger shows), or the game's own `describeBid`.
 
+import { createPortal } from 'react-dom';
+import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import { useMemo, useState } from 'react';
 import type { BiddingAgreements, Call, GameDef, HandState, Level, SeatIndex, StandardSuit, Strain } from '../../core/types.js';
 import { useCallExplainer } from '../hooks/useCallExplainer.js';
@@ -65,15 +67,33 @@ interface AuctionBoxProps {
   readonly label?: string | undefined;
   /** The partnerships' bidding systems, for "this call would mean …". Absent: Standard American. */
   readonly agreements?: BiddingAgreements;
+  /**
+   * Tap, then confirm (the card-play setting, on by default on a touch
+   * screen): the first tap on a call says what it would mean, a second tap on
+   * the same call makes it. A finger has nothing to point with, so without
+   * this a phone never saw the meanings at all.
+   */
+  readonly confirm?: boolean;
 }
+
+/** A raised call's meaning on a phone or an upright tablet: over the header, taking no room from the table. */
+const ARMED_NOTICE = {
+  position: 'fixed', zIndex: 60, top: 'calc(env(safe-area-inset-top, 0px) + 6px)', left: 8, right: 8, maxWidth: 'none', minHeight: 0,
+  padding: '10px 12px', borderRadius: 6, border: '2px solid var(--t-gold)', background: 'var(--t-modal-bg)', color: 'var(--t-text)',
+  fontFamily: 'Outfit, sans-serif', fontSize: '1rem', lineHeight: 1.3, boxShadow: '0 6px 18px rgba(0,0,0,0.5)',
+} as const;
 
 /** How many of a long ladder's bids show at once. */
 const LADDER_SHOWN = 5;
 const STEP_STYLE = { background: 'transparent', color: 'var(--t-text-2)', borderColor: 'var(--t-border-mid)', fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums', minWidth: 32 } as const;
 
-export function AuctionBox({ def, state, seat, onCall, label, agreements }: AuctionBoxProps) {
+export function AuctionBox({ def, state, seat, onCall, label, agreements, confirm = false }: AuctionBoxProps) {
   const phase = state.phase.kind === 'auction' ? state.phase : null;
-  const [preview, setPreview] = useState<Call | null>(null);
+  const [pointed, setPreview] = useState<Call | null>(null);
+  /** The call a first tap raised (tap, then confirm). */
+  const [armed, setArmed] = useState<Call | null>(null);
+  const preview = pointed ?? armed;
+  const wide = useMediaQuery('(min-width: 1024px)');
   // Below lg (a phone, an upright tablet) the picker rides in the dock over
   // the felt: it shows the three lowest rows with a bid still open, and the
   // rest behind "Higher bids", so the seats stay in view (smoke test 2026-12-08).
@@ -129,6 +149,19 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
     const levels = [...new Set(bids.map((c) => c.level))];
     return levels.length === bids.length ? [bids] : levels.map((level) => bids.filter((c) => c.level === level));
   }, [def.auction]);
+  const isArmed = (call: Call) => armed !== null && callKey(armed) === callKey(call);
+  const press = (call: Call) => {
+    if (!confirm || isArmed(call)) {
+      setArmed(null);
+      onCall(call);
+    } else {
+      setArmed(call);
+    }
+  };
+  /** The raised call's button: filled, and told to a screen reader as pressed. */
+  const armedProps = (call: Call) => (isArmed(call) ? { 'aria-pressed': true as const, 'data-armed': '' } : {});
+  // A ring, not a fill: a Bridge bid's number and suit keep their own colours on the button.
+  const armedStyle = (call: Call) => (isArmed(call) ? { background: 'var(--t-border-soft)', boxShadow: '0 0 0 3px var(--t-gold-bright)' } : {});
   const hoverProps = (call: Call) => ({
     onMouseEnter: () => setPreview(call),
     onMouseLeave: () => setPreview(null),
@@ -174,6 +207,25 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
       'inline-flex h-[26px] items-center justify-center rounded-md border px-2 text-sm leading-none font-semibold transition-colors pointer-coarse:h-7 lg:h-[clamp(26px,4.2dvh,34px)] lg:px-2.5',
       enabled ? 'cursor-pointer hover:bg-(--t-gold) hover:text-[#0a0e1a]' : 'cursor-not-allowed opacity-25',
     ].join(' ');
+
+  const meaning =
+    previewMeaning && preview && previewMeaning.text ? (
+          <>
+            {previewMeaning.alert && (
+              <span className="mr-1 text-xs font-bold" style={{ color: '#e0a030' }}>
+                alert
+              </span>
+            )}
+            {previewMeaning.text}
+            {armed && <span style={{ display: 'block', color: 'var(--t-gold-bright)', fontWeight: 600 }}>Tap it again to make the call.</span>}
+          </>
+        ) : armed ? (
+          <span style={{ color: 'var(--t-gold-bright)', fontWeight: 600 }}>Tap it again to make the call.</span>
+        ) : (
+          <span style={{ color: 'var(--t-text-muted)' }}>
+            {bidLabel ? 'Point at a bid to see what it asks of you.' : describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
+          </span>
+        );
 
   return (
     <div
@@ -240,8 +292,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                 key={callKey(call)}
                 type="button"
                 disabled={!enabled}
-                onClick={() => onCall(call)}
+                onClick={() => press(call)}
                 {...hoverProps(call)}
+                {...armedProps(call)}
                 aria-label={`Bid ${text}${enabled ? '' : ' (not available)'}`}
                 className={btn(enabled)}
                 style={{
@@ -252,6 +305,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   fontSize: labelRows.length > 1 ? '0.85rem' : '1.05rem',
                   minWidth: labelRows.length > 1 ? 104 : 46,
                   whiteSpace: 'nowrap',
+                  ...armedStyle(call),
                 }}
               >
                 {text}
@@ -278,8 +332,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   key={strain}
                   type="button"
                   disabled={!enabled}
-                  onClick={() => onCall(call)}
+                  onClick={() => press(call)}
                   {...hoverProps(call)}
+                {...armedProps(call)}
                   aria-label={`Bid ${level} ${STRAIN_WORD[strain]}${enabled ? '' : ' (not available)'}`}
                   className={btn(enabled)}
                   style={{
@@ -291,7 +346,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                     fontSize: compact ? '0.95rem' : '1.2rem',
                     minWidth: compact ? 42 : '3.2rem',
                     ...(compact ? { paddingLeft: 4, paddingRight: 4 } : {}),
-                  }}
+                  ...armedStyle(call),
+                }}
                 >
                   <span style={{ color: 'var(--t-text-2)' }}>{level}</span>
                   <span style={{ fontSize: '1.2em', marginLeft: 1 }}>{glyph}</span>
@@ -321,8 +377,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                 key={callKey(call)}
                 type="button"
                 disabled={!enabled}
-                onClick={() => onCall(call)}
+                onClick={() => press(call)}
                 {...hoverProps(call)}
+                {...armedProps(call)}
                 aria-label={`Bid ${text.toLowerCase()}${enabled ? '' : ' (not available)'}`}
                 className={btn(enabled)}
                 style={{
@@ -331,6 +388,7 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                   borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                   fontFamily: 'Outfit, sans-serif',
                   minWidth: 64,
+                  ...armedStyle(call),
                 }}
               >
                 {text}
@@ -365,8 +423,9 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
               key={kind}
               type="button"
               disabled={!enabled}
-              onClick={() => onCall(call)}
+              onClick={() => press(call)}
               {...hoverProps(call)}
+                {...armedProps(call)}
               aria-label={`${text}${enabled ? '' : ' (not available)'}`}
               className={btn(enabled)}
               style={{
@@ -375,7 +434,8 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
                 borderColor: enabled ? 'var(--t-gold)' : 'var(--t-border-soft)',
                 fontFamily: 'Outfit, sans-serif',
                 minWidth: 64,
-              }}
+                  ...armedStyle(call),
+                }}
             >
               {text}
             </button>
@@ -395,21 +455,12 @@ export function AuctionBox({ def, state, seat, onCall, label, agreements }: Auct
         aria-live="polite"
         style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
       >
-        {previewMeaning && preview && previewMeaning.text ? (
-          <>
-            {previewMeaning.alert && (
-              <span className="mr-1 text-xs font-bold" style={{ color: '#e0a030' }}>
-                alert
-              </span>
-            )}
-            {previewMeaning.text}
-          </>
-        ) : (
-          <span style={{ color: 'var(--t-text-muted)' }}>
-            {bidLabel ? 'Point at a bid to see what it asks of you.' : describeBid ? 'Point at a bid to see what it is worth.' : 'Point at a call to see what it would tell partner.'}
-          </span>
-        )}
+        {meaning}
       </div>
+      {/* Below lg the box rides in the dock with no lines to spare, and a box that grew would move the button just
+          tapped out from under the finger. A raised call's meaning is a notice pinned over the top of the screen
+          instead, drawn on the body: the dock's own box would otherwise be what "the top" is measured from. */}
+      {armed && !wide && createPortal(<div data-testid="call-notice" role="status" className="text-center" style={ARMED_NOTICE}>{meaning}</div>, document.body)}
       </div>
       </div>
     </div>

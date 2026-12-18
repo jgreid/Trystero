@@ -9,7 +9,7 @@
 // hover.
 
 import type { Card } from '../../core/types.js';
-import { IS_RED, ROOK_INK, SUIT_NAME, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
+import { ROOK_INK, cardInk, SUIT_NAME, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
 import { PostHorn } from './PostHorn.js';
 
 /**
@@ -179,7 +179,7 @@ export function PlayingCard({
   } else {
     background = '#f4ede0';
     // Of two jokers the little one is the black one.
-    color = IS_RED[card.suit] && !(card.suit === 'joker' && card.rank === 16) ? '#c8102e' : '#111';
+    color = card.suit === 'joker' ? (card.rank === 16 ? '#111' : '#c8102e') : cardInk(card.suit);
     borderColor = highlighted ? 'var(--t-gold)' : '#d8cfb8';
     cornerLabel = rankLabel(card);
     centerSym = SUIT_SYM[card.suit];

@@ -3,7 +3,7 @@
 // on a laptop, large enough to read across the felt.
 
 import type { Card } from '../../core/types.js';
-import { IS_RED, ROOK_INK, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
+import { ROOK_INK, cardInk, SUIT_SYM, packFace, rankLabel } from '../data/cardLabels.js';
 import { PostHorn } from './PostHorn.js';
 
 interface MiniCardProps {
@@ -32,7 +32,7 @@ export function MiniCard({ card, faded = false }: MiniCardProps) {
     border = '1px solid #bcb29b';
   } else {
     background = '#f4ede0';
-    color = packFace() === 'rook' ? ROOK_INK[card.suit] : IS_RED[card.suit] ? '#c8102e' : '#111';
+    color = packFace() === 'rook' ? ROOK_INK[card.suit] : cardInk(card.suit);
     border = '1px solid #d8cfb8';
   }
 
