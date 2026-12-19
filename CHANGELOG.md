@@ -11,6 +11,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Oh Hell's bidding as dealer and Five Hundred's auction fit a small phone.**
+  They were the last two front-page games to run past a 375 × 667 screen (6 to
+  36 px and 9 to 46 px, more at the larger text sizes). The dealer's note is one
+  line ("Bids add up to 4 of 10, so you may not bid 6"), and a ten-card hand's
+  eleven bids stand six to a row, two rows for three (`BidPicker`). In Five
+  Hundred misère, open misère, Higher and Pass share one line on an upright
+  phone of 360 px and wider, and the call box is padded 8 px (`play.css`).
+  Measured with the real fonts: all eleven games 0 px over at Standard, Large
+  and Largest. Covered by `tests/ui/tableShell.test.tsx` and a new
+  `e2e/mobile.spec.ts` case.
 - **With the four-colour pack, a suit's sign off the cards follows the cards.**
   The trump badge and the suits in a bid picker have always had four colours
   of their own: diamonds amber, spades blue. Beside a pack whose diamonds are
