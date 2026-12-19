@@ -11,6 +11,25 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Friends boards for the daily hands.** A friends board was the Bridge
+  board's alone; the daily hand of Hearts and of Spades now post to the same
+  boards (the same friends, the same link, nothing to set up again), each game
+  with a table of its own: today's results once you have played that game's
+  hand, the week, and who is still to play. A hand's figure is the field
+  tables it beat, a tie counting half, and the Worker works it out from the
+  standing it is sent, never from a figure the browser claims. Each game keeps
+  its own first-play-of-the-day rule, its own streak and its own waiting list
+  (someone who only plays Bridge is not "still to play" Hearts). A result
+  carries an optional `game` (`src/wire/dailyLeague.ts`; absent, it is the
+  Bridge board's, as every stored result is), kept under its own key in the
+  `DailyLeague` object, and `GET …/:code` takes `&game=`. Not the game
+  protocol: no wire version change. **The Worker must be deployed with the
+  app**: an older Worker refuses a hand's post and answers a hand's page with
+  the Bridge table, which the page sets aside (the card says it could not
+  reach the board). On a wide
+  window the hand's result card stands in columns: the result, the boards, the
+  whole hand. `tests/worker/dailyLeague.test.ts`,
+  `tests/ui/friendsBoard.test.tsx`.
 - **Under the Rose, the twenty-fourth game, and our own.** Every hand lies
   face up and every bid is sealed. Seven cards each, a turned trump, and
   you score 10 and a point a trick for taking exactly your bid, nothing for

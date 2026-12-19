@@ -72,7 +72,7 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   everyone, three tries at it; gentlest on Monday, hardest on Sunday.
 - **A daily hand of Hearts and of Spades:** one deal a day, the same for
   everyone, scored by how many of eight bot tables you beat with the same
-  cards from the same chair.
+  cards from the same chair; your friends board keeps a table for each.
 - **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures
   skill, luck, seat advantage and how many decisions matter; the
   [Bot Arena](#bot-arena) says whether a bot change helped; the
@@ -284,7 +284,7 @@ src/
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
 │   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
 │   │                      the per-game summary and CSV, shared by the UI and the Worker
-│   └── dailyLeague.ts   — the daily board's friends boards (with dayKeys.ts), shared the same way
+│   └── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore

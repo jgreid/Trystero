@@ -4,6 +4,11 @@
 // played today and, once you have played it yourself, how everyone did, plus
 // a Monday-to-Sunday table of IMPs.
 //
+// One board holds the daily hands of Hearts and Spades too (`LeagueGame`):
+// the same friends and the same link, a table per game. A hand's figure is
+// the field tables it beat (a tie counts half), where Bridge's is IMPs; a
+// result with no `game` is the Bridge board's, as every one was before 4.9.
+//
 // One module for both ends: the UI builds the bodies (src/ui/data/
 // dailyLeague.ts), the Worker validates them here before its DailyLeague
 // Durable Object (worker/src/DailyLeague.ts) stores them, and the standings
@@ -60,6 +65,13 @@ export function cleanName(raw: unknown): string | null {
   return name === '' ? null : name;
 }
 
+/** The daily hands a board keeps beside the Bridge board (which has no `game`). */
+export const LEAGUE_GAMES = ['hearts', 'spades'] as const;
+export type LeagueGame = (typeof LEAGUE_GAMES)[number];
+export const isLeagueGame = (v: unknown): v is LeagueGame => LEAGUE_GAMES.includes(v as LeagueGame);
+/** The most tables a hand's field may have. */
+const MAX_FIELD = 16;
+
 export interface LeagueCreate {
   /** The board's name ("Jeff's table"). */
   readonly name: string;
@@ -83,6 +95,17 @@ export interface LeagueResult {
   readonly result: string | null;
   /** The player's streak after this day (shown on the weekly table). */
   readonly streak: number;
+  /**
+   * A daily hand (absent: the Bridge board). Then `imps` is the day's figure,
+   * `beaten` plus half of `tied` (worked out here, never taken from the
+   * sender), `nsScore` the player's score for the hand, `against` 'field',
+   * and `contract` and `result` null.
+   */
+  readonly game?: LeagueGame;
+  /** A daily hand: field tables beaten, tied with, and in all. */
+  readonly beaten?: number;
+  readonly tied?: number;
+  readonly tables?: number;
 }
 
 /** What the store keeps per result: the submission and when it arrived. */
@@ -98,8 +121,10 @@ export interface LeagueMeta {
 export interface LeagueMember {
   readonly name: string;
   readonly streak: number;
-  /** The last day they posted. */
+  /** The last day they posted a Bridge board ('' for a member who has only played daily hands). */
   readonly last: string;
+  /** Per daily hand: the streak after, and the day of, the last one posted. */
+  readonly games?: Partial<Record<LeagueGame, { readonly streak: number; readonly last: string }>>;
 }
 
 export type ParseResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
@@ -122,6 +147,18 @@ export function parseLeagueResult(raw: unknown): ParseResult<LeagueResult> {
   if (name === null) return { ok: false, error: 'bad name' };
   if (typeof day !== 'string' || !DAY_RE.test(day)) return { ok: false, error: 'bad day' };
   if (!intIn(number, 1, 100_000)) return { ok: false, error: 'bad number' };
+  if (!intIn(streak, 0, 100_000)) return { ok: false, error: 'bad streak' };
+  if (raw.game !== undefined) {
+    const { game, beaten, tied, tables } = raw;
+    if (!isLeagueGame(game)) return { ok: false, error: 'bad game' };
+    if (!intIn(tables, 1, MAX_FIELD) || !intIn(beaten, 0, tables) || !intIn(tied, 0, tables - beaten)) return { ok: false, error: 'bad standing' };
+    // A hand of Hearts is 0 to 26; a hand of Spades stays within a few hundred either way.
+    if (!intIn(nsScore, -2000, 2000)) return { ok: false, error: 'bad score' };
+    return {
+      ok: true,
+      value: { tester, name, day, number, imps: beaten + tied / 2, against: 'field', nsScore, contract: null, result: null, streak, game, beaten, tied, tables },
+    };
+  }
   // Cross-IMPs are in tenths (crossImps); one board is at most 24 IMPs either way.
   if (typeof imps !== 'number' || !Number.isFinite(imps) || Math.abs(imps) > 24) return { ok: false, error: 'bad imps' };
   if (against !== 'field' && against !== 'par') return { ok: false, error: 'bad against' };
@@ -129,7 +166,6 @@ export function parseLeagueResult(raw: unknown): ParseResult<LeagueResult> {
   if (!intIn(nsScore, -8000, 8000)) return { ok: false, error: 'bad nsScore' };
   if (!shortOrNull(contract, 16) || !shortOrNull(result, 4)) return { ok: false, error: 'bad contract' };
   if ((contract === null) !== (result === null)) return { ok: false, error: 'bad contract' };
-  if (!intIn(streak, 0, 100_000)) return { ok: false, error: 'bad streak' };
   return {
     ok: true,
     value: { tester, name, day, number, imps: Math.round(imps * 10) / 10, against, nsScore, contract, result, streak },
@@ -152,12 +188,16 @@ export interface TodayRow {
   readonly nsScore: number;
   readonly contract: string | null;
   readonly result: string | null;
+  /** A daily hand's row: field tables beaten, tied with, and in all (`nsScore` is the hand's score). */
+  readonly beaten?: number;
+  readonly tied?: number;
+  readonly tables?: number;
   readonly you?: true;
 }
 
 export interface WeekRow {
   readonly name: string;
-  /** Total headline IMPs this week (one decimal). */
+  /** Total headline IMPs this week (one decimal); for a daily hand, tables beaten (a tie counts half). */
   readonly imps: number;
   readonly boards: number;
   readonly streak: number;
@@ -169,11 +209,13 @@ export interface LeagueStandings {
   readonly code: string;
   readonly name: string;
   readonly day: string;
+  /** The daily hand these standings are for (absent: the Bridge board). */
+  readonly game?: LeagueGame;
   /** Has the asking player posted `day`'s result? Until then, `today` is null and `played` only names. */
   readonly youPlayed: boolean;
   /** Names of who has played `day`, in the order they played. */
   readonly played: readonly string[];
-  /** Members who have played some day but not `day` yet. */
+  /** Members who have played this game some day but not `day` yet. */
   readonly waiting: readonly string[];
   /** `day`'s results, best first, or null until you have played. */
   readonly today: readonly TodayRow[] | null;
@@ -192,11 +234,15 @@ export function standings(
   code: string,
   meta: LeagueMeta,
   members: ReadonlyMap<string, LeagueMember>,
-  entries: readonly LeagueEntry[],
+  all: readonly LeagueEntry[],
   day: string,
   start: string,
   me: string | null,
+  game?: LeagueGame,
 ): LeagueStandings {
+  // One game's results: a board's rows for the others are not this table's.
+  const entries = all.filter((e) => e.game === game);
+  const playerOf = (m: LeagueMember | undefined) => (m === undefined ? undefined : game === undefined ? (m.last === '' ? undefined : m) : m.games?.[game]);
   const todays = entries.filter((e) => e.day === day).sort((a, b) => a.ts - b.ts);
   const youPlayed = me !== null && todays.some((e) => e.tester === me);
   const nameOf = (tester: string, fallback: string) => members.get(tester)?.name ?? fallback;
@@ -213,7 +259,7 @@ export function standings(
       name: nameOf(tester, tester),
       imps: Math.round(t.imps * 10) / 10,
       boards: t.boards,
-      streak: members.get(tester)?.streak ?? 0,
+      streak: playerOf(members.get(tester))?.streak ?? 0,
       ...you(tester),
     }))
     .sort((a, b) => b.imps - a.imps || b.boards - a.boards || a.name.localeCompare(b.name));
@@ -221,10 +267,11 @@ export function standings(
     code,
     name: meta.name,
     day,
+    ...(game !== undefined ? { game } : {}),
     youPlayed,
     played: todays.map((e) => nameOf(e.tester, e.name)),
     waiting: [...members]
-      .filter(([tester]) => !playedToday.has(tester))
+      .filter(([tester, m]) => !playedToday.has(tester) && playerOf(m) !== undefined)
       .map(([, m]) => m.name)
       .sort((a, b) => a.localeCompare(b)),
     today: youPlayed
@@ -236,6 +283,7 @@ export function standings(
             nsScore: e.nsScore,
             contract: e.contract,
             result: e.result,
+            ...(e.game !== undefined ? { beaten: e.beaten ?? 0, tied: e.tied ?? 0, tables: e.tables ?? 0 } : {}),
             ...you(e.tester),
           }))
           .sort((a, b) => b.imps - a.imps || b.nsScore - a.nsScore)

@@ -206,3 +206,38 @@ export function fieldRow(spec: DailyHandSpec, r: Pick<DailyHandResult, 'score' |
 
 /** A bare score for that row: Hearts' points as a number, Spades' with its sign. */
 export const markText = (spec: DailyHandSpec, score: number): string => (spec.lowWins ? String(score) : signed(score));
+
+/**
+ * The day's result as a friends-board post (src/wire/dailyLeague.ts): the
+ * score and the standing. The board works the day's figure out from the
+ * standing itself. Shaped here, not in data/dailyLeague.ts, so that file
+ * (on the Bridge page's path) carries no second game.
+ */
+export function handBoardBody(spec: DailyHandSpec, r: DailyHandResult, name: string, streak: number, tester: string) {
+  return {
+    tester,
+    name,
+    day: r.key,
+    number: r.number,
+    imps: r.beaten + r.tied / 2,
+    against: 'field' as const,
+    nsScore: r.score,
+    contract: null,
+    result: null,
+    streak,
+    game: spec.id,
+    beaten: r.beaten,
+    tied: r.tied,
+    tables: r.field.length,
+  };
+}
+
+/** A friends board's row for a hand: the score in the game's words, then "beat 5 of 8". */
+export function boardRowWords(spec: DailyHandSpec, r: { readonly nsScore: number; readonly beaten?: number; readonly tied?: number; readonly tables?: number }): readonly [string, string] {
+  const did = spec.lowWins ? points(r.nsScore) : signed(r.nsScore);
+  const tied = (r.tied ?? 0) > 0 ? `, level with ${r.tied}` : '';
+  return [did, `beat ${r.beaten ?? 0} of ${r.tables ?? 0}${tied}`];
+}
+
+/** A friends board's week for a hand: the tables beaten in all (a tie counts half). */
+export const boardWeekWords = (figure: number): string => `${figure} table${figure === 1 ? '' : 's'} beaten`;

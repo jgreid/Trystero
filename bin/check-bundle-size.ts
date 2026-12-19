@@ -110,8 +110,9 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^DailyApp-.*\.js$/, maxKbGz: 8, description: 'Daily Bridge board page (lazy)' },
   // 4.1 KB gz when it was added (2026-12-15), 0.3 of it the two years of recorded picks.
   { pattern: /^HornDailyApp-.*\.js$/, maxKbGz: 5, description: 'Daily dispatch page, The Muted Horn (lazy)' },
-  // 4.1 KB gz when it was added (2026-12-18): one page for both games.
-  { pattern: /^DailyHandApp-.*\.js$/, maxKbGz: 5, description: 'Daily hand page, Hearts and Spades (lazy)' },
+  // 4.1 KB gz when it was added (2026-12-18): one page for both games. 5.25 with its friends boards
+  // (the board calls, the hand's words for a board's rows, the result card's columns): 5 → 6.
+  { pattern: /^DailyHandApp-.*\.js$/, maxKbGz: 6, description: 'Daily hand page, Hearts and Spades (lazy)' },
   { pattern: /^DailyRoute-.*\.js$/, maxKbGz: 1.5, description: 'The door to the daily pages (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
   { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
