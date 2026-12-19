@@ -26,6 +26,13 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   none in play longer than a third of a second. Which sounds a change calls
   for is a pure function (`src/ui/data/tableSounds.ts`). `data/tick.ts` is
   now `data/sounds.ts`. `tests/ui/sounds.test.ts`.
+## 4.9.0 — 2026-12-19
+
+Comfort and reasons to come back: a text size, stronger contrast and a four-colour pack; a second tap before a
+call on a touch screen; a privacy note; a daily hand of Hearts and of Spades scored against a field of eight
+tables, on the same friends boards as the Bridge board; and Under the Rose, the twenty-fourth game and our own.
+Remote play is wire version 19 and the friends boards take a hand's result: the Worker deploys with the app.
+
 - **Rivalries with the regulars.** The three bots who come back every visit
   already kept a count of matches against you; a count is not a story. Each
   record now keeps its run (matches in a row one way; a tie ends it), and
@@ -41,13 +48,6 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   next match. This browser only, as before; nothing new is stored elsewhere.
   `src/ui/data/rivals.ts` (`rivalryWords`, `rivalryMoment`, `scoreToSettle`);
   `tests/ui/rivals.test.ts`, `tests/ui/matchEnd.test.tsx`.
-
-## 4.9.0 — 2026-12-19
-
-Comfort and reasons to come back: a text size, stronger contrast and a four-colour pack; a second tap before a
-call on a touch screen; a privacy note; a daily hand of Hearts and of Spades scored against a field of eight
-tables, on the same friends boards as the Bridge board; and Under the Rose, the twenty-fourth game and our own.
-Remote play is wire version 19 and the friends boards take a hand's result: the Worker deploys with the app.
 
 - **Friends boards for the daily hands.** A friends board was the Bridge
   board's alone; the daily hand of Hearts and of Spades now post to the same
