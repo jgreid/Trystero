@@ -7,6 +7,7 @@ import { fireEvent, render, renderHook, screen, within } from '@testing-library/
 import { useTrickAnnouncer } from '../../src/ui/hooks/useTrickAnnouncer.js';
 import { Sidebar } from '../../src/ui/components/Sidebar.js';
 import { ActionDock, PhasePickers } from '../../src/ui/components/ActionDock.js';
+import { BidPicker } from '../../src/ui/components/BidPicker.js';
 import { Header, HeaderButton } from '../../src/ui/components/Header.js';
 import { Table } from '../../src/ui/components/Table.js';
 import { handCountsBySeat, passReceiverName, tricksWonBySeat } from '../../src/ui/data/tableCounts.js';
@@ -135,6 +136,12 @@ describe('PhasePickers', () => {
     const hand = { ...dealt, bids } as unknown as typeof dealt;
     const { container } = render(<PhasePickers def={ohHell} hand={hand} viewerSeat={seat} playerNames={NAMES} bidding calling={false} onBid={() => {}} onCall={() => {}} />);
     expect(container.textContent).toMatch(new RegExp(`Bids so far add up to 2 of ${dealt.hands[seat].length} tricks`));
+  });
+
+  it('tells the dealer the sum and the barred bid in one short line', () => {
+    const { container } = render(<BidPicker maxBid={10} hookForbidden={6} spoken={{ sum: 4, of: 10 }} onPick={() => {}} />);
+    expect(container.textContent).toContain('Bids add up to 4 of 10, so you may not bid 6');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Bid 6 (forbidden by hook rule)' }).disabled).toBe(true);
   });
 
   it('labels the pick for the one human, and names the seat in hot-seat', () => {

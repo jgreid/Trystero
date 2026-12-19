@@ -731,3 +731,10 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 .t-call-name { flex: none; width: 5rem; }
 .t-call-n { height: 2rem; min-width: 1.75rem; padding-inline: 0.25rem; }
 @media (min-width: 640px) { .t-call-row { gap: 6px; } .t-call-name { width: 7rem; } .t-call-n { min-width: 2rem; padding-inline: 0.375rem; } }
+/* A phone held upright: misère, higher and pass share one line where they fit (Five Hundred), so the hand under them stays on a small screen. */
+@media (min-width: 360px) and (max-width: 767.98px) and (orientation: portrait) {
+  .t-dock-tray .t-ab-acts { flex-flow: row wrap; justify-content: center; gap: 6px; }
+  .t-dock-tray .t-ab-acts > div:not([data-testid]) { display: contents; }
+  .t-dock-tray .t-ab-acts > [data-testid] { flex-basis: 100%; }
+  .t-dock-tray [aria-label='Auction call picker'] { padding-block: 8px; }
+}

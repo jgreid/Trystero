@@ -866,6 +866,22 @@ test.describe('phone layout', () => {
   // 4.9 comfort: with Largest text on the smallest phone the hand took three rows (the row's margins are in rem
   // and grew, the cards did not shrink) and Spades' bidding ran 131 px past the screen. A player past their first
   // hand (the level is set): the first-run question adds its own height for the one hand it shows (ROADMAP).
+  test('Five Hundred on a 375 × 667 phone: misère and pass share a line and the auction stays on the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 3, gameId: 'fiveHundred', density: { fiveHundred: 'play' } } }));
+    });
+    await page.goto('/?seed=11');
+    await page.getByRole('dialog').getByRole('button', { name: /^Five Hundred/ }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const pass = page.getByRole('button', { name: /^Pass/ });
+    await expect(pass).toBeVisible({ timeout: 15_000 });
+    const top = async (name: RegExp) => Math.round((await page.getByRole('button', { name }).first().boundingBox())!.y);
+    expect(await top(/^Bid misère/), 'misère stands on the line of pass').toBe(await top(/^Pass/));
+    const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(over, 'the page does not scroll by a row of buttons').toBeLessThanOrEqual(24);
+  });
+
   test('Largest text on a 375 × 667 phone: the hand is two rows and the bidding stays on the screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.addInitScript(() => {

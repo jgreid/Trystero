@@ -18,6 +18,8 @@ interface BidPickerProps {
 export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidPickerProps) {
   const values: number[] = [];
   for (let v = 0; v <= maxBid; v++) values.push(v);
+  const six = values.length > 10 && values.length <= 12;
+  const perRow = six ? 6 : 5;
 
   return (
     <div
@@ -33,10 +35,10 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
           {label}
         </div>
       )}
-      {/* Even rows, never one number left over: a phone has five to a row at most, a wide screen one row or two. */}
+      {/* Even rows, never one number left over: a phone has five to a row, six when that saves a third row (a ten-card hand: 0 to 10); a wide screen one row or two. */}
       <div
         className="grid grid-cols-[repeat(var(--n-s),auto)] justify-center gap-2 md:grid-cols-[repeat(var(--n),auto)]"
-        style={{ '--n-s': Math.ceil(values.length / Math.ceil(values.length / 5)), '--n': Math.ceil(values.length / (values.length > 10 ? 2 : 1)) } as CSSProperties}
+        style={{ '--n-s': Math.ceil(values.length / Math.ceil(values.length / perRow)), '--n': Math.ceil(values.length / (values.length > 10 ? 2 : 1)) } as CSSProperties}
       >
         {values.map((v) => {
           const disabled = hookForbidden !== null && v === hookForbidden;
@@ -59,7 +61,9 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
                 color: disabled ? 'var(--t-text-muted)' : 'var(--t-gold-bright)',
                 borderColor: disabled ? 'var(--t-border-soft)' : 'var(--t-gold)',
                 fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
-                minWidth: '3.1rem',
+                // Six to a row still fit a 320 px phone: the cell gives way before the row does.
+                minWidth: six ? 'min(3.1rem, (100vw - 7rem) / 6)' : '3.1rem',
+                ...(six ? { paddingInline: 4 } : {}),
                 ...(disabled ? { textDecoration: 'line-through', opacity: 0.5 } : {}),
               }}
             >
@@ -71,12 +75,18 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
       {/* One line under the buttons: what the bids add up to, and with it why the dealer's struck-out bid is barred. */}
       {(spoken || hookForbidden !== null) && (
         <div className="text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
-          {spoken && (
+          {spoken && hookForbidden !== null ? (
+            // The dealer's line is short enough for one line of a phone: the sum is the reason, the struck-out button the rest.
+            <>
+              Bids add up to <strong>{spoken.sum}</strong> of {spoken.of}, so you may not bid {hookForbidden}
+            </>
+          ) : spoken ? (
             <>
               Bids so far add up to <strong>{spoken.sum}</strong> of {spoken.of} {spoken.of === 1 ? 'trick' : 'tricks'}
             </>
+          ) : (
+            `As dealer you may not bid ${hookForbidden}`
           )}
-          {hookForbidden !== null && `${spoken ? ': a' : 'A'}s dealer you may not bid ${hookForbidden}`}
         </div>
       )}
     </div>

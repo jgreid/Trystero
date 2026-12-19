@@ -198,11 +198,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   own one palette each and ignore the Night/Light theme); card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
-  type but the decision pickers and the cards; on the smallest phones
-  (375 × 667) Oh Hell's bidding as dealer (the note takes two lines) and
-  Five Hundred's auction still run 20 to 40 px past the screen at the larger
-  sizes (the other nine front-page games fit at all three), and a game's
-  intro scrolls on a laptop. The back room's games were not measured. With the four-colour pack the suit signs
+  type but the decision pickers and the cards; the eleven front-page games
+  fit the smallest phones (375 × 667) at all three sizes, but on a 320 px
+  phone Five Hundred's auction keeps its two lines of buttons and scrolls,
+  and a game's intro scrolls on a laptop. The back room's games were not measured. With the four-colour pack the suit signs
   off the cards that have a colour of their own (the trump badge, a bid's
   suit) follow the pack, but the ones written in red and black (the trick
   list, a seat's card, a call on a seat, the score sheets) still say a
