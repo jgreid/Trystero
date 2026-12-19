@@ -202,9 +202,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   (375 × 667) Oh Hell's bidding as dealer (the note takes two lines) and
   Five Hundred's auction still run 20 to 40 px past the screen at the larger
   sizes (the other nine front-page games fit at all three), and a game's
-  intro scrolls on a laptop. The back room's games were not measured. Stronger contrast and the
-  four-colour pack were looked at in Paris only: the other five looks have
-  not been checked with them. A whole hand of each front-page game played by
+  intro scrolls on a laptop. The back room's games were not measured. With the four-colour pack the suit signs
+  off the cards that have a colour of their own (the trump badge, a bid's
+  suit) follow the pack, but the ones written in red and black (the trick
+  list, a seat's card, a call on a seat, the score sheets) still say a
+  diamond in red and a club in black; Shanghai's dummy on its gold plate
+  keeps its own four colours. A whole hand of each front-page game played by
   keyboard alone and with a screen reader has still not been done by a
   person, and neither has a help page in plain words or a "what's new" note
   after an update.

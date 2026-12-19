@@ -199,7 +199,11 @@ const COMFORT_CSS = [
   // Room given back on a phone: the gaps round the hand and the goal bar are in rem and grew with the type.
   '@media (max-width:767.98px){html[data-type] .t-fan-dock{margin-top:4px;gap:4px}html[data-type] .t-goal-bar{margin-bottom:4px}}',
   'html[data-contrast] *{--t-text-2:var(--t-text);--t-text-3:var(--t-text);--t-text-muted:var(--t-text);--t-border-soft:var(--t-border-mid);--t-border-mid:var(--t-border-strong)}',
-  'html[data-deck]{--t-ink-clubs:#0b6b2e;--t-ink-diamonds:#0a56b0}',
+  'html[data-deck]{--t-ink-clubs:#0b6b2e;--t-ink-diamonds:#0a56b0;--t-deck-d:var(--t-suit-spades)}',
+  // Off the cards a suit's sign has a colour too (the trump badge, a bid's suit), and there diamonds were amber and
+  // spades blue: beside a pack whose diamonds are blue, a blue spade read as a diamond. With the four-colour pack the
+  // signs follow the cards: diamonds take the blue (each look's own, the one its spades had) and spades the text's colour.
+  'html[data-deck] *{--t-suit-spades:currentColor;--t-suit-diamonds:var(--t-deck-d)}',
 ].join('');
 
 /**

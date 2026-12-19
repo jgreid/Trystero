@@ -9,6 +9,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **With the four-colour pack, a suit's sign off the cards follows the cards.**
+  The trump badge and the suits in a bid picker have always had four colours
+  of their own: diamonds amber, spades blue. Beside a pack whose diamonds are
+  blue (Settings → Visual, four-colour cards) a blue spade on the trump badge
+  read as a diamond. With that pack on, diamonds take the blue (each look's
+  own) and spades the colour of the text around them; clubs stay green and
+  hearts red. In the comfort rules (`COMFORT_CSS`), so nothing changes for a
+  player on the red-and-black pack. Stronger contrast and the four-colour
+  pack were also looked at in the other five looks (New York, Berlin, London,
+  Shanghai, Tokyo) on a desktop and a phone, where before only Paris had
+  been: nothing else needed changing. What is left is in ROADMAP.
+  `tests/ui/comfort.test.tsx`.
+
 ## 4.9.1 — 2026-12-19
 
 The sound set (a tap for a card, a note for a trick either way, two notes for a lost match; sound stays off
