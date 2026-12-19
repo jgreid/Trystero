@@ -9,7 +9,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.9.0 — 2026-12-19
+
+Comfort and reasons to come back: a text size, stronger contrast and a four-colour pack; a second tap before a
+call on a touch screen; a privacy note; a daily hand of Hearts and of Spades scored against a field of eight
+tables, on the same friends boards as the Bridge board; and Under the Rose, the twenty-fourth game and our own.
+Remote play is wire version 19 and the friends boards take a hand's result: the Worker deploys with the app.
 
 - **Friends boards for the daily hands.** A friends board was the Bridge
   board's alone; the daily hand of Hearts and of Spades now post to the same
