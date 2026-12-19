@@ -199,8 +199,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   of their own; a phone layout per look (a phone gets the style only).
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; on the smallest phones
-  (375 × 667) Largest scrolls the table by about 130 px during the bidding,
-  and a game's intro scrolls on a laptop. Stronger contrast and the
+  (375 × 667) Oh Hell's bidding as dealer (the note takes two lines) and
+  Five Hundred's auction still run 20 to 40 px past the screen at the larger
+  sizes (the other nine front-page games fit at all three), and a game's
+  intro scrolls on a laptop. The back room's games were not measured. Stronger contrast and the
   four-colour pack were looked at in Paris only: the other five looks have
   not been checked with them. A whole hand of each front-page game played by
   keyboard alone and with a screen reader has still not been done by a

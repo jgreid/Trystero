@@ -420,7 +420,7 @@ export function goalLine(input: GoalInput): GoalLine {
     // Exact-bid games: Oh Hell, Wizard, Ninety-Nine.
     const bid = bidOf(viewerSeat);
     if (bid === null) {
-      title = 'Bid the exact number of tricks you will take';
+      title = 'Bid your exact tricks';
     } else {
       const have = tricksWon[viewerSeat];
       const left = bid - have;

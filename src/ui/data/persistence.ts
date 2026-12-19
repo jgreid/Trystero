@@ -188,6 +188,15 @@ const COMFORT_CSS = [
   // The side column keeps its width, so the felt keeps the room its pickers were fitted to.
   'html[data-type]{font-size:calc(100% * var(--t-type) * var(--t-user));--t-log-w:calc(18rem / var(--t-user))}',
   'html[data-type] :is(.t-felt-trick,.t-dock-tray,.t-fan-dock) .rounded-xl:not(:has(.t-fan))>*{zoom:calc(1 / var(--t-user))}',
+  // A phone's hand is seven cards a row. The stylesheet's widths allow for the page's margins in px or with a 44 px
+  // floor, and the margins are in rem: with larger text only six fitted, and thirteen cards took three rows (the
+  // table then scrolled by 130 px at 375 × 667). Here the row is measured as it is: margins, the fan's padding, gaps.
+  '@media (max-width:767.98px) and (min-height:520px) and (max-height:699.98px){html[data-type] .t-fan{--t-card-w:clamp(36px,min((100vw - 2rem - 26px) / max(7,var(--t-fan-n,13) / 2 + .5),9.5dvh),112px)}}',
+  '@media (max-width:767.98px) and (min-height:700px){html[data-type] .t-fan{--t-card-w:clamp(36px,(100vw - 4.5rem - 14px) / clamp(5,var(--t-fan-k,13),7),66px)}}',
+  // The goal bar's chip ("YOUR BID") is already the largest type on a phone: grown again it took a line of its own.
+  '@media (max-width:767.98px){html[data-type] .t-goal-bar>[role=status]{zoom:calc(1 / var(--t-user))}}',
+  // Room given back on a phone: the gaps round the hand and the goal bar are in rem and grew with the type.
+  '@media (max-width:767.98px){html[data-type] .t-fan-dock{margin-top:4px;gap:4px}html[data-type] .t-goal-bar{margin-bottom:4px}}',
   'html[data-contrast] *{--t-text-2:var(--t-text);--t-text-3:var(--t-text);--t-text-muted:var(--t-text);--t-border-soft:var(--t-border-mid);--t-border-mid:var(--t-border-strong)}',
   'html[data-deck]{--t-ink-clubs:#0b6b2e;--t-ink-diamonds:#0a56b0}',
 ].join('');
