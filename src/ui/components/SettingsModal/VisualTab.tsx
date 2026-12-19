@@ -129,11 +129,11 @@ export function VisualTab({
         {/* Turning the sound on plays the tick once, so the player hears what they chose. */}
         <Switch
           label="Sound"
-          name="Sound: a soft tick at your turn, three notes when you win a match"
+          name="Sound: a soft tick at your turn, a tap for each card, a note for each trick and for the end of a match"
           value={sound}
           onChange={(v) => {
             onChangeSound(v);
-            if (v) void import('../../data/tick.js').then((m) => m.tick());
+            if (v) void import('../../data/sounds.js').then((m) => m.play('turn'));
           }}
         />
       </div>

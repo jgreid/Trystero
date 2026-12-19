@@ -11,6 +11,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The sound set.** Sound was a tick at your turn and three notes for a won
+  match. With sound on (Settings → Visual; still off by default) the table now
+  says four things, each one something you would otherwise have to look for: a
+  low tap when any card lands, two rising notes when a trick goes to you or
+  your side, one low note when it goes against you, and the tick when the turn
+  comes to you (a trick you win is the rise and then the tick: yours, and you
+  lead). A lost match has two falling notes to go with the win's three. One
+  change at the table makes one of tap, rise or low note, never two; a
+  take-back and a new deal make none; The Muted Horn, where the table is one
+  side, has taps only. Every sound is a few sine or triangle notes made in the
+  browser (`src/ui/data/sounds.ts`, fetched only when sound is on; no
+  recording is shipped, so nothing to credit), none louder than the tick and
+  none in play longer than a third of a second. Which sounds a change calls
+  for is a pure function (`src/ui/data/tableSounds.ts`). `data/tick.ts` is
+  now `data/sounds.ts`. `tests/ui/sounds.test.ts`.
 - **Rivalries with the regulars.** The three bots who come back every visit
   already kept a count of matches against you; a count is not a story. Each
   record now keeps its run (matches in a row one way; a tie ends it), and
