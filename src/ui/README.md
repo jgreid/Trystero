@@ -21,6 +21,7 @@ src/ui/
 ├── DailyHandApp.tsx  the daily hand of Hearts or Spades (`?daily=hearts`, `?daily=spades`), scored against eight bot tables;
 │                     DailyRoute.tsx picks between the daily pages
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
+├── HelpPage.tsx      the help page in plain words (`?help`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
 │                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Compass, Theatre): whichever
 │                     the saved look needs is in place before the first render (main.tsx); and one sheet per

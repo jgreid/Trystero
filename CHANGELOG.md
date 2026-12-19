@@ -11,6 +11,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A help page in plain words (`?help`).** A new player, and one not at home
+  with apps, had the rules of each game but nothing that said how the
+  cardroom itself works. Twelve questions with short answers (starting a
+  game, playing a card, taking one back, larger text and contrast, the rules,
+  table help and bot levels, friends, the daily deals, saved progress, no
+  internet, something going wrong, privacy), each naming a control by the
+  words on its button. Linked from the home screen ("Help: how it works") and
+  from Settings → Save; a lazy chunk (`src/ui/HelpPage.tsx`).
+  `tests/ui/helpPage.test.tsx` checks the names it gives against the Settings
+  tabs' own words; `e2e/smoke.spec.ts` follows the link there and back.
 - **Oh Hell's bidding as dealer and Five Hundred's auction fit a small phone.**
   They were the last two front-page games to run past a 375 × 667 screen (6 to
   36 px and 9 to 46 px, more at the larger text sizes). The dealer's note is one

@@ -29,6 +29,17 @@ test('app loads and reaches the table', async ({ page }) => {
   await expect(welcome).not.toBeVisible();
 });
 
+test('the home screen links to the help page, and its button comes back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('dialog').getByRole('link', { name: /^Help/ }).click();
+  await expect(page).toHaveURL(/\?help$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'How do I play a card?' })).toBeVisible();
+  await page.getByRole('button', { name: /back to the cards/i }).click();
+  await expect(page).not.toHaveURL(/help/);
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 test('settings shortcut opens the settings modal', async ({ page }) => {
   await page.goto('/');
   await startMatch(page);

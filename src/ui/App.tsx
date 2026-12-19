@@ -55,6 +55,7 @@ const RemoteApp = lazy(() =>
 );
 // The daily pages (`?daily`, `?daily=horn`): each its own chunk, behind one door.
 const DailyApp = lazy(() => import('./DailyRoute.js'));
+const HelpPage = lazy(() => import('./HelpPage.js').then((m) => ({ default: m.HelpPage })));
 const FeedbackAdmin = lazy(() => import('./FeedbackAdmin.js').then((m) => ({ default: m.FeedbackAdmin })));
 
 // Code-split: these surfaces are off the first-paint critical path
@@ -187,6 +188,18 @@ export function App() {
   const [pendingInvite, setPendingInvite] = useState<InvitePayload | null>(null);
   const [daily, setDaily] = useState(dailyFromUrl);
   const [feedbackPage, setFeedbackPage] = useState(() => pageFlag('feedback'));
+  const [helpPage, setHelpPage] = useState(() => pageFlag('help'));
+
+  // The help page (`?help`): how the cardroom works, in plain words. Linked from the home screen and Settings → Save.
+  if (helpPage) {
+    return (
+      <ErrorBoundary surface={{ title: 'Help', actionLabel: 'back to the table', onAction: () => leavePage(setHelpPage) }}>
+        <Suspense fallback={null}>
+          <HelpPage onLeave={() => leavePage(setHelpPage)} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
 
   // The playtest feedback page (`?feedback`), for whoever runs the deployment.
   if (feedbackPage) {
