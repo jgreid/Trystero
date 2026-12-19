@@ -11,6 +11,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Larger text fits a small phone's table.** With Largest on a 375 × 667
+  phone the table scrolled during the bidding in six of the eleven front-page
+  games (Spades by 131 px, Bridge 117, Oh Hell 103, Five Hundred 87, Whist 56,
+  Pinochle 38). Three causes, each fixed in the comfort rules that only a
+  larger text size loads (`COMFORT_CSS`, `src/ui/data/persistence.ts`; the
+  first-paint stylesheet is untouched): the hand took three rows, because the
+  row's margins are in rem and grew while the card's width did not shrink
+  (the fan is now measured as it is: margins, padding, gaps); the goal bar's
+  chip ("YOUR BID") grew onto a line of its own (it keeps its standard size,
+  already the largest type on a phone); and the gaps round the hand grew with
+  the type. And at every size the exact-bid games' bidding title is "Bid your
+  exact tricks" (it was "Bid the exact number of tricks you will take", three
+  lines on a phone, 42 px over in Oh Hell at standard size). Measured after:
+  nine of the eleven fit at Standard, Large and Largest on 375 × 667, and all
+  eleven on 390 × 844; what is left is in ROADMAP. `tests/ui/comfort.test.tsx`.
 - **The sound set.** Sound was a tick at your turn and three notes for a won
   match. With sound on (Settings → Visual; still off by default) the table now
   says four things, each one something you would otherwise have to look for: a

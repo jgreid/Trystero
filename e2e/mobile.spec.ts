@@ -863,6 +863,36 @@ test.describe('phone layout', () => {
     expect(trickBox.y + trickBox.height, 'the trick card sits above the hand').toBeLessThanOrEqual(fanBox.y + 1);
   });
 
+  // 4.9 comfort: with Largest text on the smallest phone the hand took three rows (the row's margins are in rem
+  // and grew, the cards did not shrink) and Spades' bidding ran 131 px past the screen. A player past their first
+  // hand (the level is set): the first-run question adds its own height for the one hand it shows (ROADMAP).
+  test('Largest text on a 375 × 667 phone: the hand is two rows and the bidding stays on the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 3, gameId: 'spades', textSize: 'largest', density: { spades: 'play' } } }));
+    });
+    await page.goto('/?seed=11');
+    await page.getByRole('dialog').getByRole('button', { name: /^Spades/ }).first().click();
+    await page.getByRole('button', { name: /^begin$/i }).click();
+    const fan = page.getByLabel(/Your hand: 13 cards/);
+    await expect(fan).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bid 3' })).toBeVisible({ timeout: 15_000 });
+    const tops = await fan.locator(':scope > div').evaluateAll((els) => els.filter((el) => el.getBoundingClientRect().width > 0).map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'thirteen cards sit in two rows').toBe(2);
+    // A browser's own font metrics move this by a few pixels; the fault was a whole row of cards.
+    const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    // What stands where, for the message: the engines differ here, and a number alone does not say in what.
+    const boxes = await page.evaluate(() =>
+      ['.t-shell > header', '.t-goal-bar', '.t-goal-bar > [role=status]', '.t-felt', '.t-dock-tray', '.t-fan']
+        .map((q) => {
+          const r = document.querySelector(q)?.getBoundingClientRect();
+          return r ? `${q} ${Math.round(r.top)}+${Math.round(r.height)}` : `${q} none`;
+        })
+        .join(' | '),
+    );
+    expect(over, `the page does not scroll by a row (${boxes})`).toBeLessThanOrEqual(24);
+  });
+
   test('remote play fits: an invite link at phone width', async ({ page }) => {
     const id = `pw-m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const ws = `ws://127.0.0.1:${ROOM_PORT}/match/whist/${id}/ws`;

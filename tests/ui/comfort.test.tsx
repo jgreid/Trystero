@@ -67,6 +67,8 @@ describe('applyComfort', () => {
     expect(css).toContain(`html[data-type=large]{--t-user:${TEXT_SIZE_FACTOR.large[0]}}`);
     expect(css).toContain('--t-ink-clubs');
     expect(css).toContain('html[data-contrast] *');
+    // A phone's hand is measured with the margins a larger type gives it, at both phone heights (4.9).
+    expect(css.match(/html\[data-type\] \.t-fan\{--t-card-w:clamp\(36px,[^}]*rem/g)).toHaveLength(2);
 
     applyComfort(root, { textSize: 'largest' });
     expect(root.dataset.type).toBe('largest');
