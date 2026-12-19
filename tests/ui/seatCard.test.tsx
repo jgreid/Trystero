@@ -106,7 +106,7 @@ describe('SeatCardModal', () => {
     const facts = seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1, { record: '3 wins, 2 losses' }));
     expect(facts.record).toBe('3 wins, 2 losses');
     render(<SeatCardModal facts={facts} onClose={() => {}} />);
-    expect(screen.getByRole('region', { name: 'Against you in this game' }).textContent).toContain('3 wins, 2 losses');
+    expect(screen.getByRole('region', { name: 'Head to head at this game' }).textContent).toContain('3 wins, 2 losses');
     expect(seatCardFacts(input(cutthroatWhist, playing(cutthroatWhist, []), 1, { record: null })).record).toBeUndefined();
   });
 

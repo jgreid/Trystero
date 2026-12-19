@@ -9,7 +9,7 @@
 
 import type { BiddingAgreements, GameDef } from '../core/types.js';
 import { formatScore } from './data/formatScore.js';
-import { matchRecord, ownRecord, recordAgainst, recordMatch, recordWords, rivalNames } from './data/rivals.js';
+import { matchRecord, ownRecord, recordAgainst, recordMatch, recordWords, rivalNames, rivalryMoment, rivalryWords } from './data/rivals.js';
 import { namesForTable } from './data/names.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
@@ -872,7 +872,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
             playerNames={playerNames}
             scores={match.cumulativeScores as readonly [number, number, number, number]}
             target={match.targetScore}
-            rivalRecord={(seat) => (tableSeats[seat] !== 'human' ? recordWords(recordAgainst(playerNames[seat], gameId)) : null)}
+            rivalRecord={(seat) => (tableSeats[seat] !== 'human' ? rivalryWords(playerNames[seat] ?? '', recordAgainst(playerNames[seat] ?? '', gameId)) : null)}
             tricksWon={tricksWon}
             handCounts={handCounts}
             lastTrick={lastTrick}
@@ -1130,6 +1130,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           lesson={guiding}
           sound={settings.sound === true}
           record={gameOver && !observationMode && !def.coop && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
+          rivalry={gameOver && !observationMode && !def.coop ? rivalryMoment({ gameId, def, playerNames, seats: tableSeats, scores: finalizedMatch.cumulativeScores, winners: finalizedMatch.winners }) : null}
           {...(feedbackTo !== null && hand.phase.kind === 'scoring'
             ? {
                 feedback: {

@@ -9,6 +9,24 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Rivalries with the regulars.** The three bots who come back every visit
+  already kept a count of matches against you; a count is not a story. Each
+  record now keeps its run (matches in a row one way; a tie ends it), and
+  three places say what it means. A regular's seat card reads "Pig Bodine
+  leads 5–2 · you lost the last 3" in place of "2 wins, 5 losses". The end of
+  a match adds the one thing it changed between you and a regular: a first
+  win ("after 3 losses"), a run ended, the scores drawn level, the lead
+  changing hands, three or more in a row; a first meeting is not news, and
+  only one line is ever said. And the home page puts the one score there is
+  to settle on that game's line in place of its sentence: the regular who has
+  beaten you most often in a row (two or more), else the longest series
+  standing level. Records kept before this have no run and start one at the
+  next match. This browser only, as before; nothing new is stored elsewhere.
+  `src/ui/data/rivals.ts` (`rivalryWords`, `rivalryMoment`, `scoreToSettle`);
+  `tests/ui/rivals.test.ts`, `tests/ui/matchEnd.test.tsx`.
+
 ## 4.9.0 — 2026-12-19
 
 Comfort and reasons to come back: a text size, stronger contrast and a four-colour pack; a second tap before a

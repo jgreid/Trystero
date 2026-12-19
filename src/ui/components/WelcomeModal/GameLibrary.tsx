@@ -11,7 +11,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
-import { ownRecord } from '../../data/rivals.js';
+import { ownRecord, scoreToSettle } from '../../data/rivals.js';
 
 const sans = { fontFamily: 'Outfit, sans-serif' } as const;
 
@@ -62,6 +62,9 @@ export function GameLibrary({
     return () => removeEventListener('resize', fit);
   }, [shown.length]);
 
+  // Rivalries (4.9): the one score there is to settle with the regulars, said on that game's tile in place of its sentence.
+  const [settle] = useState(scoreToSettle);
+
   const tile = (id: GameId) => {
     const c = GAME_CATALOG[id];
     const r = ownRecord(id);
@@ -76,8 +79,8 @@ export function GameLibrary({
             {gameTraits(id, c.def).length}
             {played > 0 && <strong style={{ color: 'var(--t-gold-bright)' }}>{` · won ${r.wins} of ${played}`}</strong>}
           </span>
-          <span className="t-idx-x text-sm leading-snug" style={{ ...sans, color: 'var(--t-text-2)' }}>
-            {c.tagline}
+          <span className="t-idx-x text-sm leading-snug" style={{ ...sans, color: settle?.gameId === id ? 'var(--t-gold-bright)' : 'var(--t-text-2)' }}>
+            {settle?.gameId === id ? `${settle.words}.` : c.tagline}
           </span>
         </button>
       </div>
