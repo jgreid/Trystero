@@ -77,7 +77,7 @@ export function SeatCardModal({ facts, onClose, onBidCard, aids = false }: SeatC
         </div>
 
         {facts.record && (
-          <Section title="Against you in this game">
+          <Section title="Head to head at this game">
             <p className="text-sm" style={body}>{facts.record}</p>
           </Section>
         )}

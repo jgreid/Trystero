@@ -65,6 +65,8 @@ export interface HandSummaryModalProps {
   readonly lesson?: boolean;
   /** At the end of a match: the player's record at this game with this match counted ("3 wins, 2 losses"). */
   readonly record?: string | null;
+  /** At the end of a match: the one thing it changed between the player and a regular ("That ends Katje's run of 3 over you."). */
+  readonly rivalry?: string | null;
   /** The player has the table's sound on: a won match is rung in. */
   readonly sound?: boolean;
 }
@@ -91,6 +93,7 @@ export function HandSummaryModal({
   boards,
   lesson = false,
   record = null,
+  rivalry = null,
   sound = false,
 }: HandSummaryModalProps) {
   const def = sized ?? GAMES[gameId];
@@ -170,7 +173,7 @@ export function HandSummaryModal({
           {gameOver && (story !== null || record !== null) && (
             <p className="m-0 min-w-0 flex-1 basis-80 text-base leading-snug sm:text-lg sm:leading-snug" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
               {story}
-              {record !== null && <span className="block" style={{ color: 'var(--t-text-2)' }}>Your record at {def.name}: {record}.</span>}
+              {record !== null && <span className="block" style={{ color: 'var(--t-text-2)' }}>Your record at {def.name}: {record}.{rivalry !== null && ` ${rivalry}`}</span>}
             </p>
           )}
         </div>

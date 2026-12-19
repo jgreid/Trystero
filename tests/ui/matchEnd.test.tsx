@@ -24,7 +24,7 @@ function scored(def: GameDef, seed = 5): { hand: HandState; match: MatchState } 
   return { hand, match: finalizeHand(def, hand, makeMatch(def)) };
 }
 
-function show(def: GameDef, over: { winners?: readonly SeatIndex[]; record?: string | null } = {}) {
+function show(def: GameDef, over: { winners?: readonly SeatIndex[]; record?: string | null; rivalry?: string | null } = {}) {
   const { hand, match } = scored(def);
   if (hand.phase.kind !== 'scoring') throw new Error('unreachable');
   const gameOver = over.winners !== undefined;
@@ -40,6 +40,7 @@ function show(def: GameDef, over: { winners?: readonly SeatIndex[]; record?: str
       hand={hand}
       viewerSeat={0}
       record={over.record ?? null}
+      rivalry={over.rivalry ?? null}
       onContinue={() => {}}
     />,
   );
@@ -74,6 +75,11 @@ describe('the end of a match', () => {
     expect(head.style.color).toBe('var(--t-gold-bright)');
     expect(screen.getByText('Match complete in 1 hand')).toBeTruthy();
     expect(screen.getByText('Your record at Whist: 3 wins, 2 losses.')).toBeTruthy();
+  });
+
+  it('the record is followed by the one thing the match changed between you and a regular (4.9 rivalries)', () => {
+    show(whist, { winners: [0, 2], record: '3 wins, 2 losses', rivalry: "That ends Gaspereaux's run of 3 over you." });
+    expect(screen.getByText("Your record at Whist: 3 wins, 2 losses. That ends Gaspereaux's run of 3 over you.")).toBeTruthy();
   });
 
   it('the other side winning is said plainly: gold is for what is yours', () => {
