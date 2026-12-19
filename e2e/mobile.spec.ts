@@ -881,7 +881,16 @@ test.describe('phone layout', () => {
     expect(new Set(tops).size, 'thirteen cards sit in two rows').toBe(2);
     // A browser's own font metrics move this by a few pixels; the fault was a whole row of cards.
     const over = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-    expect(over, 'the page does not scroll by a row').toBeLessThanOrEqual(24);
+    // What stands where, for the message: the engines differ here, and a number alone does not say in what.
+    const boxes = await page.evaluate(() =>
+      ['.t-shell > header', '.t-goal-bar', '.t-goal-bar > [role=status]', '.t-felt', '.t-dock-tray', '.t-fan']
+        .map((q) => {
+          const r = document.querySelector(q)?.getBoundingClientRect();
+          return r ? `${q} ${Math.round(r.top)}+${Math.round(r.height)}` : `${q} none`;
+        })
+        .join(' | '),
+    );
+    expect(over, `the page does not scroll by a row (${boxes})`).toBeLessThanOrEqual(24);
   });
 
   test('remote play fits: an invite link at phone width', async ({ page }) => {
