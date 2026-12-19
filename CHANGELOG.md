@@ -9,7 +9,10 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.9.1 — 2026-12-19
+
+The sound set (a tap for a card, a note for a trick either way, two notes for a lost match; sound stays off
+by default), and larger text that fits a small phone's table. No wire or Worker change.
 
 - **Larger text fits a small phone's table.** With Largest on a 375 × 667
   phone the table scrolled during the bidding in six of the eleven front-page
