@@ -26,6 +26,7 @@ import type { SeatPresence } from '../../wire/types.js';
 import { BidBadge } from './BidBadge.js';
 import { BotPanel, PresenceChip, ScoreTag, StatText } from './BotPanel.js';
 import { GoalBar } from './GoalBar.js';
+import { tableSounds } from '../data/tableSounds.js';
 import { winningSeat } from '../data/playHints.js';
 import type { Density } from '../data/persistence.js';
 import { goalLine, seatStat, type GoalInput } from '../data/goalLine.js';
@@ -95,7 +96,7 @@ export interface TableProps {
   readonly target?: number;
   /** Local play: a bot's record against you ("3 wins, 2 losses"), for its seat card; null for none yet. */
   readonly rivalRecord?: (seat: SeatIndex) => string | null;
-  /** The player asked for the your-turn tick (off by default), and the viewer's seat is theirs to play. */
+  /** The player asked for sound (off by default), and the viewer's seat is theirs to play. */
   readonly turnTick?: boolean;
 }
 
@@ -138,11 +139,6 @@ export function Table({
 }: TableProps) {
   const [openSeat, setOpenSeat] = useState<SeatIndex | null>(null);
   const activeSeat = activeSeatOf(hand);
-  // The one sound: a tick each time the turn comes to the player (every move that leaves it with them counts).
-  const mine = turnTick && activeSeat === viewerSeat;
-  useEffect(() => {
-    if (mine) void import('../data/tick.js').then((m) => m.tick());
-  }, [mine, hand]);
   // The turn mark: one frame that slides to the seat that is up (play.css
   // `.t-turn`), so the eye is led round the table instead of hunting for the
   // lit seat. At the viewer's own turn it lies along the felt's bottom edge,
@@ -174,6 +170,16 @@ export function Table({
   const isOut = (s: SeatIndex): boolean => hand.seatsInPlay !== undefined && !hand.seatsInPlay[s];
   const presenceAt = (seat: SeatIndex) => (presence ? { presence: presence[seat] } : {});
   const def = sized ?? GAMES[gameId];
+  // The table's sounds (data/tableSounds.ts), for a player who turned sound on: a card landing, a trick
+  // to one side or the other, and the turn coming to them. Fetched only then.
+  const heard = useRef<HandState | null>(null);
+  useEffect(() => {
+    const prev = heard.current;
+    heard.current = hand;
+    if (!turnTick) return;
+    const sounds = tableSounds(prev, hand, { viewerSeat, activeSeat, partnerships: def.partnerships, coop: def.coop !== undefined });
+    if (sounds.length > 0) void import('../data/sounds.js').then((m) => m.playAll(sounds));
+  }, [turnTick, hand, viewerSeat, activeSeat, def]);
   const hasBidding = def.bidding !== undefined || gameId === 'ninetyNine';
   // Players at the table: the next seat in turn sits on the left, the last on
   // the right, and the rest along the far side (none at a three-player table,

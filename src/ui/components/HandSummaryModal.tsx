@@ -67,7 +67,7 @@ export interface HandSummaryModalProps {
   readonly record?: string | null;
   /** At the end of a match: the one thing it changed between the player and a regular ("That ends Katje's run of 3 over you."). */
   readonly rivalry?: string | null;
-  /** The player has the table's sound on: a won match is rung in. */
+  /** The player has the table's sound on: the end of a match has its notes. */
   readonly sound?: boolean;
 }
 
@@ -127,8 +127,9 @@ export function HandSummaryModal({
   const net = def.referenceTable !== undefined && lines.length === 2;
   const standing = (v: readonly number[]): readonly number[] => (net ? [v[0]! - v[1]!, v[1]! - v[0]!] : v);
   useEffect(() => {
-    if (gameOver && won && sound) void import('../data/tick.js').then((m) => m.chime());
-  }, [gameOver, won, sound]);
+    // The end of a match is rung in, or out: a co-operative sitting has no winner among the seats and is left quiet.
+    if (gameOver && sound && winnerSeats != null && winnerSeats.length > 0) void import('../data/sounds.js').then((m) => m.play(won ? 'won' : 'lost'));
+  }, [gameOver, won, sound, winnerSeats]);
 
   return (
     <div
