@@ -125,6 +125,13 @@ export function PickerStage({
       </div>
       <GameLibrary onSelect={onSelect} />
 
+      {/* The help page, in plain words (HelpPage.tsx): the one link a new player needs before a table exists. Outside the foot, whose type is small. */}
+      <div className="text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>
+        <a href="?help" className="t-hover-text" style={{ display: 'inline-flex', minHeight: 36, alignItems: 'center', padding: '0 0.75rem', fontSize: '1rem', color: 'var(--t-gold-bright)', fontWeight: 600, textDecoration: 'underline' }}>
+          Help: how it works
+        </a>
+      </div>
+
       {/* One line under the index on a wide window (theme.css), stacked on a phone. */}
       <div className="t-home-foot">
       {COMING_NEXT.length > 0 && (

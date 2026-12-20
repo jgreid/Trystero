@@ -248,6 +248,10 @@ export function ProgressTab({ reload = () => window.location.reload() }: { reado
           <a href={`${REPO_URL}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer" style={{ color: 'var(--t-gold-bright)', textDecoration: 'underline' }}>
             The whole note
           </a>
+          {' · '}
+          <a href="?help" style={{ color: 'var(--t-gold-bright)', textDecoration: 'underline' }}>
+            Help
+          </a>
         </p>
       </Row>
     </div>

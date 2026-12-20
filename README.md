@@ -296,7 +296,7 @@ src/
 │   └── transport/
 │       ├── WsServer.ts    — Node `ws` adapter for InProcessServer
 │       └── WsClient.ts    — Node `ws` client wrapping LocalClient
-└── ui/                  — Vite/React UI: the table, the daily Bridge board (`?daily`), the daily dispatch (`?daily=horn`), the daily hands (`?daily=hearts`, `?daily=spades`) and the playtest
+└── ui/                  — Vite/React UI: the table, the daily Bridge board (`?daily`), the daily dispatch (`?daily=horn`), the daily hands (`?daily=hearts`, `?daily=spades`), the help page (`?help`) and the playtest
                            feedback page (`?feedback`); its own map is src/ui/README.md
 
 worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTOCOL.md)
