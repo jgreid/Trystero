@@ -9,7 +9,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 4.10.0 — 2026-12-20
+
+A help page in plain words, a short "new since your last visit" note on the home screen, the last two
+front-page games fitted to a small phone, and suit signs that follow the four-colour pack. No wire or Worker
+change since 4.9.0.
 
 - **"New since your last visit" on the home screen.** A player who comes back
   after an update had no way to learn what had been added short of reading

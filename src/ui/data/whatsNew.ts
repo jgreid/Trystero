@@ -20,7 +20,7 @@ export interface News {
 /** Newest first. Only the first is ever shown. */
 export const WHATS_NEW: readonly News[] = [
   {
-    id: '4.9',
+    id: '4.10',
     items: [
       'Daily hands of Hearts and Spades',
       'Your record against each regular',
