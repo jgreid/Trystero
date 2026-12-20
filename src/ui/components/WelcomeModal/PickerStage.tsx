@@ -2,7 +2,9 @@
 // Continue the match in progress, Today's board, play the bots or friends,
 // and the game library with filters (players, partners, bidding, length).
 
+import { useState } from 'react';
 import { COMING_NEXT, type GameId } from '../../data/gameCatalog.js';
+import { markNewsSeen, unseenNews } from '../../data/whatsNew.js';
 import { Brand } from './Brand.js';
 import { GameLibrary } from './GameLibrary.js';
 import { Modal } from './Modal.js';
@@ -33,6 +35,14 @@ export function dailyTileText(now: Date = new Date()): string {
   return s.current > 0 ? `${streakText(s)}, today's deal is waiting` : "Today's deal is waiting";
 }
 
+const localStore = (): Storage | null => {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+};
+
 const DAILY_CLASS = 't-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md text-sm font-semibold';
 const DAILY_STYLE = { minWidth: 0, paddingInline: '0.4rem', border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' } as const;
 
@@ -60,6 +70,13 @@ export function PickerStage({
   /** Present when the build has a lobby: offers bots / friends up front. */
   readonly onChooseFriends?: (friends: boolean) => void;
 }) {
+  // What a returning player has not seen since the last update (data/whatsNew.ts): shown until dismissed or a game is picked.
+  const [news, setNews] = useState(() => unseenNews(localStore()));
+  const sawNews = () => {
+    if (!news) return;
+    markNewsSeen(localStore());
+    setNews(null);
+  };
   return (
     <Modal {...(onClose ? { onClose } : {})} ariaLabel="Trystero — pick a game" maxWidth={620}>
       {/* One row that wraps: the name over the door, then what to do (carry on, bots or friends, today's board). The close button has the corner. */}
@@ -123,7 +140,35 @@ export function PickerStage({
           </div>
         )}
       </div>
-      <GameLibrary onSelect={onSelect} />
+      {news && (
+        <div
+          role="note"
+          aria-label="What's new"
+          style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', margin: '0 0 0.5rem', padding: '0.4rem 0.4rem 0.4rem 0.75rem', border: '1px solid var(--t-gold)', borderRadius: 6, fontFamily: 'Outfit, sans-serif', fontSize: '0.95rem', lineHeight: 1.35, color: 'var(--t-text)' }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ color: 'var(--t-gold-bright)' }}>New since your last visit</strong>
+            {/* One line an item on a phone, all of them on one line of a wide window. */}
+            <ul style={{ display: 'flex', flexWrap: 'wrap', gap: '0 1.5rem', margin: '0.15rem 0 0', padding: 0, listStyle: 'none' }}>
+              {news.items.map((item) => (
+                <li key={item}>
+                  <span aria-hidden="true" style={{ color: 'var(--t-gold)' }}>• </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <button type="button" onClick={sawNews} aria-label="Dismiss what's new" className="t-hover-text" style={{ flex: 'none', minWidth: 44, minHeight: 44, borderRadius: 6, border: '1px solid var(--t-border-mid)', background: 'transparent', color: 'var(--t-gold-bright)', fontWeight: 600 }}>
+            OK
+          </button>
+        </div>
+      )}
+      <GameLibrary
+        onSelect={(id) => {
+          sawNews();
+          onSelect(id);
+        }}
+      />
 
       {/* The help page, in plain words (HelpPage.tsx): the one link a new player needs before a table exists. Outside the foot, whose type is small. */}
       <div className="text-center" style={{ fontFamily: 'Outfit, sans-serif' }}>

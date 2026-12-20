@@ -11,6 +11,16 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **"New since your last visit" on the home screen.** A player who comes back
+  after an update had no way to learn what had been added short of reading
+  this file. The home screen now shows a returning player one short note
+  (three or four things, a line each) until they press OK or pick a game; a
+  first visit shows nothing. The notes are written by hand in
+  `src/ui/data/whatsNew.ts`, newest first, and are tied to the note's own id
+  rather than the version number, so a release without a new note shows
+  nothing and none can be blocked by a missing one. One new saved value,
+  `trystero:news-seen`, in the browser only. Covered by
+  `tests/ui/whatsNew.test.tsx`.
 - **A help page in plain words (`?help`).** A new player, and one not at home
   with apps, had the rules of each game but nothing that said how the
   cardroom itself works. Twelve questions with short answers (starting a
