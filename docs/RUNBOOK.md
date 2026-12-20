@@ -230,7 +230,7 @@ environment); without it the read route does not exist, though testers can
 still send.
 
 - **In the browser:** open the UI with `?feedback`
-  (e.g. `https://trystero-ui.pages.dev/?feedback`), paste the token, **load**.
+  (e.g. `https://trystero.tearsinrain.ai/?feedback`), paste the token, **load**.
   It shows totals, thumbs and "liked" per game and per table make-up (which
   bots were playing), and every note, newest first; **download CSV** for a
   spreadsheet; **clear all** after a round of testing (download first).
@@ -381,6 +381,10 @@ UI goes to `play.example.com` and the Worker to `table.example.com`.
 4. **Redeploy production** (Actions → Deploy → Run workflow → the current
    tag, `production`), then run the checks under "Before the first deploy"
    with `W` and `UI` set to the new addresses.
+
+The reference deployment did this on 2026-12-20: the UI is
+`https://trystero.tearsinrain.ai`, the Worker `https://waste.tearsinrain.ai`,
+and `https://trystero-ui.pages.dev` stays in `APP_ORIGIN`.
 
 Staging can stay on its `pages.dev` / `workers.dev` addresses, or take
 `staging.` names the same way (the Pages branch alias needs its CNAME target
