@@ -156,6 +156,9 @@ B6 ran the wrong AI for weeks and invalidated every number taken under it).
 
 - Add a `CHANGELOG.md` entry under **Unreleased** in the existing style
   (what changed, why, and the tests that cover it).
+- Something a returning player should try gets a line in the newest note of
+  `src/ui/data/whatsNew.ts` (a new note, with a new id, for a new release):
+  the home screen shows it once.
 - Keep `README.md` (the games table, the architecture map) and `ROADMAP.md`
   consistent with the code; doc drift is the usual defect. There is no
   hand-kept test list or test count: give a new test file a header comment
