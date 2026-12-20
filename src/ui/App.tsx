@@ -112,6 +112,7 @@ import type {
   Claim,
 } from '../core/types.js';
 import { atSeats, chairCount, challengeOpen, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
+import { tableStyles } from '../bots/tableStyles.js';
 import { finalizeHand } from '../core/engine.js';
 import { setPack } from './data/cardLabels.js';
 
@@ -408,7 +409,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // Bridge: South-North play the system chosen in Settings (the Forcing 1♣
   // until one is chosen); East-West play Standard American. The bots bid it and the auction explains it.
   const bridgeSystem = settings.bridgeSystem ?? DEFAULT_BRIDGE_SYSTEM;
-  const agreements = useMemo<BiddingAgreements>(() => ({ systems: [bridgeSystem, 'sa'] }), [bridgeSystem]);
+  // A pair of bots bids in the styles its regulars' names draw (bots/tableStyles.ts):
+  // the opponents, at a table of one player. Not at a seeded table or in a
+  // guided hand, where the regulars play even (see `seatNames` below).
+  const styledTable = urlSeed === null && settings.guide?.game !== gameId;
+  const agreements = useMemo<BiddingAgreements>(() => {
+    const styles = styledTable && usesBiddingSystems(def) ? tableStyles(tableNames, (seat) => tableSeats[seat] !== 'human', def.partnerships) : undefined;
+    return { systems: [bridgeSystem, 'sa'], ...(styles ? { styles } : {}) };
+  }, [bridgeSystem, styledTable, def, tableNames, tableSeats]);
   // The seat whose bid card is open (Bridge), or null.
   const [cardSeat, setCardSeat] = useState<SeatIndex | null>(null);
 
@@ -441,7 +449,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // The regulars play with the temperament their names draw. Not at a seeded
     // table (the seed must replay the same game) nor in a guided hand (its
     // deal was chosen for what the even-tempered bots do with it).
-    seatNames: urlSeed === null && settings.guide?.game !== gameId ? tableNames : undefined,
+    seatNames: styledTable ? tableNames : undefined,
     botSpeed: settings.botSpeed,
     // A board count (Duplicate Bridge (IMPs)) only takes one of its own presets: a
     // points target carried over from another game (or the old IMP target)

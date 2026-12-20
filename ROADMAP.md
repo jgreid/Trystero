@@ -132,9 +132,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   planned moon in Hearts (`bots/moon.ts`) and the misère bid in Five Hundred
   (`MISERE_NERVE`); aim (how much the seat that is winning counts for) is
   read in Hearts alone; tempo (forcing leads or waiting ones, `bots/tempo.ts`)
-  is read by the expert's card search in every game but Bridge. Next: the
-  Bridge personas read off the same dials, nerve and aim in the other games,
-  tempo for the Tactician. A stand-in for a player who is away
+  is read by the expert's card search in every game but Bridge; at Bridge a
+  pair of bots bids in the style its nerve gives (`bots/tableStyles.ts`).
+  Next: nerve and aim in the other games, tempo for the Tactician. A stand-in for a player who is away
   plays the even temperament.
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit
@@ -175,8 +175,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Bridge:** signals on discards and suit preference; simulation in
   competitive decisions (doubles, sacrifices); grand slams; Stayman and
   transfers over 2NT (and over 2♣ – 2♦ – 2NT), a second negative after 2♣,
-  control cue-bids, Michaels and the Unusual 2NT; bidding
-  personas at the player's own table (today only the field's tables use them).
+  control cue-bids, Michaels and the Unusual 2NT. Bidding styles at a
+  friends' table follow who is a bot at the moment, so a stand-in taking a
+  person's chair mid-hand can change its bot partner's style (and the
+  explanations of that partner's earlier calls) until the person is back; a
+  friends' table shows no bid cards yet, so a style there is read from the
+  explanations alone.
 - **Bridge bidding in competition** (`bench/bridge-bid-audit.ts`): the opener's
   reopening double is written and switched off (`REOPENING_DOUBLE`, not yet
   measured); about 2.7 boards in 100 still see a bot pass because the

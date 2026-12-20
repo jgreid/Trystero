@@ -327,9 +327,19 @@ export type Call =
  */
 export type BiddingSystemId = 'sa' | 'forcingClub';
 
+/**
+ * How one player bids within the partnership's system: sound, aggressive or
+ * cautious. A style moves ranges (how light an opening, how thin a game), so
+ * like the system it is disclosed: the explanations and the bid card state the
+ * ranges of the player who made the call (src/bots/bridgePersona.ts).
+ */
+export type BiddingStyleId = 'standard' | 'dasher' | 'anchor';
+
 /** Each partnership's system, indexed by side (0 = the first pair, 1 = the second). */
 export interface BiddingAgreements {
   readonly systems: readonly [BiddingSystemId, BiddingSystemId];
+  /** Each seat's style, indexed by seat; absent (or a seat past its end) is 'standard'. */
+  readonly styles?: readonly BiddingStyleId[];
 }
 
 /** A call tagged with the seat that made it. The auction's ordered history is `SeatedCall[]`. */

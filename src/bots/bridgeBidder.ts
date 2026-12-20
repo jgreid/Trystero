@@ -42,7 +42,7 @@ import type { Call, Card, Partnerships, SeatedCall, SeatIndex, StandardSuit, Str
 import { CROSS_TABLE, STANDARD_SUITS, teamOf } from '../core/types.js';
 import type { BotContext } from './types.js';
 import { isLegalCall, legalCalls, strainRank } from '../modules/auction.js';
-import { type BridgePersona, STANDARD_PERSONA } from './bridgePersona.js';
+import { type BridgePersona, personaAt, STANDARD_PERSONA } from './bridgePersona.js';
 import { systemOf } from './bridgeSystems.js';
 import { auctionView, cheapestLevel, contestedBeforeFirstBid, firstBidOverInterference, jumpedAt, stopperIn } from './bridgeAuctionView.js';
 import { forcingClubCall } from './bridgeForcingClub.js';
@@ -1881,9 +1881,27 @@ function makeTreeBidder(persona: BridgePersona): (ctx: BotContext) => Call {
   };
 }
 
-/** The default (Standard-persona) bidder. Existing call sites import this. */
-export const bridgeBidder = makeBridgeBidder();
-/** The Standard bidder without the simulation review (the samplers' re-bid check). */
+const styled = new Map<string, (ctx: BotContext) => Call>();
+/**
+ * The bidder for the style the table states for the seat to call
+ * (`ctx.agreements.styles`, Standard when it states none), with or without
+ * the simulation review. A bidder made for one persona (`makeBridgeBidder`,
+ * the field's tables) ignores the table's styles.
+ */
+export function bidderAt(ctx: BotContext, options: BridgeBidderOptions = {}): (ctx: BotContext) => Call {
+  const persona = personaAt(ctx.agreements, ctx.seat);
+  const key = `${persona.id}:${options.simulate === true ? 'sim' : 'plain'}`;
+  let b = styled.get(key);
+  if (b === undefined) {
+    b = makeBridgeBidder(persona, options);
+    styled.set(key, b);
+  }
+  return b;
+}
+
+/** The default bidder: each seat in the style the table states for it (Standard when none). Existing call sites import this. */
+export const bridgeBidder = (ctx: BotContext): Call => bidderAt(ctx)(ctx);
+/** The same without the simulation review (the samplers' re-bid check). */
 export const plainBridgeBidder = bridgeBidder;
 
 /** Strain ordering, low → high (clubs 0 … notrump 4); shared with auction.ts. */

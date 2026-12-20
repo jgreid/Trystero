@@ -185,7 +185,10 @@ const BUDGETS: readonly Budget[] = [
   // 2026-12-13: replies to the opponents' bidding (free bids, negative doubles
   // to the three level, bids over interference with 1NT, the opener's calls
   // in competition) and their explanations add ~3.4 KB: 18 -> 22.
-  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
+  // 2026-12-20: the explanations state the caller's style (every range the
+  // persona dials move, the sacrifice) for styled seats at the player's own
+  // table; 22.27 in the larger worker: 22 -> 22.4.
+  { pattern: /^bridgeBidder-.*\.js$/, maxKbGz: 22.4, description: "Bridge's bot kit: bidder + explanations + simulation (lazy)" },
   { pattern: /^(fiveHundredBidder|bidByDiscard|pitchBot|bidWhistBot|pinochleBot|rookBot|skatBot)-.*\.js$/, maxKbGz: 6, description: "A game's bot kit (lazy)" },
   // The Muted Horn's kit holds the rules for every kind of order, the search and the open-hands solver the search
   // asks. 5.3 KB with eleven kinds of order; 6.23 with seventeen (2026-12-15).

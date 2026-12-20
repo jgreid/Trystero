@@ -259,6 +259,8 @@ src/
 │   │                      graded vs double dummy by bench/bridge-dd-eval.ts
 │   ├── bridgePersona.ts — playing-style dials (Standard / Dasher / Anchor: aggression, preempts,
 │   │                      sacrifices, how slams are valued)
+│   ├── tableStyles.ts   — which seat bids in which style: a pair of bots, by its regulars' names
+│   │                      (the opponents at the player's table; the same at a friends' table)
 │   ├── bridgeSystems.ts — bidding systems per partnership (Standard American, Forcing 1♣)
 │   ├── bridgeForcingClub.ts — the Forcing 1♣: its bids and their explanations side by side
 │   ├── bridgeExplainForcingClub.ts — the Forcing 1♣'s explanations (bridgeExplain reads them)

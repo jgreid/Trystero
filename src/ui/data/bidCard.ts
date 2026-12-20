@@ -15,7 +15,7 @@
 // Kept in the UI and loaded with the bid-card dialog only (a lazy chunk), so
 // none of these words weigh on first paint.
 
-import type { BiddingSystemId } from '../../core/types.js';
+import type { BiddingStyleId, BiddingSystemId } from '../../core/types.js';
 
 export type SourceId =
   | 'sayc'
@@ -225,8 +225,44 @@ const FORCING_CLUB_RESPONSES: BidCardSection = {
   ],
 };
 
-/** The card a bot plays under `system` — what the bidder does, line by line. */
-export function botBidCard(system: BiddingSystemId): BidCard {
+/**
+ * Where a styled bot's ranges differ from its system's card (bots/bridgePersona.ts:
+ * the same dials the bidder and the per-call explanations read). The section
+ * goes first on the card; the sections after it are the system as written.
+ */
+const STYLE_SECTIONS: Readonly<Record<Exclude<BiddingStyleId, 'standard'>, BidCardSection>> = {
+  dasher: {
+    id: 'style',
+    title: 'Style: aggressive (where this player differs from the rest of the card)',
+    rows: [
+      { label: 'Openings', value: 'One of a suit on 11+ HCP (9–10 by the Rule of 19)' },
+      { label: 'Preempts', value: 'Weak twos and three-bids on 4–11 HCP; three of a six-card major when not vulnerable (8 HCP or fewer); weak jump overcalls from 4 HCP' },
+      { label: 'Competition', value: 'A point lighter: overcalls on 7+ at the 1 level and 9+ at the 2 level, a 14–18 1NT overcall, takeout doubles on 12+; penalty doubles with 21+ between the hands' },
+      { label: 'Games', value: 'A point sooner: 3NT over 1NT on 9 and over 2NT on 4; game raises on 12 points' },
+      { label: 'Slams', value: 'A point sooner: over 1NT, 4NT on 15–16 and 6NT on 17+' },
+      { label: 'Sacrifices', value: 'Bids five over their game on a big fit (nine trumps or more) when the vulnerability allows' },
+      { label: 'Leads', value: 'Active: fourth best from the longest suit against suit contracts too' },
+    ],
+  },
+  anchor: {
+    id: 'style',
+    title: 'Style: cautious (where this player differs from the rest of the card)',
+    rows: [
+      { label: 'Preempts', value: 'Weak twos and three-bids want two of the top three honours; weak jump overcalls from 6 HCP' },
+      { label: 'Competition', value: 'A point sounder: overcalls on 9+ at the 1 level and 11+ at the 2 level, a 16–18 1NT overcall, takeout doubles on 14+; penalty doubles with 23+ between the hands' },
+      { label: 'Games', value: 'A point later: 3NT over 1NT on 11 (2NT invites on 8–10) and over 2NT on 6; game raises on 14 points' },
+      { label: 'Slams', value: 'A point later: over 1NT, 4NT on 17–18 and 6NT on 19+. Slams on high cards, never on shape alone' },
+      { label: 'Leads', value: 'Passive: a safe lead or a trump; no singleton lead for a ruff' },
+    ],
+  },
+};
+
+/** The card a bot plays under `system` in `style` — what the bidder does, line by line. */
+export function botBidCard(system: BiddingSystemId, style: BiddingStyleId = 'standard'): BidCard {
+  if (style !== 'standard') {
+    const plain = botBidCard(system);
+    return { ...plain, system: `${plain.system}, ${style === 'dasher' ? 'aggressive' : 'cautious'} style`, sections: [STYLE_SECTIONS[style], ...plain.sections] };
+  }
   if (system === 'forcingClub') {
     const sections = STANDARD_SECTIONS.flatMap((s) =>
       s.id === 'openings' ? [FORCING_CLUB_OPENINGS, FORCING_CLUB_RESPONSES] : [s],

@@ -9,7 +9,9 @@
 //    book about half the time: no bot call may break the HCP range, the suit
 //    lengths or the figures its own explanation gives, be labelled as the
 //    wrong kind of call, or pass a call its partner's explanation calls
-//    forcing. It also holds a ceiling on "overtaken" passes (the bot meant a
+//    forcing. The same with the seats in bidding styles of their own
+//    (Dasher, Anchor: BiddingAgreements.styles), where each call is held to
+//    its caller's ranges. It also holds a ceiling on "overtaken" passes (the bot meant a
 //    bid that the opponents' bidding made illegal, and passed instead), which
 //    stood near 10 per 100 boards before the bots had replies to interference.
 
@@ -155,6 +157,11 @@ describe('the audit: every bot call against its own explanation', () => {
     { name: 'a player West, Standard American all round', opts: { boards: BOARDS, seed: 4103, probe: true, system: 'sa', human: 1 } },
     { name: 'a player North, Standard American all round', opts: { boards: BOARDS, seed: 4104, probe: true, system: 'sa', human: 2 } },
     { name: 'a player East, Forcing 1♣ all round', opts: { boards: BOARDS, seed: 4105, probe: true, system: 'fc', human: 3 } },
+    // Styled seats (BiddingAgreements.styles): each call is held to the ranges of its caller's style.
+    { name: 'every seat a Dasher', opts: { boards: BOARDS, seed: 4107, probe: false, system: 'mixed', styles: ['dasher', 'dasher', 'dasher', 'dasher'] } },
+    { name: 'every seat an Anchor', opts: { boards: BOARDS, seed: 4108, probe: false, system: 'mixed', styles: ['anchor', 'anchor', 'anchor', 'anchor'] } },
+    { name: 'a style drawn per seat, a player South who bids off the book', opts: { boards: BOARDS, seed: 4109, probe: true, system: 'mixed', styles: 'mixed' } },
+    { name: 'a style drawn per seat, a player West, Standard American all round', opts: { boards: BOARDS, seed: 4110, probe: true, system: 'sa', human: 1, styles: 'mixed' } },
   ];
 
   for (const { name, opts } of tables) {

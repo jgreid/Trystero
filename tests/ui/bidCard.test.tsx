@@ -43,6 +43,37 @@ describe('the bots’ bid cards', () => {
   });
 });
 
+describe('a styled bot’s card', () => {
+  it('leads with where its ranges differ, and names the style beside the system', () => {
+    const plain = botBidCard('sa');
+    for (const [style, word] of [['dasher', 'aggressive'], ['anchor', 'cautious']] as const) {
+      const card = botBidCard('sa', style);
+      expect(card.system).toBe(`Standard American, ${word} style`);
+      expect(card.sections[0]!.id).toBe('style');
+      expect(card.sections[0]!.title).toContain(word);
+      expect(card.sections.slice(1)).toEqual(plain.sections);
+    }
+    expect(botBidCard('sa', 'dasher').sections[0]!.rows.find((r) => r.label === 'Openings')!.value).toContain('11+ HCP');
+    expect(botBidCard('sa', 'standard')).toEqual(plain);
+  });
+
+  it('the seat hands the card its style, and only when it has one', () => {
+    const ctx = {
+      viewerSeat: 0 as SeatIndex,
+      playerNames: ['You', 'W', 'N', 'E'],
+      isBot: (s: SeatIndex) => s !== 0,
+      agreements: { systems: ['forcingClub', 'sa'] as const, styles: ['standard', 'dasher', 'standard', 'standard'] as const },
+    };
+    expect(seatCardSubject(ctx, 1)).toEqual({ kind: 'bot', name: 'W', system: 'sa', style: 'dasher' });
+    expect(seatCardSubject(ctx, 3)).toEqual({ kind: 'bot', name: 'E', system: 'sa' });
+    // The seat's button still reads the system alone: the style is on the card and in the explanations.
+    expect(seatCardLabel(ctx, 1)).toBe('SA');
+    render(<BidCardModal subject={seatCardSubject(ctx, 1)} onClose={() => {}} />);
+    expect(screen.getByText('Standard American, aggressive style')).toBeTruthy();
+    expect(screen.getByText(/Style: aggressive/)).toBeTruthy();
+  });
+});
+
 describe('the player’s own card', () => {
   it('parses defensively: junk is null, overlong text is cut, unknown sources dropped', () => {
     expect(parseMyBidCard(null)).toBeNull();
