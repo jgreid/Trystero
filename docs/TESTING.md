@@ -11,10 +11,12 @@ to him.
 
 ## Where
 
-- **URL:** <https://trystero-ui.pages.dev/> (production, deployed by hand
+- **URL:** <https://trystero.tearsinrain.ai/> (production, deployed by hand
   from Actions → Deploy; `https://staging.trystero-ui.pages.dev` follows
-  `main`).
-  Use only that address: a preview address or a `localhost` build cannot join
+  `main`). The older `https://trystero-ui.pages.dev/` still works, but each
+  address keeps its own saved progress: carry yours across with Settings →
+  Save.
+  Use only those addresses: a preview address or a `localhost` build cannot join
   the public tables.
 - **An invite link** from a friend lands you at their table; you never need
   the address itself.

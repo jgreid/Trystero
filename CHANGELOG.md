@@ -9,6 +9,15 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **The public address is `trystero.tearsinrain.ai`.** Production moved to a
+  domain of its own (the Worker answers at `waste.tearsinrain.ai`); the
+  `pages.dev` address keeps working beside it. No code changed: links are
+  built from the page's own address and the Worker's allowed origins come
+  from the deploy's `APP_ORIGIN`. `docs/TESTING.md` and `docs/RUNBOOK.md`
+  name the new address. Docs only, no tests.
+
 ## 4.10.0 — 2026-12-20
 
 A help page in plain words, a short "new since your last visit" note on the home screen, the last two
