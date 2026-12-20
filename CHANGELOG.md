@@ -25,6 +25,28 @@ change since 4.9.0.
   nothing and none can be blocked by a missing one. One new saved value,
   `trystero:news-seen`, in the browser only. Covered by
   `tests/ui/whatsNew.test.tsx`.
+- **Bridge opponents bid in styles of their own.** The three bidding styles
+  (Standard, the aggressive Dasher, the cautious Anchor: `bots/bridgePersona.ts`)
+  sat only at the field's tables; at the player's own table every bot bid
+  Standard, so every pair of opponents was the same pair. Now a pair of bots
+  bids in the styles its regulars' names draw (`bots/tableStyles.ts`: a bold
+  name dashes, a cautious one anchors, an even one is Standard), so the same
+  regular bids the same way at every visit and the two opponents may differ. A
+  bot that partners a person stays Standard, on the system the player chose.
+  Styles move ranges, and Bridge's ranges are disclosed: each call is
+  explained with its caller's ranges (`bridgeExplain.ts` reads the same dials
+  the bidder does: the opening minimum, preempts, overcalls and doubles, game
+  and slam thresholds, sacrifices), and a styled bot's bid card leads with
+  where it differs from its system. The seat itself says nothing new. A
+  friends' table does the same without a wire change: the server's bots and
+  each screen work the styles out from the seat names and which seats are
+  bots (`LocalClient`, `RemoteApp`). The daily board, seeded tables and guided
+  hands stay Standard. `bench/bridge-bid-audit.ts --style=` and four new
+  tables in `tests/bridgeBiddingAudit.test.ts` hold every styled call to its
+  explanation; `tests/bridgeTableStyles.test.ts`, `tests/server/tableStyles.test.ts`
+  and `tests/ui/bidCard.test.tsx` cover who gets a style, the server's bots
+  and the card; `bench/bridge-table-styles.ts` measures what facing each
+  pair is worth.
 - **A help page in plain words (`?help`).** A new player, and one not at home
   with apps, had the rules of each game but nothing that said how the
   cardroom itself works. Twelve questions with short answers (starting a

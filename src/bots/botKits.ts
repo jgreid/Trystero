@@ -174,7 +174,7 @@ function fallbackCall({ state, def, seat }: BotContext): Call {
 
 const personaBidders = new Map<string, (ctx: BotContext) => Call>();
 
-/** Bridge's bidder (Standard persona unless one is given). */
+/** Bridge's bidder: the persona given, else the style the table states for the seat (Standard when none). */
 export function bridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
   const kit = botKit('bridgeBidding');
   if (!kit) return fallbackCall(ctx);
@@ -189,17 +189,17 @@ export function bridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
 
 const strongBidders = new Map<string, (ctx: BotContext) => Call>();
 /**
- * The Strategist's Bridge bidder: the persona's (Standard by default) with its
+ * The Strategist's Bridge bidder: the persona's (else the seat's stated style) with its
  * final placements reviewed by simulation once DDS is loaded (bridgeSimulate.ts).
  */
 export function strategistBridgeCall(ctx: BotContext, persona?: BridgePersona): Call {
   const kit = botKit('bridgeBidding');
   if (!kit) return fallbackCall(ctx);
-  const key = persona?.id ?? 'standard';
-  let bidder = strongBidders.get(key);
+  if (persona === undefined) return kit.bidderAt(ctx, { simulate: true })(ctx);
+  let bidder = strongBidders.get(persona.id);
   if (bidder === undefined) {
-    bidder = persona ? kit.makeBridgeBidder(persona, { simulate: true }) : kit.makeBridgeBidder(undefined, { simulate: true });
-    strongBidders.set(key, bidder);
+    bidder = kit.makeBridgeBidder(persona, { simulate: true });
+    strongBidders.set(persona.id, bidder);
   }
   return bidder(ctx);
 }

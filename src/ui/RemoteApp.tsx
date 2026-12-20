@@ -121,7 +121,9 @@ import type {
   TrumpCall,
   Claim,
 } from '../core/types.js';
-import { atSeats, challengeOpen, playingSeats } from '../core/types.js';
+import { atSeats, challengeOpen, playingSeats, usesBiddingSystems } from '../core/types.js';
+import type { BiddingAgreements } from '../core/types.js';
+import { tableStyles } from '../bots/tableStyles.js';
 import type { SeatNames, SeatPresence, SeatingStatus, TakeBackStatus } from '../wire/types.js';
 import type { RemoteMatchEnd } from './hooks/useRemoteMatch.js';
 import { setPack } from './data/cardLabels.js';
@@ -693,6 +695,15 @@ function RemoteBoard({
 }: RemoteBoardProps): JSX.Element {
   const viewerSeat = (seat ?? 0) as SeatIndex;
   const playerNames = remoteSeatNames(seat, seatNames, presence, room);
+  // Bridge at a friends' table: Standard American all round, and a pair of
+  // bots bids in the styles its names draw. The server's bots work the same
+  // styles out from the same names (bots/tableStyles.ts), so the
+  // explanations here state the ranges those bots bid on.
+  const agreements = useMemo<BiddingAgreements | undefined>(() => {
+    if (!usesBiddingSystems(def)) return undefined;
+    const styles = presence ? tableStyles(seatNames, (s) => presence[s] === 'bot', def.partnerships) : undefined;
+    return { systems: ['sa', 'sa'], ...(styles ? { styles } : {}) };
+  }, [def, presence, seatNames]);
   const seatStrategies = remoteSeatStrategies(seat, playerNames.length);
   const scores = match.cumulativeScores as readonly [number, number, number, number];
   const action = remoteActionState(hand, seat);
@@ -752,6 +763,7 @@ function RemoteBoard({
   const remotePickers = (
     <PhasePickers
       def={def}
+      {...(agreements ? { agreements } : {})}
       confirm={tableHelp.confirm}
       hand={hand}
       viewerSeat={viewerSeat}
@@ -879,6 +891,7 @@ function RemoteBoard({
             playerNames={playerNames}
             viewerSeat={viewerSeat}
             className="space-y-3"
+            {...(agreements ? { agreements } : {})}
             aids={showsAids(tableHelp.density)}
           />
         }

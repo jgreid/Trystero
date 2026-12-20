@@ -9,7 +9,7 @@
 
 import '../styles/bidcard.css';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { BiddingSystemId } from '../../core/types.js';
+import type { BiddingStyleId, BiddingSystemId } from '../../core/types.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
 import { useMediaQuery } from '../hooks/useMediaQuery.js';
 import {
@@ -25,7 +25,7 @@ import {
 } from '../data/bidCard.js';
 
 export type BidCardSubject =
-  | { readonly kind: 'bot'; readonly name: string; readonly system: BiddingSystemId }
+  | { readonly kind: 'bot'; readonly name: string; readonly system: BiddingSystemId; /** The bot's bidding style when it is not Standard. */ readonly style?: BiddingStyleId }
   | { readonly kind: 'me'; readonly name: string; readonly partnershipSystem: BiddingSystemId }
   | { readonly kind: 'unknown'; readonly name: string };
 
@@ -45,7 +45,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
 
   const card: BidCard | null =
     subject.kind === 'bot'
-      ? botBidCard(subject.system)
+      ? botBidCard(subject.system, subject.style)
       : subject.kind === 'me'
         ? (mine ?? botBidCard(subject.partnershipSystem))
         : null;

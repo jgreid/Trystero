@@ -35,7 +35,7 @@ import { plainBridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
 import { chooseDeclarerLead, chooseDeclarerFollow } from './bridgeDeclarer.js';
-import type { LeadStyle } from './bridgePersona.js';
+import { personaAt, type LeadStyle } from './bridgePersona.js';
 import {
   DDBudgetError,
   ddBestMoves,
@@ -65,7 +65,7 @@ export interface PimcConfig {
    * deterministic runs (tests/bench) — then exactly `maxWorlds` are sampled.
    */
   readonly timeBudgetMs?: number;
-  /** Persona opening-lead disposition for the defensive-lead heuristic. */
+  /** Persona opening-lead disposition for the defensive-lead heuristic; absent, the style the table states for the seat. */
   readonly leadStyle?: LeadStyle;
   /**
    * Imagine only layouts that fit the auction (bridgeInference.ts): draw up to
@@ -200,7 +200,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   const useDds = config.useDds !== false && ddsReady() && myCards.length <= (config.ddsMaxCards ?? 13);
   // Above the size cap a full solve is too slow — use the heuristic instead.
   if (!useDds && myCards.length > config.ddMaxCards) {
-    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle ?? personaAt(ctx.agreements, ctx.seat).leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
   }
 
   // Map each legal card to its solver encoding; the double-dummy "best moves"
@@ -280,7 +280,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
   }
 
   if (votes.size === 0) {
-    return { card: heuristicCard(ctx, legal, config.leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
+    return { card: heuristicCard(ctx, legal, config.leadStyle ?? personaAt(ctx.agreements, ctx.seat).leadStyle), candidates: [], usedSearch: false, worlds: 0, usedDds: false };
   }
 
   // Rank by votes (most-often-optimal); tie-break by higher mean DD value, then

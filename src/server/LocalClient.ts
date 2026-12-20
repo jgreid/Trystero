@@ -23,12 +23,15 @@
 // session uses a different client (see `bin/wsdemo.ts` --spectate).
 
 import type {
+  BiddingAgreements,
   GameDef,
   HandState,
   Move,
   PRNG,
   SeatIndex,
 } from '../core/types.js';
+import { usesBiddingSystems } from '../core/types.js';
+import { tableStyles } from '../bots/tableStyles.js';
 import { chooseMoveForPhase, fallbackMove, legalizeBotMove } from '../core/botMove.js';
 import type { BotStrategy } from '../bots/index.js';
 import type {
@@ -36,6 +39,7 @@ import type {
   PlayerId,
   PlayerView,
   ProjectedPhase,
+  SeatPresence,
   ServerMessage,
   WireVersion,
 } from '../wire/types.js';
@@ -69,6 +73,13 @@ export class LocalClient {
   private done = false;
   /** A `bot.prepare` load is in flight; its completion re-runs `tryAct`. */
   private preparing = false;
+  /**
+   * Who sits where, as the server last said (public: every client is told).
+   * A pair of bots bids in the styles its names draw (bots/tableStyles.ts),
+   * the same styles a screen at this table works out for its explanations.
+   */
+  private presence: readonly SeatPresence[] | null = null;
+  private seatNames: readonly (string | null)[] | null = null;
 
   constructor(private readonly opts: LocalClientOptions) {}
 
@@ -101,6 +112,7 @@ export class LocalClient {
   receive(msg: ServerMessage): void {
     switch (msg.kind) {
       case 'welcome':
+        this.noteTable(msg);
         this.seat = msg.seat;
         this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
@@ -111,6 +123,7 @@ export class LocalClient {
         // (STAGE3_PROTOCOL "state"): re-deciding would cost a full search and
         // resend a move the server would bounce as stale.
         const repeat = msg.stateVersion === this.stateVersion && this.view !== null;
+        this.noteTable(msg);
         this.view = seatedOrNull(msg.view);
         this.stateVersion = msg.stateVersion;
         if (!repeat) this.tryAct();
@@ -215,11 +228,25 @@ export class LocalClient {
     }
   }
 
+  private noteTable(msg: { readonly presence?: readonly SeatPresence[]; readonly seatNames?: readonly (string | null)[] }): void {
+    if (msg.presence !== undefined) this.presence = msg.presence;
+    if (msg.seatNames !== undefined) this.seatNames = msg.seatNames;
+  }
+
+  /** The table's bidding agreements: Standard American all round, each bot pair in its own styles. */
+  private agreements(): BiddingAgreements | undefined {
+    const presence = this.presence;
+    if (presence === null || !usesBiddingSystems(this.opts.def)) return undefined;
+    const styles = tableStyles(this.seatNames, (seat) => presence[seat] === 'bot', this.opts.def.partnerships);
+    return styles ? { systems: ['sa', 'sa'], styles } : undefined;
+  }
+
   private decide(state: HandState, seat: SeatIndex): Move | null {
     // The shared driver (C4): a bot without chooseBid bids the hook-aware
     // default rather than a bare 0, which the Oh Hell dealer may not bid —
     // and since this client doesn't retry on an error, would wedge the match.
-    return chooseMoveForPhase(this.opts.bot, { state, def: this.opts.def, seat, rng: this.opts.rng });
+    const agreements = this.agreements();
+    return chooseMoveForPhase(this.opts.bot, { state, def: this.opts.def, seat, rng: this.opts.rng, ...(agreements ? { agreements } : {}) });
   }
 
 

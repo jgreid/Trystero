@@ -35,7 +35,7 @@ import { mulberry32 } from '../src/modules/prng.js';
 import { CROSS_TABLE, STANDARD_SUITS, teamOf } from '../src/core/types.js';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { BiddingAgreements, Call, Card, HandState, SeatedCall, SeatIndex, StandardSuit, Strain } from '../src/core/types.js';
+import type { BiddingAgreements, BiddingStyleId, Call, Card, HandState, SeatedCall, SeatIndex, StandardSuit, Strain } from '../src/core/types.js';
 
 const GLYPH: Record<Strain, string> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠', notrump: 'NT' };
 const SEAT = ['S', 'W', 'N', 'E'];
@@ -47,6 +47,8 @@ export interface AuditOptions {
   readonly system: 'mixed' | 'sa' | 'fc';
   /** The human's seat (0 = South, the player's own chair at a local table). */
   readonly human?: SeatIndex;
+  /** Each seat's bidding style (`BiddingAgreements.styles`); absent, all Standard. `'mixed'` draws one per seat per board. */
+  readonly styles?: readonly BiddingStyleId[] | 'mixed';
 }
 export interface Finding { kind: string; key: string; line: string }
 export interface AuditResult { boards: number; botCalls: number; offBook: number; findings: Finding[] }
@@ -117,7 +119,7 @@ function textClaims(text: string): { hcp?: [number, number]; lens: [StandardSuit
     while ((x = r.exec(t))) out.lens.push([x[2] as StandardSuit, Number(x[1]), 13]);
     return out;
   };
-  if (/\((or |10–11)/.test(text)) return out0(own);
+  if (/\((or |\d+–\d+ by the Rule of)/.test(text)) return out0(own);
   let mm = /(\d+)[–-](\d+) HCP/.exec(own) ?? /[Bb]alanced (\d+)[–-](\d+)/.exec(own);
   if (mm) out.hcp = [Number(mm[1]), Number(mm[2])];
   else if ((mm = /(\d+)\+ HCP/.exec(own) ?? /[Bb]alanced (\d+)\+/.exec(own))) out.hcp = [Number(mm[1]), 40];
@@ -134,8 +136,9 @@ function textClaims(text: string): { hcp?: [number, number]; lens: [StandardSuit
 export function runAudit(opts: AuditOptions): AuditResult {
   const { boards: N, seed: seed0, probe } = opts;
   const HUMAN: SeatIndex = opts.human ?? 0;
-  const agreements: BiddingAgreements =
-    opts.system === 'sa' ? { systems: ['sa', 'sa'] } : opts.system === 'fc' ? { systems: ['forcingClub', 'forcingClub'] } : { systems: ['forcingClub', 'sa'] };
+  const systems: BiddingAgreements['systems'] =
+    opts.system === 'sa' ? ['sa', 'sa'] : opts.system === 'fc' ? ['forcingClub', 'forcingClub'] : ['forcingClub', 'sa'];
+  const STYLES: readonly BiddingStyleId[] = ['standard', 'dasher', 'anchor'];
   const findings: Finding[] = [];
   let boards = 0;
   let botCalls = 0;
@@ -149,6 +152,9 @@ export function runAudit(opts: AuditOptions): AuditResult {
     const hands = state.hands.map((h) => [...h]);
     const prng = mulberry32(seed * 7919 + 13);
     const rng = (): number => prng.next();
+    const styleRng = mulberry32(seed * 104729 + 7);
+    const styles = opts.styles === 'mixed' ? [0, 1, 2, 3].map(() => STYLES[Math.floor(styleRng.next() * 3)]!) : opts.styles;
+    const agreements: BiddingAgreements = styles ? { systems, styles } : { systems };
     const human = new Set<number>();
     const overtaken = new Map<number, Call>();
     /** Index of the human's first off-book call: from there their hand no longer matches their calls. */
@@ -244,9 +250,10 @@ function main(): void {
   const nExamples = Number(arg('examples', '6'));
   const only = arg('only', '');
   const sys = arg('system', 'mixed') as AuditOptions['system'];
-  const { boards, botCalls, offBook, findings } = runAudit({ boards: N, seed: Number(arg('seed', '1')), probe, system: sys, human: Number(arg('human', '0')) as SeatIndex });
+  const style = arg('style', '') as BiddingStyleId | 'mixed' | '';
+  const { boards, botCalls, offBook, findings } = runAudit({ boards: N, seed: Number(arg('seed', '1')), probe, system: sys, human: Number(arg('human', '0')) as SeatIndex, ...(style ? { styles: style === 'mixed' ? 'mixed' : [style, style, style, style] as BiddingStyleId[] } : {}) });
   const kinds = [...(only === 'human' ? ['human'] : []), 'overtaken', 'bounds', 'text', 'mislabel', 'forcing', 'artificial', 'misfit', 'offmap'];
-  console.log(`${boards} boards, ${botCalls} bot calls${probe ? `, ${offBook} off-book human calls` : ''}, system ${sys}${probe ? ', probe' : ''}`);
+  console.log(`${boards} boards, ${botCalls} bot calls${probe ? `, ${offBook} off-book human calls` : ''}, system ${sys}${style ? `, style ${style}` : ''}${probe ? ', probe' : ''}`);
   for (const k of kinds) {
     if (only && only !== k) continue;
     const fs = findings.filter((f) => f.kind === k);

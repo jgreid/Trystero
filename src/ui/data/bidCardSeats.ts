@@ -43,6 +43,10 @@ export function seatCardLabel(ctx: SeatCardContext, seat: SeatIndex): string | n
 export function seatCardSubject(ctx: SeatCardContext, seat: SeatIndex): BidCardSubject {
   const name = ctx.playerNames[seat] ?? '';
   if (seat === ctx.viewerSeat) return { kind: 'me', name, partnershipSystem: sideSystem(ctx, seat) };
-  if (ctx.isBot(seat)) return { kind: 'bot', name, system: sideSystem(ctx, seat) };
+  if (ctx.isBot(seat)) {
+    // A bot's card is its system in its own style (bots/tableStyles.ts): the card states where its ranges differ.
+    const style = ctx.agreements?.styles?.[seat];
+    return { kind: 'bot', name, system: sideSystem(ctx, seat), ...(style !== undefined && style !== 'standard' ? { style } : {}) };
+  }
   return { kind: 'unknown', name };
 }

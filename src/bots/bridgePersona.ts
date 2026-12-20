@@ -9,12 +9,13 @@
 // shaved off a threshold (positive = act on lighter values), so one dial moves a
 // whole family of decisions coherently instead of hand-tuning dozens of numbers.
 
+import type { BiddingAgreements, BiddingStyleId, SeatIndex } from '../core/types.js';
+
 export type LeadStyle = 'standard' | 'active' | 'passive';
 
 export interface BridgePersona {
-  readonly id: string;
+  readonly id: BiddingStyleId;
   readonly name: string;
-  readonly blurb: string;
   /** Minimum HCP to open at the one level (13 = standard). */
   readonly openingHcpMin: number;
   /** Points shaved off game-going thresholds (+1 = bids game a point lighter). */
@@ -33,11 +34,10 @@ export interface BridgePersona {
   readonly leadStyle: LeadStyle;
 }
 
-/** The tuned baseline — every dial neutral, identical to the un-persona'd bidder. */
+/** The tuned baseline — every dial neutral, identical to the un-persona'd bidder: a balanced club player with sound values. */
 export const STANDARD_PERSONA: BridgePersona = {
   id: 'standard',
   name: 'Standard',
-  blurb: 'A balanced club player: sound values, bids the games it should, leads normally.',
   openingHcpMin: 13,
   gameShade: 0,
   slamShade: 0,
@@ -52,7 +52,6 @@ export const STANDARD_PERSONA: BridgePersona = {
 export const DASHER_PERSONA: BridgePersona = {
   id: 'dasher',
   name: 'Dasher',
-  blurb: 'Aggressive: opens light, preempts on anything, bids thin games and shapely slams, sacrifices, leads actively.',
   openingHcpMin: 12,
   gameShade: 1,
   slamShade: 1,
@@ -67,7 +66,6 @@ export const DASHER_PERSONA: BridgePersona = {
 export const ANCHOR_PERSONA: BridgePersona = {
   id: 'anchor',
   name: 'Anchor',
-  blurb: 'Conservative: sound preempts and overcalls, solid games only, slams on high cards alone, competes quietly, leads passively.',
   openingHcpMin: 13,
   gameShade: -1,
   slamShade: -1,
@@ -83,3 +81,14 @@ export const BRIDGE_PERSONAS: Readonly<Record<string, BridgePersona>> = {
   dasher: DASHER_PERSONA,
   anchor: ANCHOR_PERSONA,
 };
+
+/**
+ * The persona `seat` bids with under `agreements` (`BiddingAgreements.styles`):
+ * Standard when the table states no style for it. The bidder, the opening
+ * lead and the explanations all read a seat's style here, so a bot bids what
+ * the table is told it bids.
+ */
+export function personaAt(agreements: BiddingAgreements | undefined, seat: SeatIndex): BridgePersona {
+  const id = agreements?.styles?.[seat];
+  return id === undefined ? STANDARD_PERSONA : BRIDGE_PERSONAS[id] ?? STANDARD_PERSONA;
+}
