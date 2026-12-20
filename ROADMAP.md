@@ -208,8 +208,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   diamond in red and a club in black; Shanghai's dummy on its gold plate
   keeps its own four colours. A whole hand of each front-page game played by
   keyboard alone and with a screen reader has still not been done by a
-  person, and neither has a "what's new" note after an update. The help
-  page (`?help`) has not been read by a player who needs it.
+  person. The help page (`?help`) has not been read by a player who needs
+  it.
 - A hand of seventeen (Black Maria) takes two rows on an iPad on its side; a
   desktop fits it in one.
 - **Pinochle:** your own meld is not marked in your hand at the showing; a
