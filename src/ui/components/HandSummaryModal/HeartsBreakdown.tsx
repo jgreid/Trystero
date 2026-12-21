@@ -71,10 +71,10 @@ export function HeartsMoonNote({ result, match, playerNames, seats = SEATS }: { 
   const who = playerNames[shotSeat];
   return (
     <p className="t-sum-note">
-      {who} shot the moon:{' '}
+      {/* The heading names the shooter; this says only where the 26 went. */}
       {moonOffOwnSeat(match) !== undefined
-        ? `26 came off ${who === 'You' ? 'your' : 'their'} own score (26 on each of the others would have ended the match).`
-        : '26 to each of the others.'}
+        ? `The 26 came off ${who === 'You' ? 'your' : 'their'} own score: 26 on each of the others would have ended the match.`
+        : 'The moon puts 26 on each of the others.'}
     </p>
   );
 }

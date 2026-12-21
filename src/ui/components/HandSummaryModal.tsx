@@ -118,7 +118,7 @@ export function HandSummaryModal({
   const noun = handNoun(def) === 'board' ? 'Board' : 'Hand';
   const label = gameOver
     ? `${def.coop ? 'Sitting' : 'Match'} complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
-    : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
+    : def.coop ? '' : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
   // The score sheet's lines: a partnership a line where the sides are pairs, otherwise a player a line.
   const lines: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
   const ours = (side: readonly SeatIndex[]): boolean => side.includes(viewerSeat);
@@ -161,9 +161,10 @@ export function HandSummaryModal({
           style={{ borderColor: 'var(--t-border-mid)' }}
         >
           <div>
-            <div className={`text-sm font-semibold${gameOver ? '' : ' t-sum-label'}`} style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+            {/* (A co-operative lot's heading names the lot: the count of deals says nothing beside it.) */}
+            {label !== '' && <div className={`text-sm font-semibold${gameOver ? '' : ' t-sum-label'}`} style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               {label}
-            </div>
+            </div>}
             <div
               className={gameOver ? 't-sum-head text-3xl leading-tight' : 't-sum-head t-sum-story'}
               style={{
@@ -209,7 +210,7 @@ export function HandSummaryModal({
               {gameId === 'underTheRose' && <RoseRows result={result} seats={seats} />}
               {gameId === 'hearts' && <HeartsBreakdown result={result} seats={seats} />}
               {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} />}
-              {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
+              {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} />}
               {gameId === 'spades' && <SpadesColumns result={result} match={match} />}
               {gameId === 'pinochle' && <PinochleColumns result={result} />}
               <ScoreColumns
@@ -251,7 +252,8 @@ export function HandSummaryModal({
               <Suspense fallback={null}>
                 <ImpScorecard boards={boards} viewerSeat={viewerSeat} />
               </Suspense>
-            ) : (
+            ) : def.coop ? null : (
+              // (A co-operative lot is its orders, each met or missed: who took how many tricks is not its story.)
               <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
             )}
           </div>

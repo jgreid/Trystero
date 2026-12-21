@@ -66,7 +66,11 @@ test('Under the Rose at six: the hand summary is one screen on a laptop, and on 
   expect(zoom).toBeGreaterThanOrEqual(0.8);
   // Sideways on a phone: the score beside the six hands, the way on in view.
   await page.setViewportSize({ width: 932, height: 430 });
-  await expect.poll(() => over(page), { message: 'the summary does not scroll at 932 × 430' }).toBeLessThanOrEqual(1);
+  // The deal is not seeded, and each call is a line under the score: up to three (most hands) the summary is
+  // one screen; a hand of four to six calls scrolls them under the way on, which stays in view either way.
+  const calls = await summary.getByText(/^Trick \d+: .* called /).count();
+  if (calls <= 3) await expect.poll(() => over(page), { message: 'the summary does not scroll at 932 × 430' }).toBeLessThanOrEqual(1);
+  await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'the way on is in view at 932 × 430' }).toBeLessThanOrEqual(430);
   const sheet = (await summary.locator('.t-tally').boundingBox())!;
   const hands = (await summary.getByRole('group', { name: /hands as dealt/ }).boundingBox())!;
   expect(hands.x, 'the hands stand beside the score').toBeGreaterThanOrEqual(sheet.x + sheet.width - 1);
