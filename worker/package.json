@@ -12,8 +12,8 @@
     "tail": "wrangler tail"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261209.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "typescript-native": "npm:typescript@^7.0.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   }
 }
