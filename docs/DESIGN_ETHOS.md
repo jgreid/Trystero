@@ -107,8 +107,8 @@ five of them to be one layout in different paint, and the rule that came out
 of it is: **a look earns its place by doing a job no other look does.**
 
 - **Paris** is the house table, and the only one with a night and a day.
-- **New York** is the only cool, pale ground, and the only one that lays the
-  figures out as a sheet.
+- **New York** is the only cool, pale ground: a drafting sheet, plain and
+  light on the eye.
 - **London** is the only different layout: no score column, so the widest felt.
 
 What left, and why: **Shanghai** (Shanghai Deco) was Paris in other colours.
@@ -117,6 +117,18 @@ What left, and why: **Shanghai** (Shanghai Deco) was Paris in other colours.
 standing layout, which Paris by day already is. A save that holds Shanghai
 opens as Paris; one that holds Berlin or Tokyo opens as Paris by day. A new
 look has to pass the same test before it is built.
+
+The player makes one choice, the table: Paris by night, Paris by day, New
+York or London, with a line under it saying what the chosen table is for
+(Settings → Visual). Night and Light are Paris's two faces and not a switch of
+their own, since beside the other two looks the switch did nothing.
+
+What every look keeps the same, because it is what the table says and not how
+it is dressed: a seat says its bid and its tricks at the seat (New York once
+moved them to a ruled table in the column, a hand's width from the trick), the
+score is in the column or, in London, behind Scores, and a figure is always
+dark on light or light on dark at full strength (London's bid and tricks are
+an ivory inlay in the brass plaque: red on brass could not be read).
 
 ## The rules
 

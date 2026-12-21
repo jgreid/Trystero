@@ -280,6 +280,10 @@ html[data-look='theatre'] {
   [role='dialog'] h2 { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--t-gold-bright); }
 
   .t-pod { --t-red: #8a0f1c; --t-border-soft: rgba(42, 18, 6, 0.1); }
+  /* A seat's bid and tricks are an ivory inlay in the brass: dark red on brass was the weakest figure of any look
+     (under 3:1 at the plaque's dark end), and "over" and "made" were two wines. On ivory, red is over the bid and
+     baize green is on it. */
+  .t-pod .t-bid-badge { --t-red: #a80f1d; --t-gold-bright: #1c4a2a; --t-text-muted: #4a2a14; background: #fbf3dc !important; border-color: currentColor !important; }
   /* The dummy's label and suit marks stand on brass: ink, not gold (gold on brass could not be read). */
   .t-pod [aria-label^='Dummy'] { --t-gold-bright: #2a1206; --t-gold-mid: #2a1206; --t-text-muted: #4a2a14; --t-suit-spades: #143a78; --t-suit-clubs: #0f5228; --t-suit-hearts: #8a0f1c; --t-suit-diamonds: #8a4a00; }
   /* A decision is a velvet card with a gilt edge. */
@@ -319,13 +323,11 @@ html[data-look='theatre'] {
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
 @media (min-width: 1024px) and (min-height: 520px) {
-  /* LEDGER — the figures are one ruled table in the column (bid, tricks,
-     score); the felt keeps names and cards. */
+  /* LEDGER — a seat says its bid and its tricks, as in every look, and the column keeps the score (until
+     2026-12-21 the seats were names alone and the figures one ruled table in the column, a hand's width from
+     the trick the eye is on). */
   [data-look='ledger'] {
     .t-log { border-left: 1px solid var(--t-border-soft); }
-    .t-seat-stat { display: none; }
-    .t-log .t-at-seat, .t-col-bid { display: table-cell; }
-    .t-log .t-all-at-seat { display: block; }
 
     /* The title block: the header is the drawing's, a ruled strip of captioned
        cells (project, drawing, sheet, target, dealt by), so the match's facts
@@ -353,9 +355,6 @@ html[data-look='theatre'] {
       content: counter(det, upper-alpha); position: absolute; left: -31px; top: 1px; width: 23px; height: 23px;
       border: 1.5px solid var(--t-text); border-radius: 50%; color: var(--t-text); font-size: 0.68rem; font-weight: 700; line-height: 20px; text-align: center;
     }
-    /* One ruled table: each seat's row ends in its match total, so the totals row is not said again. */
-    .t-log .t-row-match { display: inline-block; }
-    .t-log .t-all-at-seat:has(.t-row-match) ~ .t-col-score { display: none; }
     /* A tight column sets the table's rows solid. */
     .t-log[data-tight] .t-rows > * { margin-top: 0; padding-block: 0; line-height: 1.15; }
     .t-log[data-tight] .rounded-xl { padding-block: 2px !important; }
@@ -386,3 +385,8 @@ html[data-look='theatre'] {
 /* On paper a card that may not be played is not faded (at 35 % it vanished into the ground and the hand could not
    be read): its face is greyed and its rank and suit keep their ink. The playable cards stay white. */
 html[data-look='ledger'] [data-card][data-dimmed] { opacity: 1 !important; filter: brightness(0.8) saturate(0.75); }
+/* New York's Take back in spaced capitals with its count was 230 px, and with the bid back at the player's seat it lay
+   on the seat's name on a tablet and a small laptop: there it says "Take back" alone. */
+@media (min-width: 768px) and (max-width: 1279.98px) { html[data-look='ledger'] .t-slip .t-hide-phone { display: none; } }
+/* London on a phone: a side seat's inlay keeps inside its plaque (its ruled edge showed the last letter cut). */
+@media (max-width: 767.98px) { html[data-look='theatre'] :is(.t-felt-west, .t-felt-east) .t-pod .t-bid-badge { padding-inline: 3px !important; font-size: 1.05rem !important; } }

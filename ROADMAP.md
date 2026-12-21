@@ -198,12 +198,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): New York and London own one
-  palette each and ignore the Night/Light theme, so one picker for both, with a line
-  on what each look is for, is proposed; Paris by day could shed frames, as Tokyo did;
-  New York's seats say no bid or tricks on a wide screen (the column does); London's
-  over- and under-bid figures are red on brass; a long name is cut short over the
-  trick list in every look.
+- The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): Paris by day could shed
+  frames, as Tokyo did; London's seat names are a small italic on a phone.
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; the eleven front-page games
   fit the smallest phones (375 × 667) at all three sizes, but on a 320 px

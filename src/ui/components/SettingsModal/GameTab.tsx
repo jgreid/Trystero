@@ -3,7 +3,7 @@
 import { GAME_CATALOG, GAME_ORDER, type GameId } from '../../data/gameCatalog.js';
 import { BRIDGE_SYSTEMS, type BridgeSystemId } from '../../data/bridgeSystemsMeta.js';
 import { DEFAULT_BRIDGE_SYSTEM } from '../../data/bidCardSeats.js';
-import { Row, Toggle, selectStyle } from './primitives.js';
+import { Row, Toggle, lit, selectStyle } from './primitives.js';
 import { usesBiddingSystems } from '../../../core/types.js';
 import { resolveHouseRules } from '../../../core/engine.js';
 import { handNoun } from '../../data/handNoun.js';
@@ -83,12 +83,7 @@ export function GameTab({
                 type="button"
                 onClick={() => onChangeTargetScore(preset === def.defaultTargetScore ? undefined : preset)}
                 className="rounded-sm border px-3 py-1.5 text-sm font-semibold transition-colors"
-                style={{
-                  background: active ? 'var(--t-border-soft)' : 'transparent',
-                  color: active ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-                  borderColor: active ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                  fontFamily: 'Outfit, sans-serif', fontVariantNumeric: 'tabular-nums',
-                }}
+                style={{ ...lit(active), fontVariantNumeric: 'tabular-nums' }}
               >
                 {preset}
               </button>

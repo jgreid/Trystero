@@ -27,6 +27,9 @@ interface TrickLogProps {
 /** The latest tricks always shown while the column is loose (a tight one folds as far as it must). */
 const MIN_SHOWN = 3;
 
+/** A name's share of the list's width: its letters and a letter's room either side, and never less than a card needs ("10♠"). */
+const nameShare = (name: string): number => Math.max(name.length, 4) + 2;
+
 export default function TrickLog({ state, playerNames, seats, lastOnly = false }: TrickLogProps) {
   // The rows on offer, and the number of the first of them.
   const first = lastOnly ? Math.max(0, state.completedTricks.length - 1) : 0;
@@ -145,6 +148,14 @@ export default function TrickLog({ state, playerNames, seats, lastOnly = false }
       style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-mid)', fontFamily: 'Outfit, sans-serif' }}
     >
       <table className="w-full table-fixed" style={{ fontSize: '0.8rem', lineHeight: 1.1 }}>
+        {/* A column is as wide as its name is long: in four equal columns "You" had room to spare beside
+            "Vande…" and "Trigge…". The cut stays for a name that still does not fit. */}
+        <colgroup>
+          <col style={{ width: '1.75rem' }} />
+          {seats.map((s) => (
+            <col key={s} style={{ width: `${(nameShare(playerNames[s] ?? '') / seats.reduce<number>((sum, x) => sum + nameShare(playerNames[x] ?? ''), 0)) * 90}%` }} />
+          ))}
+        </colgroup>
         <thead>
           <tr className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
             <th className="w-7 text-left font-normal">

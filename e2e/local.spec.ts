@@ -156,9 +156,9 @@ test('settings round-trip: theme, bot speed, a seat strategy and the target surv
   await settings.getByRole('button', { name: /^bots$/i }).click();
   await settings.getByRole('button', { name: /^slow$/i }).click();
   await settings.getByLabel('West', { exact: true }).selectOption('novice');
-  // Visual tab: the light theme applies at once.
+  // Visual tab: Paris by day (the light theme) applies at once.
   await settings.getByRole('button', { name: /^visual$/i }).click();
-  await settings.getByRole('button', { name: /^light$/i }).click();
+  await settings.getByRole('button', { name: 'Paris by day' }).click();
   await expect(html).toHaveClass(/theme-light/);
 
   await page.keyboard.press('Escape');

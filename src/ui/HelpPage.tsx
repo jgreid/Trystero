@@ -73,7 +73,7 @@ export const HELP: readonly HelpItem[] = [
         for one another.
       </>,
       <>
-        The same tab has a light and a night <B>Theme</B>, <B>Less motion</B> if the moving cards bother you, and <B>Sound</B>, which is
+        Under <B>Table look</B> the same tab has the table by night or by day and two other tables, <B>Less motion</B> if the moving cards bother you, and <B>Sound</B>, which is
         off until you turn it on.
       </>,
     ],
