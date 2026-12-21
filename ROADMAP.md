@@ -198,9 +198,8 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- The table looks (`docs/DESIGN_ETHOS.md`): a light New York and a dark Berlin (they
-  own one palette each and ignore the Night/Light theme); card faces and backs
-  of their own; a phone layout per look (a phone gets the style only).
+- The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): Paris by day could shed
+  frames, as Tokyo did; London's seat names are a small italic on a phone.
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; the eleven front-page games
   fit the smallest phones (375 × 667) at all three sizes, but on a 320 px
@@ -209,8 +208,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   off the cards that have a colour of their own (the trump badge, a bid's
   suit) follow the pack, but the ones written in red and black (the trick
   list, a seat's card, a call on a seat, the score sheets) still say a
-  diamond in red and a club in black; Shanghai's dummy on its gold plate
-  keeps its own four colours. A whole hand of each front-page game played by
+  diamond in red and a club in black. A whole hand of each front-page game played by
   keyboard alone and with a screen reader has still not been done by a
   person. The help page (`?help`) has not been read by a player who needs
   it.
@@ -228,8 +226,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   buttons stay in reach); Duplicate Bridge's field of nine tables in a phone's summary; Settings on a phone
   held sideways; the daily result pages were not measured (they need a played board). A hand thrown in before
   its first trick (Pinochle) reopens on the game list, not on its summary.
-- Settings' Rules tab (the rules' own text) and Network tab scroll on a phone; Berlin's Visual tab runs 40 px
-  over on a 390 × 664 phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
+- Settings' Rules tab (the rules' own text) and Network tab scroll on a phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
 - From the 2026-12-14 screen audit (`docs/DESIGN_ETHOS.md` rules 15 to 21), not yet done: the intro's step
   numbers and the long rules text were not reviewed line by line; Pinochle's pass of four from twenty cards
   was not looked at on the felt (it follows an auction the audit rig does not play).

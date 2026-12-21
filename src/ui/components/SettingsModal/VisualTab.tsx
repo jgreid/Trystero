@@ -1,8 +1,8 @@
-// Visual tab: theme, reduced motion, and the 3.1 redesign's table settings (how much
+// Visual tab: the table's look (the theme with it), reduced motion, and the 3.1 redesign's table settings (how much
 // the table explains in this game, and how a tap plays a card).
 
 import type { CardPlay, Density, Look, TextSize, Theme } from '../../data/persistence.js';
-import { Row } from './primitives.js';
+import { Row, lit } from './primitives.js';
 
 function Choice<T extends string>({
   options,
@@ -22,12 +22,7 @@ function Choice<T extends string>({
           aria-pressed={value === v}
           onClick={() => onChange(v)}
           className="min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold"
-          style={{
-            background: value === v ? 'var(--t-border-soft)' : 'transparent',
-            color: value === v ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-            borderColor: value === v ? 'var(--t-gold)' : 'var(--t-border-mid)',
-            fontFamily: 'Outfit, sans-serif',
-          }}
+          style={lit(value === v)}
         >
           {label}
         </button>
@@ -35,6 +30,17 @@ function Choice<T extends string>({
     </div>
   );
 }
+
+/** The tables on offer: Paris twice (the one look that has a night and a day), then the looks that paint their own ground. */
+type TableChoice = Theme | Exclude<Look, 'parlor'>;
+const TABLES: readonly (readonly [TableChoice, string])[] = [['night', 'Paris by night'], ['light', 'Paris by day'], ['ledger', 'New York'], ['theatre', 'London']];
+/** What each is for, in a line: a city's name alone gives no reason to pick it. */
+const TABLE_FOR: Record<TableChoice, string> = {
+  night: 'The house table, after dark.',
+  light: 'The house table, in daylight.',
+  ledger: 'A pale drafting sheet.',
+  theatre: 'No score column: more room for the cards.',
+};
 
 /** A switch as one button: its name, then on or off in words (never by colour alone). */
 function Switch({ label, name, value, onChange }: { readonly label: string; readonly name: string; readonly value: boolean; readonly onChange: (v: boolean) => void }) {
@@ -52,10 +58,7 @@ function Switch({ label, name, value, onChange }: { readonly label: string; read
         justifyContent: 'space-between',
         gap: 8,
         textAlign: 'left',
-        background: value ? 'var(--t-border-soft)' : 'transparent',
-        color: value ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-        borderColor: value ? 'var(--t-gold)' : 'var(--t-border-mid)',
-        fontFamily: 'Outfit, sans-serif',
+        ...lit(value),
       }}
     >
       <span>{label}</span>
@@ -67,14 +70,13 @@ function Switch({ label, name, value, onChange }: { readonly label: string; read
 export function VisualTab({
   theme,
   reducedMotion,
-  onChangeTheme,
   onChangeReducedMotion,
   density,
   onChangeDensity,
   cardPlay,
   onChangeCardPlay,
   look,
-  onChangeLook,
+  onChangeTable,
   sound,
   onChangeSound,
   textSize,
@@ -86,14 +88,14 @@ export function VisualTab({
 }: {
   readonly theme: Theme;
   readonly reducedMotion: boolean;
-  readonly onChangeTheme: (t: Theme) => void;
   readonly onChangeReducedMotion: (v: boolean) => void;
   readonly density: Density;
   readonly onChangeDensity: (d: Density) => void;
   readonly cardPlay: CardPlay;
   readonly onChangeCardPlay: (c: CardPlay) => void;
   readonly look: Look;
-  readonly onChangeLook: (l: Look) => void;
+  /** The look, and for Paris its theme too, in one change (two changes in a row each started from the same settings and the second undid the first). */
+  readonly onChangeTable: (look: Look, theme: Theme) => void;
   readonly sound: boolean;
   readonly onChangeSound: (v: boolean) => void;
   readonly textSize: TextSize | 'standard';
@@ -103,6 +105,7 @@ export function VisualTab({
   readonly fourColour: boolean;
   readonly onChangeFourColour: (v: boolean) => void;
 }) {
+  const table: TableChoice = look === 'parlor' ? theme : look;
   return (
     // Rows 10 px apart: with the web fonts loaded (CI has them, a sandbox may not) the tab ran 10 to 22 px past a phone's screen.
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
@@ -110,15 +113,10 @@ export function VisualTab({
       <Row label="Text size">
         <Choice options={[['standard', 'Standard'], ['large', 'Large'], ['largest', 'Largest']]} value={textSize} onChange={onChangeTextSize} />
       </Row>
-      <Row label="Theme">
-        <Choice options={[['night', 'Night'], ['light', 'Light']]} value={theme} onChange={onChangeTheme} />
-      </Row>
-      <Row label="Table look">
-        <Choice
-          options={[['parlor', 'Paris'], ['ledger', 'New York'], ['compass', 'Berlin'], ['theatre', 'London'], ['shanghai', 'Shanghai'], ['tokyo', 'Tokyo']]}
-          value={look}
-          onChange={onChangeLook}
-        />
+      {/* One choice, not two (2026-12-21): Night and Light change Paris alone, so beside New York or London the
+          Theme switch did nothing. Paris is offered by night and by day; the line under says what the chosen table is for. */}
+      <Row label="Table look" hint={TABLE_FOR[table]}>
+        <Choice options={TABLES} value={table} onChange={(t) => (t === 'night' || t === 'light' ? onChangeTable('parlor', t) : onChangeTable(t, theme))} />
       </Row>
       {/* The four switches stand two by two, each one button that carries its own name: as four labelled rows they
           pushed this tab past a phone's screen. The longer name is what a screen reader says. */}

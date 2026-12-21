@@ -6,8 +6,8 @@
  * "let the Paris bend towards art nouveau into deco creating further
  * delineation to Shanghai".) A card room of about 1912 turning 1925: black
  * lacquer, claret and gold (the palette is theme.css's, so Night and Light
- * both wear it). The curve is the Nouveau's and the lettering is the Deco's:
- * Shanghai, its counterpart, is all setbacks and squares. Nothing is added to
+ * both wear it). The curve is the Nouveau's and the lettering is the Deco's.
+ * (Shanghai, its stepped counterpart, was retired 2026-12-21.) Nothing is added to
  * the table: each device is the period's way of drawing a part that was
  * already there, and the type stays heavy and large (the players' eyes come
  * first).
@@ -96,3 +96,5 @@ html:not([data-look]) {
     [role='dialog'] [style*='2.25rem'] { font-size: 1.7rem !important; }
   }
 }
+/* Paris by day: a card that may not be played keeps its ink on a greyed face (New York's rule is in looks.css). */
+html.theme-light:not([data-look]) [data-card][data-dimmed] { opacity: 1 !important; filter: brightness(0.8) saturate(0.75); }

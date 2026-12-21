@@ -109,7 +109,7 @@ describe('Settings → Visual', () => {
     const onContrast = vi.fn();
     const onFour = vi.fn();
     render(
-      <VisualTab theme="night" reducedMotion={false} onChangeTheme={noop} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look="parlor" onChangeLook={noop} sound={false} onChangeSound={noop} textSize="standard" onChangeTextSize={onSize} contrast={false} onChangeContrast={onContrast} fourColour={false} onChangeFourColour={onFour} />,
+      <VisualTab theme="night" reducedMotion={false} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look="parlor" onChangeTable={noop} sound={false} onChangeSound={noop} textSize="standard" onChangeTextSize={onSize} contrast={false} onChangeContrast={onContrast} fourColour={false} onChangeFourColour={onFour} />,
     );
     expect(screen.getByRole('button', { name: 'Standard' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Largest' }));
@@ -118,6 +118,33 @@ describe('Settings → Visual', () => {
     expect(onContrast).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole('switch', { name: /^four-colour cards/i }));
     expect(onFour).toHaveBeenCalledWith(true);
+  });
+
+  // One picker for the table (2026-12-21): Paris by night and by day (the theme with it), New York, London, and a
+  // line saying what the chosen one is for. Night and Light as a switch of their own did nothing beside two looks of three.
+  it('offers the table as one choice: Paris by night or by day, New York, London, each change made in one call', () => {
+    const noop = () => {};
+    const onTable = vi.fn();
+    const tab = (theme: 'night' | 'light', look: 'parlor' | 'ledger' | 'theatre') => (
+      <VisualTab theme={theme} reducedMotion={false} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look={look} onChangeTable={onTable} sound={false} onChangeSound={noop} textSize="standard" onChangeTextSize={noop} contrast={false} onChangeContrast={noop} fourColour={false} onChangeFourColour={noop} />
+    );
+    const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    const { rerender } = render(tab('light', 'parlor'));
+    expect(pressed('Paris by day')).toBe('true');
+    expect(pressed('Paris by night')).toBe('false');
+    expect(screen.getByText('The house table, in daylight.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Light' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Paris by night' }));
+    expect(onTable).toHaveBeenLastCalledWith('parlor', 'night');
+    fireEvent.click(screen.getByRole('button', { name: 'London' }));
+    // London keeps the theme the save holds, for the day Paris comes back.
+    expect(onTable).toHaveBeenLastCalledWith('theatre', 'light');
+    // A look that paints its own ground is the choice whatever theme the save holds.
+    rerender(tab('light', 'ledger'));
+    expect(pressed('New York')).toBe('true');
+    expect(pressed('Paris by day')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Paris by day' }));
+    expect(onTable).toHaveBeenLastCalledWith('parlor', 'light');
   });
 });
 

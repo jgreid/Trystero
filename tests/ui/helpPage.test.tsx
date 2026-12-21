@@ -23,7 +23,7 @@ describe('HelpPage', () => {
     const { container } = render(<HelpPage onLeave={() => {}} />);
     const bold = new Set([...container.querySelectorAll('strong')].map((el) => el.textContent));
     const visual = source('components/SettingsModal/VisualTab.tsx');
-    for (const word of ['Text size', 'Large', 'Largest', 'Contrast', '4 colours', 'Theme', 'Less motion', 'Sound', 'Table help', 'Beginner', 'Normal', 'Expert', 'Playing a card']) {
+    for (const word of ['Text size', 'Large', 'Largest', 'Contrast', '4 colours', 'Table look', 'Less motion', 'Sound', 'Table help', 'Beginner', 'Normal', 'Expert', 'Playing a card']) {
       expect(bold.has(word), `the page names "${word}"`).toBe(true);
       expect(visual, `the Visual tab says "${word}"`).toContain(word);
     }

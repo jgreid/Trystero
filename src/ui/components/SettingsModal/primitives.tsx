@@ -61,13 +61,7 @@ export function Toggle({
         aria-label={name ?? label}
         onClick={() => onChange(!value)}
         className="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
-        style={{
-          background: value ? 'var(--t-border-soft)' : 'transparent',
-          color: value ? 'var(--t-gold-bright)' : 'var(--t-text-3)',
-          borderColor: value ? 'var(--t-gold)' : 'var(--t-border-mid)',
-          fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.08em',
-        }}
+        style={{ ...lit(value), letterSpacing: '0.08em' }}
       >
         <span
           aria-hidden
@@ -86,3 +80,11 @@ export const selectStyle: React.CSSProperties = {
   borderColor: 'var(--t-border-mid)',
   fontFamily: 'Outfit, sans-serif',
 };
+
+/** A chosen button and one that is not: the same three colours wherever one of several is picked. */
+export const lit = (on: boolean) => ({
+  background: on ? 'var(--t-border-soft)' : 'transparent',
+  color: on ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
+  borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
+  fontFamily: 'Outfit, sans-serif',
+});

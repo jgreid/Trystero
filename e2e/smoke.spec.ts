@@ -109,17 +109,20 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   const goal = page.getByTestId('goal-bar');
-  // Compass's own marks (Parlor is square-cornered too now): a goal bar that is a black block, a dialog ruled 3 px.
+  // New York's own marks: navy ink on the goal line, and a dialog on its pale blue sheet.
+  const ink = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).color);
   const ground = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
-  const rule = (l: typeof goal) => l.evaluate((el) => getComputedStyle(el).borderTopWidth);
-  expect(await ground(goal)).not.toBe('rgb(17, 17, 17)');
+  const NAVY = 'rgb(15, 39, 71)';
+  expect(await ink(goal)).not.toBe(NAVY);
   await page.getByRole('button', { name: /^settings$/i }).click();
   const settings = page.getByRole('dialog');
   await settings.getByRole('button', { name: /^visual$/i }).click();
-  await settings.getByRole('button', { name: 'Berlin' }).click();
-  await expect.poll(() => rule(settings)).toBe('3px');
+  const before = await ground(settings);
+  await settings.getByRole('button', { name: 'New York' }).click();
+  await expect.poll(() => ground(settings)).not.toBe(before);
+  await expect.poll(() => ink(settings)).toBe(NAVY);
   await page.keyboard.press('Escape');
-  expect(await ground(goal)).toBe('rgb(17, 17, 17)');
+  expect(await ink(goal)).toBe(NAVY);
 });
 
 // The Theatre look set type 112.5 % larger (until the 2026-12-10 type scale). The auction picker's meaning

@@ -66,7 +66,7 @@ describe('the your-turn tick', () => {
   it('has its switch in Settings, off by default', () => {
     const noop = () => {};
     render(
-      <VisualTab theme="night" reducedMotion={false} onChangeTheme={noop} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look="parlor" onChangeLook={noop} sound={false} onChangeSound={noop} textSize="standard" onChangeTextSize={noop} contrast={false} onChangeContrast={noop} fourColour={false} onChangeFourColour={noop} />,
+      <VisualTab theme="night" reducedMotion={false} onChangeReducedMotion={noop} density="play" onChangeDensity={noop} cardPlay="auto" onChangeCardPlay={noop} look="parlor" onChangeTable={noop} sound={false} onChangeSound={noop} textSize="standard" onChangeTextSize={noop} contrast={false} onChangeContrast={noop} fourColour={false} onChangeFourColour={noop} />,
     );
     const toggle = screen.getByRole('switch', { name: /soft tick at your turn, a tap for each card/i });
     expect(toggle.getAttribute('aria-checked')).toBe('false');

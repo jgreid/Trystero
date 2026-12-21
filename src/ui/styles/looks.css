@@ -1,7 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Barlow+Semi+Condensed:wght@500;600;700;800&family=Big+Shoulders+Display:wght@700;800&family=Jost:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Barlow+Semi+Condensed:wght@500;600;700;800&display=swap');
 
 /*
- * The table's looks (docs/DESIGN_ETHOS.md): Ledger, Compass and Theatre,
+ * The table's looks (docs/DESIGN_ETHOS.md): Ledger and Theatre (New York and London),
  * chosen in Settings → Visual and written to <html data-look> (App.tsx).
  * "Parlor", the standing table, needs nothing from here, so this sheet is a
  * lazy chunk, loaded the first time another look is chosen.
@@ -197,134 +197,6 @@ html[data-look='ledger'] {
 }
 @keyframes t-cloud { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
 
-/* COMPASS — Bauhaus: cream paper, black blocks, red, yellow and blue; a red
-   disc for a table, a seat to each primary, square corners, capitals. */
-html[data-look='compass'] {
-  --t-bg: #f1ead8;
-  --t-modal-bg: #f1ead8;
-  --t-modal-backdrop: rgba(17, 17, 17, 0.6);
-  --t-panel: transparent;
-  --t-panel-soft: transparent;
-  --t-hand-bar: transparent;
-  --t-text: #111;
-  --t-text-2: #1c1c1c;
-  --t-text-3: #333;
-  --t-text-muted: #55514a;
-  --t-gold: #1b4a9c;
-  --t-gold-bright: #c8201a;
-  --t-gold-mid: #111;
-  --t-border-soft: rgba(17, 17, 17, 0.14);
-  --t-border-mid: rgba(17, 17, 17, 0.45);
-  --t-border-strong: #111;
-  --t-felt-1: #d5281b;
-  --t-felt-2: transparent;
-  --t-felt-3: transparent;
-  --t-felt-shadow: transparent;
-  --t-felt-border: transparent;
-  --t-red: #c8201a;
-  --t-suit-hearts: #c8201a;
-  --t-suit-diamonds: #b06a00;
-  --t-suit-clubs: #1b6a3c;
-  --t-suit-spades: #1b4a9c;
-
-  body, #root, button, [style*='Outfit'], [style*='Cormorant'] { font-family: Futura, Jost, 'Century Gothic', Outfit, sans-serif !important; font-style: normal !important; }
-  /* Geometry (2026-12-10, "more geometric"): every corner is square, cards
-     included; the only curves are the table's disc and East's circle. Each
-     seat is one of the three primary forms in its primary colour (a yellow
-     triangle, a red square, a blue circle), the viewer a black square. */
-  * { border-radius: 0 !important; }
-  h1, h2, h3, h4, summary, button, [style*='Cormorant'] { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700 !important; }
-  /* A paragraph of prose is read, not announced: sentence case at reading weight. */
-  [aria-label$='— intro'] > p[style*='Cormorant'], [role='dialog'] div.italic[style*='Cormorant'] { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
-  .t-index button { text-transform: none; letter-spacing: 0; font-weight: 500 !important; }
-  .t-index [style*='Cormorant'] { font-size: 1rem !important; letter-spacing: 0; white-space: nowrap; }
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button:not(.t-new-b), [role='dialog'], .t-goal-bar * {
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-  [role='dialog'] { border: 3px solid #111 !important; box-shadow: none !important; }
-  [role='dialog'] h2 { text-transform: uppercase; letter-spacing: 0.06em; }
-  /* The goal bar is a black block with a red end; its text is paper, its pill yellow. */
-  .t-goal-bar {
-    --t-text: #f1ead8;
-    --t-text-2: #e4dcc6;
-    --t-text-muted: #c9c1ab;
-    --t-gold-bright: #f2b705;
-    --t-bg: #111;
-    --t-border-mid: #f1ead8;
-    background: #111 !important;
-    border-width: 0 0 0 18px !important;
-    border-style: solid !important;
-    border-color: #c8201a !important;
-  }
-  .t-goal-bar h2 { text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
-  .t-felt { background: none !important; border-color: transparent !important; }
-  /* The table is a red disc, ringed in black. */
-  .t-felt-trick::before {
-    content: '';
-    position: absolute;
-    top: 6px;
-    bottom: 6px;
-    left: 50%;
-    translate: -50%;
-    aspect-ratio: 1;
-    max-width: 100%;
-    border-radius: 50%;
-    background: var(--t-felt-1);
-    border: 5px solid #111;
-  }
-  .t-felt-deciding .t-felt-trick::before, .t-felt-trick:has(> .t-pass-stage)::before { display: none; }
-  /* Seats are black blocks, each with its primary; the one to act turns yellow. */
-  .t-pod {
-    --t-text: #f1ead8;
-    --t-text-2: #e4dcc6;
-    --t-text-3: #d6ceb8;
-    --t-text-muted: #c9c1ab;
-    --t-gold: #f2b705;
-    --t-gold-bright: #f2b705;
-    --t-border-mid: rgba(241, 234, 216, 0.4);
-    background: #111 !important;
-    border-width: 0 0 0 12px !important;
-    border-style: solid !important;
-    border-color: #c8201a !important;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .t-felt-west .t-pod { border-color: #f2b705 !important; }
-  .t-felt-east .t-pod { border-color: #1b4a9c !important; }
-  .t-pod[data-active] {
-    --t-text: #111;
-    --t-text-2: #111;
-    --t-text-3: #222;
-    --t-text-muted: #333;
-    --t-gold: #111;
-    --t-gold-bright: #111;
-    background: #f2b705 !important;
-    border-color: #111 !important;
-  }
-  .t-seat-chip { display: inline-grid !important; place-items: center; width: 1.7em; height: 1.7em; background: #111 !important; color: #f1ead8 !important; border: 0 !important; padding: 0 !important; font-weight: 700; align-self: center; }
-  .t-felt-north .t-seat-chip { background: #c8201a !important; }
-  .t-felt-east .t-seat-chip { background: #1b4a9c !important; border-radius: 50% !important; }
-  /* The player is the fourth colour of the set, ink black, on the one plain shape left: a diamond. The name is black too; red is North's. */
-  .t-felt-south .t-seat-chip { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: 2.4em; height: 2.4em; font-size: 0.75em; }
-  .t-felt-south [style*='Cormorant'] { color: #111 !important; }
-  .t-felt-west .t-seat-chip { background: #f2b705 !important; color: #111 !important; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 2.5em; height: 2.2em; padding-top: 0.9em !important; font-size: 0.7em; }
-  .t-fan { background: none !important; border-width: 6px 0 0 !important; border-style: solid !important; border-color: #111 !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl { background: var(--t-bg) !important; border-width: 5px 0 0 !important; border-style: solid !important; border-color: #111 !important; padding-inline: 4px !important; }
-  :is(.t-log, .t-log-sheet) :is(h3, h4, summary) { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
-
-  .t-pod { --t-red: #ff9a8f; }
-  .t-pod[data-active] { --t-red: #8a0f0a; --t-border-mid: rgba(17, 17, 17, 0.5); --t-border-soft: rgba(17, 17, 17, 0.12); }
-  /* Not the dummy's cards: they were black on the black block. */
-  .t-pod .rounded-sm:not(.t-seat-chip, .t-mini, .t-dummy *) { background: none !important; }
-  /* Words on the disc are paper; a decision is a paper block with a blue shadow. */
-  .t-felt-trick { --t-gold-bright: #f1ead8; --t-gold: #f1ead8; --t-text-muted: #f1ead8; }
-  .t-felt-deciding .t-felt-trick, .t-felt-trick .t-pass-stage, :is(.t-felt-trick, .t-fan-dock) .rounded-xl { --t-gold-bright: #c8201a; --t-gold: #1b4a9c; --t-text-muted: #55514a; }
-  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-bg) !important; border: 3px solid #111 !important; box-shadow: none !important; }
-  :is(.t-felt-trick, .t-fan-dock) .rounded-xl button { border-width: 2px; font-weight: 700; }
-  .t-notice { --t-text: #111; --t-gold-bright: #111; --t-bg: #f2b705; --t-gold: #111; --t-border-mid: #111; background: #f2b705 !important; border: 0 !important; color: #111 !important; font-weight: 600; }
-}
-
 /* THEATRE — the card parlor after hours: oxblood walls, green baize in a brass
    rail, the muted post horn in the cloth, a marquee for the goal, brass plaques. */
 html[data-look='theatre'] {
@@ -408,6 +280,10 @@ html[data-look='theatre'] {
   [role='dialog'] h2 { font-family: 'Cormorant Garamond', serif; font-style: italic; color: var(--t-gold-bright); }
 
   .t-pod { --t-red: #8a0f1c; --t-border-soft: rgba(42, 18, 6, 0.1); }
+  /* A seat's bid and tricks are an ivory inlay in the brass: dark red on brass was the weakest figure of any look
+     (under 3:1 at the plaque's dark end), and "over" and "made" were two wines. On ivory, red is over the bid and
+     baize green is on it. */
+  .t-pod .t-bid-badge { --t-red: #a80f1d; --t-gold-bright: #1c4a2a; --t-text-muted: #4a2a14; background: #fbf3dc !important; border-color: currentColor !important; }
   /* The dummy's label and suit marks stand on brass: ink, not gold (gold on brass could not be read). */
   .t-pod [aria-label^='Dummy'] { --t-gold-bright: #2a1206; --t-gold-mid: #2a1206; --t-text-muted: #4a2a14; --t-suit-spades: #143a78; --t-suit-clubs: #0f5228; --t-suit-hearts: #8a0f1c; --t-suit-diamonds: #8a4a00; }
   /* A decision is a velvet card with a gilt edge. */
@@ -419,242 +295,6 @@ html[data-look='theatre'] {
   .t-notice { border-style: double !important; border-width: 3px !important; border-radius: 8px !important; }
 }
 
-/* SHANGHAI — Shanghai Deco, about 1934 (2026-12-12: "Shanghai deco is fascinating in its
-   differences (and similarities) particularly to french art deco"). Paris's counterpart: the
-   same period and the same bones, in the other city's materials. Black lacquer for the room,
-   jade baize for the table (a mahjong parlour's), one cinnabar rule round a frame, gold for
-   what is live as everywhere. Four devices, each the city's way of drawing a part that was
-   already there:
-     - the table's cloth carries a window lattice of linked squares, so the playing surface
-       reads as one screen and everything off it as lacquer;
-     - whose turn it is, and a verdict, stand on a stepped plaque, the setbacks of the Bund's
-       towers, in cinnabar: the loudest thing in the room is whose move it is;
-     - a seat's letter is a mahjong wind tile: the wind's character on ivory with its Latin
-       letter in the corner, as export sets were cut (the four seats are the four winds);
-     - lettering in tall condensed poster capitals, heavy, so a long name fits its seat whole.
-   The layout is the standing table's. */
-html[data-look='shanghai'] {
-  --t-bg: #0b0908;
-  --t-modal-bg: #15110d;
-  --t-modal-backdrop: rgba(0, 0, 0, 0.85);
-  --t-panel: rgba(11, 9, 8, 0.72);
-  --t-panel-soft: rgba(11, 9, 8, 0.55);
-  --t-hand-bar: rgba(255, 255, 255, 0.03);
-  --t-text: #fbf1d8;
-  --t-text-2: #ecdfc2;
-  --t-text-3: #dccfae;
-  --t-text-muted: #bcae8c;
-  --t-gold: #d9a441;
-  --t-gold-bright: #ffd36a;
-  --t-gold-mid: #f0bd55;
-  --t-border-soft: rgba(214, 72, 48, 0.28);
-  --t-border-mid: rgba(214, 72, 48, 0.6);
-  --t-border-strong: #d64830;
-  --t-felt-1: #17705a;
-  --t-felt-2: #0e4f40;
-  --t-felt-3: #082e26;
-  --t-felt-shadow: rgba(0, 0, 0, 0.45);
-  --t-felt-border: #d64830;
-  --t-red: #ff9c88;
-  --cinnabar: #c8321f;
-
-  /* Square corners, cards excepted (as Paris does it: three plain selectors). */
-  --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0;
-  .rounded, .rounded-full:not(.shrink-0) { border-radius: 0 !important; }
-  .shrink-0.rounded-md { --radius-sm: 0.25rem; --radius-md: 0.375rem; --radius-lg: 0.5rem; }
-  .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
-
-  /* One cinnabar rule a frame. */
-  .t-goal-bar, .t-felt, [role='dialog'], .t-log-sheet { border: 2px solid var(--t-border-strong) !important; box-shadow: none !important; }
-
-  /* The cloth: jade, with the lattice in it. */
-  .t-felt {
-    --t-text-muted: #dccfae;
-    --t-border-soft: rgba(0, 0, 0, 0.3);
-    --t-border-mid: rgba(251, 241, 216, 0.4);
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%237fe0bd' stroke-opacity='.11' stroke-width='1.5'%3E%3Cpath d='M6 6H50V50H6ZM17 17H39V39H17ZM0 28H6M50 28H56M28 0V6M28 50V56'/%3E%3C/svg%3E"),
-      radial-gradient(circle at 50% 40%, var(--t-felt-1), var(--t-felt-2) 62%, var(--t-felt-3) 100%) !important;
-  }
-  .t-goal-bar { --t-border-mid: rgba(251, 241, 216, 0.4); }
-  /* A decision is laid on lacquer, clear of the lattice. */
-  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-modal-bg) !important; border: 2px solid var(--t-border-strong) !important; box-shadow: none !important; }
-
-  /* Lettering: poster capitals. Prose and the bots' quips keep the serif italic: a sentence is read, not announced. */
-  [style*='Cormorant'], .font-serif, .t-seat-name, :is(h2, h3, h4):not(.t-goal-bar *), summary, header button:not(.t-new-b), .t-trump {
-    font-family: 'Big Shoulders Display', 'Barlow Semi Condensed', Outfit, sans-serif !important;
-    font-style: normal !important;
-    font-weight: 800 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-  }
-  .t-pod .t-seat-name { font-size: 1.35rem !important; }
-  header h1.font-serif, [role='dialog'] [style*='2.25rem'] { font-size: 2rem; letter-spacing: 0.14em; }
-  .t-quote, .t-quote *, .t-match-badge *, p[style*='Cormorant'], p [style*='Cormorant'], p.font-serif, :is(div, span).italic[style*='Cormorant'] {
-    font-family: 'Cormorant Garamond', serif !important;
-    font-style: italic !important;
-    font-weight: 600 !important;
-    font-size: inherit;
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  .t-index button { text-transform: none; letter-spacing: 0; }
-  .t-index [style*='Cormorant'] { font-size: 1.2rem !important; letter-spacing: 0.04em; white-space: nowrap; }
-  .t-sum-head:not(.t-sum-story) { font-size: 2.1rem !important; }
-
-  /* The stepped plaque. Your turn is cinnabar with ivory lettering; another seat's is the same shape in outline colours. */
-  .t-goal-bar > .rounded-full, .t-moment {
-    padding: 0.4em 1.6rem 0.3em !important;
-    border: 0 !important;
-    font-family: 'Big Shoulders Display', Outfit, sans-serif !important;
-    font-weight: 800;
-    font-size: 1.3rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    clip-path: polygon(0 32%, 7px 32%, 7px 16%, 14px 16%, 14px 0, calc(100% - 14px) 0, calc(100% - 14px) 16%, calc(100% - 7px) 16%, calc(100% - 7px) 32%, 100% 32%, 100% 68%, calc(100% - 7px) 68%, calc(100% - 7px) 84%, calc(100% - 14px) 84%, calc(100% - 14px) 100%, 14px 100%, 14px 84%, 7px 84%, 7px 68%, 0 68%);
-  }
-  .t-goal-bar > [role='status'].rounded-full { background: rgba(251, 241, 216, 0.12) !important; color: var(--t-text) !important; }
-  .t-goal-bar > [role='status'].rounded-full[style*='--t-bg'], .t-moment[style*='--t-bg'] { background: var(--cinnabar) !important; color: #fff6e0 !important; }
-
-  /* The wind tile. */
-  .t-seat-chip {
-    position: relative; display: inline-block; flex: none; align-self: center; width: 2.05rem; height: 2.6rem; padding: 3px 0 0 4px !important;
-    background: #f4ead0 !important; border: 0 !important; border-radius: 4px !important; box-shadow: inset 0 -4px 0 #2f8a6c;
-    color: #1d1a16 !important; font-size: 0.72rem; font-weight: 800; letter-spacing: 0 !important; text-align: left;
-  }
-  .t-seat-chip::after { position: absolute; inset: auto 0 5px 0; text-align: center; font: 700 1.3rem/1 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', SimSun, serif; color: #15233f; }
-  .t-seat-chip[data-seat='N']::after { content: '北'; }
-  .t-seat-chip[data-seat='E']::after { content: '東'; }
-  .t-seat-chip[data-seat='S']::after { content: '南'; }
-  .t-seat-chip[data-seat='W']::after { content: '西'; }
-  /* A table of five or six has seats the winds do not name: a plain ivory counter with the letters. */
-  .t-seat-chip:not([data-seat='N'], [data-seat='E'], [data-seat='S'], [data-seat='W']) { width: auto; height: auto; padding: 4px 6px 3px !important; box-shadow: none; font-size: 0.8rem; }
-
-  @media (max-width: 767px) {
-    header h1.font-serif { font-size: 1.1rem; letter-spacing: 0.06em; white-space: nowrap; }
-    header button:not(.t-new-b) { padding: 0.25rem 0.3rem !important; letter-spacing: 0.02em; }
-    .t-goal-bar > .rounded-full, .t-moment { padding-inline: 1rem !important; font-size: 1rem; }
-    .t-pod .t-seat-name { font-size: 1.05rem !important; letter-spacing: 0.03em; }
-    /* No room for a tile beside a name: the counter alone. */
-    .t-seat-chip.t-seat-chip { width: auto; height: auto; padding: 3px 5px 2px !important; box-shadow: none; font-size: 0.72rem; }
-    .t-seat-chip::after { content: none !important; }
-    [role='dialog'] button [style*='Cormorant'] { font-size: 1rem !important; }
-  }
-}
-
-/* TOKYO — ink on paper (2026-12-12: "the classic tokyo zen minimalism"). Kanso: the fewest
-   devices of any look. Washi for a ground, with the paper's fibre as its only texture; sumi
-   ink for every word and line; one vermilion, kept for the seal. No felt, no frames, no
-   capitals, no italics: regions are told apart by the space between them (ma) and, where
-   space is not enough, one hairline. Three devices:
-     - the seal: whose turn it is, and a verdict, are stamped in vermilion, a square block
-       with paper lettering, the only filled colour on the sheet;
-     - a brush stroke under the seat to play, in the same vermilion;
-     - weight: a name and a figure are heavy, everything else is plain.
-   The layout is the standing table's. */
-html[data-look='tokyo'] {
-  --seal: #c3301c;
-  --t-bg: #f4efe4;
-  --t-modal-bg: #f7f3ea;
-  --t-modal-backdrop: rgba(28, 27, 26, 0.5);
-  --t-panel: transparent;
-  --t-panel-soft: transparent;
-  --t-hand-bar: transparent;
-  --t-text: #1c1b1a;
-  --t-text-2: #2b2927;
-  --t-text-3: #3b3835;
-  --t-text-muted: #57524c;
-  --t-gold: #1c1b1a;
-  --t-gold-bright: #1c1b1a;
-  --t-gold-mid: #2b2927;
-  --t-border-soft: rgba(28, 27, 26, 0.12);
-  --t-border-mid: rgba(28, 27, 26, 0.38);
-  --t-border-strong: rgba(28, 27, 26, 0.7);
-  --t-felt-1: transparent;
-  --t-felt-2: transparent;
-  --t-felt-3: transparent;
-  --t-felt-shadow: transparent;
-  --t-felt-border: transparent;
-  --t-red: #c3301c;
-  --t-suit-hearts: #c3301c;
-  --t-suit-diamonds: #c3301c;
-  --t-suit-clubs: #1c1b1a;
-  --t-suit-spades: #1c1b1a;
-
-  /* The paper's fibre (the hand's dock is opaque, so it carries the same sheet). */
-  --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .35' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
-  .t-shell, .t-fan-dock { background-image: var(--washi) !important; }
-
-  /* One face, upright, in sentence case. */
-  body, #root, button, [style*='Outfit'], [style*='JetBrains'], [style*='Cormorant'], .font-serif { font-family: 'Zen Kaku Gothic New', Outfit, 'Helvetica Neue', sans-serif !important; font-style: normal !important; }
-  [style*='JetBrains'] { font-variant-numeric: tabular-nums lining-nums; }
-  h1, h2, h3, h4, summary, button, .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
-  [style*='Cormorant'], .t-seat-name, h2, h3, h4, summary { font-weight: 700 !important; }
-  header h1.font-serif { font-weight: 900 !important; letter-spacing: 0.3em !important; text-transform: lowercase !important; }
-  .t-quote, .t-quote * { font-weight: 500 !important; color: var(--t-text-muted) !important; }
-  [role='tab']::first-letter { text-transform: uppercase; }
-
-  /* No frames, no fills, no shadows, square corners (cards keep theirs). */
-  --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0;
-  .rounded, .rounded-full:not(.shrink-0) { border-radius: 0 !important; }
-  .shrink-0.rounded-md { --radius-sm: 0.25rem; --radius-md: 0.375rem; --radius-lg: 0.5rem; }
-  .t-goal-bar, .t-pod, .t-fan, .t-felt, :is(.t-log, .t-log-sheet) .rounded-xl, header button:not(.t-new-b), .t-trump, .t-notice {
-    background: none !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-  }
-  /* The hairlines: under the goal, and between the table and the figures. */
-  .t-goal-bar { border-bottom: 1px solid var(--t-border-mid) !important; padding-inline: 2px; }
-  .t-notice { border-bottom: 1px solid var(--t-border-mid) !important; padding-inline: 2px !important; }
-  :is(.t-log, .t-log-sheet) .rounded-xl { padding-inline: 0 !important; }
-  [role='dialog'] { border: 1px solid var(--t-border-strong) !important; box-shadow: none !important; }
-  :is(.t-felt-trick, .t-fan-dock) .rounded-xl { background: var(--t-modal-bg) !important; border: 1px solid var(--t-border-mid) !important; box-shadow: none !important; }
-  /* Bids and counts are figures, not badges; a seat's letter is a letter. */
-  :is(.t-pod, .t-felt-south) .rounded-sm:not(.t-seat-chip, .t-mini, .t-dummy *) { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text) !important; }
-  .t-seat-chip { background: none !important; border: 0 !important; padding: 0 !important; color: var(--t-text-muted) !important; font-size: 0.9rem; font-weight: 500; }
-  .t-pod .t-seat-name { font-size: 1.25rem !important; }
-  .t-goal-bar h2 { font-weight: 700; }
-
-  /* The seal. */
-  .t-goal-bar > [role='status'].rounded-full, .t-moment { background: none !important; border: 0 !important; color: var(--t-text) !important; font-weight: 700; }
-  .t-goal-bar > [role='status'].rounded-full[style*='--t-bg'], .t-moment[style*='--t-bg'] { background: var(--seal) !important; color: #fbf6ec !important; padding: 0.45em 0.9em !important; }
-  .t-turn { border-color: var(--seal) !important; }
-  .t-fan-dock > div > button.rounded-full { box-shadow: none !important; }
-  /* On the summary the player's own line and figures are the seal's colour: the one thing to find. */
-  .t-sum { --t-gold-bright: var(--seal); }
-  .t-sum button { --t-gold-bright: var(--t-text); }
-  .t-tug, .t-goal-pips { --t-gold-bright: var(--seal); }
-
-  @media (max-width: 767px) {
-    header h1.font-serif { letter-spacing: 0.04em !important; font-size: 1.15rem !important; }
-    header button:not(.t-new-b) { padding-inline: 0.45rem !important; }
-    .t-pod .t-seat-name { font-size: 1.05rem !important; }
-  }
-}
-
-/* A name is not broken mid-word: where the seats are narrow, Berlin's and London's names step down a size. */
-@media (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name { font-size: 0.8rem !important; letter-spacing: 0 !important; } }
-@media (min-width: 1280px) and (max-width: 1699.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-long] { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
-/* Seven and eight letters ("MUFFAG/E", "HEPWOR/TH" at a side seat beside the auction): a step, not a break. */
-@media (min-width: 1280px) and (max-width: 1439.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-mid] { font-size: 0.9rem !important; letter-spacing: 0 !important; } }
-@media (min-width: 768px) and (max-width: 1279.98px) { html[data-look='compass'] .t-pod .t-seat-name[data-mid] { font-size: 0.7rem !important; } }
-/* Berlin on a tablet: a side seat's figures are set to fit the block ("BID: 2 · 2 TAKEN" was cut at its edge), and
-   the Take back slip stands at the right of the felt's foot (not of the column, whose last lines it covered on a
-   short laptop), clear of the player's own name at the left. */
-@media (min-width: 1024px) and (max-width: 1279.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod { letter-spacing: 0; padding-inline: 6px !important; & .rounded-sm:not(.t-seat-chip, .t-mini) { font-size: 0.8rem !important; padding-inline: 4px !important; } } }
-@media (min-width: 1024px) and (max-width: 1099.98px) { html[data-look='compass'] :is(.t-felt-west, .t-felt-east) .t-pod .rounded-sm:not(.t-seat-chip, .t-mini) { font-size: 0.7rem !important; } }
-@media (min-width: 1024px) { html[data-look='compass'] .t-slip { left: auto; right: 0.5rem; } }
-@media (min-width: 1200px) { html[data-look='compass'] .t-slip { right: calc(var(--t-log-w, 18rem) + 1.25rem); } }
-/* The Muted Horn in Berlin: the viewer's orders at their own seat keep clear of Take back (here at the right), and a
-   postcard in a seat's narrow block says only the card and its note. */
-@media (min-width: 1024px) { html[data-look='compass'] .t-felt-south:has(.t-my-orders) { padding-right: 18rem; } }
-html[data-look='compass'] .t-pod .t-pc-lead { display: none; }
-/* Berlin's goal line on a phone: capitals at the wide setting ran to three lines beside the turn chip. Set closer,
-   with a narrower red end, it is two. */
-@media (max-width: 767.98px) {
-  html[data-look='compass'] .t-goal-bar { border-left-width: 10px !important; padding-inline: 10px; column-gap: 8px; }
-  html[data-look='compass'] .t-goal-bar h2 { letter-spacing: 0.01em; font-size: min(0.95rem, 15px); }
-}
 /* London on a phone: the marquee and the rail gave up 30 px the one-screen table needs (390 × 664 scrolled). */
 @media (max-width: 767.98px) {
   html[data-look='theatre'] .t-goal-bar { padding: 6px 10px !important; }
@@ -671,25 +311,23 @@ html[data-look='compass'] .t-pod .t-pc-lead { display: none; }
   html[data-look='theatre'] .t-felt { margin: 6px 8px; padding: 3px !important; border-radius: 18px !important; box-shadow: 0 0 0 4px #4a2412, 0 0 0 5px #a8823a, inset 0 0 60px rgba(0, 0, 0, 0.55) !important; }
   html[data-look='theatre'] .t-felt .t-pod { padding-block: 1px !important; }
 }
-/* Under 400 px New York's and Tokyo's wordmark gives the header's buttons room (play.css keeps them to one row),
-   and New York's goal line is two lines, not three. */
+/* Under 400 px New York's wordmark gives the header's buttons room (play.css keeps them to one row),
+   and its goal line is two lines, not three. */
 @media (max-width: 399.98px) {
-  html:is([data-look='ledger'], [data-look='tokyo']) .t-shell:has(.t-layout) > header h1 { font-size: min(1rem, 16px) !important; letter-spacing: 0 !important; }
-  html[data-look='compass'] .t-shell:has(.t-layout) > header h1 { font-size: min(0.95rem, 15px) !important; letter-spacing: 0 !important; }
+  html[data-look='ledger'] .t-shell:has(.t-layout) > header h1 { font-size: min(1rem, 16px) !important; letter-spacing: 0 !important; }
   html[data-look='ledger'] .t-goal-bar h2 { font-size: min(1rem, 16px); letter-spacing: 0.01em; }
 }
-@media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='theatre']) .t-pod .t-seat-name { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
-@media (max-width: 767.98px) { html:is([data-look='compass'], [data-look='ledger']) .t-pod .t-seat-name[data-long] { font-size: 0.72rem !important; letter-spacing: 0 !important; } }
+/* A name is not broken mid-word: on a phone London's names step down a size, and New York's long ones further. */
+@media (max-width: 767.98px) { html[data-look='theatre'] .t-pod .t-seat-name { font-size: 0.85rem !important; letter-spacing: 0 !important; } }
+@media (max-width: 767.98px) { html[data-look='ledger'] .t-pod .t-seat-name[data-long] { font-size: 0.72rem !important; letter-spacing: 0 !important; } }
 
 /* The layouts: a wide screen (a desktop, a tablet on its side). */
 @media (min-width: 1024px) and (min-height: 520px) {
-  /* LEDGER — the figures are one ruled table in the column (bid, tricks,
-     score); the felt keeps names and cards. */
+  /* LEDGER — a seat says its bid and its tricks, as in every look, and the column keeps the score (until
+     2026-12-21 the seats were names alone and the figures one ruled table in the column, a hand's width from
+     the trick the eye is on). */
   [data-look='ledger'] {
     .t-log { border-left: 1px solid var(--t-border-soft); }
-    .t-seat-stat { display: none; }
-    .t-log .t-at-seat, .t-col-bid { display: table-cell; }
-    .t-log .t-all-at-seat { display: block; }
 
     /* The title block: the header is the drawing's, a ruled strip of captioned
        cells (project, drawing, sheet, target, dealt by), so the match's facts
@@ -717,9 +355,6 @@ html[data-look='compass'] .t-pod .t-pc-lead { display: none; }
       content: counter(det, upper-alpha); position: absolute; left: -31px; top: 1px; width: 23px; height: 23px;
       border: 1.5px solid var(--t-text); border-radius: 50%; color: var(--t-text); font-size: 0.68rem; font-weight: 700; line-height: 20px; text-align: center;
     }
-    /* One ruled table: each seat's row ends in its match total, so the totals row is not said again. */
-    .t-log .t-row-match { display: inline-block; }
-    .t-log .t-all-at-seat:has(.t-row-match) ~ .t-col-score { display: none; }
     /* A tight column sets the table's rows solid. */
     .t-log[data-tight] .t-rows > * { margin-top: 0; padding-block: 0; line-height: 1.15; }
     .t-log[data-tight] .rounded-xl { padding-block: 2px !important; }
@@ -736,41 +371,22 @@ html[data-look='compass'] .t-pod .t-pc-lead { display: none; }
     .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
     .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
   }
-
-  /* COMPASS — every figure stands at its seat (bid, tricks, match score);
-     the column keeps what has no seat: the auction and the tricks played. */
-  [data-look='compass'] {
-    .t-felt:not(.t-felt-deciding, .t-felt-auction, .t-felt-coop) .t-score-tag { display: inline; }
-    .t-log :is(.t-col-score, .t-scores:has(.t-at-seat)) { display: none; }
-    /* The seats have the width for a name: the disc is as wide as the cards on it need. */
-    .t-felt.t-felt-deciding { grid-template-columns: minmax(150px, 1fr) clamp(300px, min(52dvh, 100% - 400px), 720px) minmax(150px, 1fr); }
-    .t-pod .t-seat-name { font-size: 1.1rem !important; }
-  }
 }
 
-/* A phone's header is one row in New York and Berlin too, as in the other looks: their wordmark and
+/* A phone's header is one row in New York too, as in the other looks: its wordmark and
    spaced capitals pushed the three buttons onto a row of their own, a row the table then lacked. */
 @media (max-width: 767.98px) {
-  html:is([data-look='ledger'], [data-look='compass']) {
+  html[data-look='ledger'] {
     .t-shell > header { flex-wrap: nowrap; }
     header h1 { font-size: 1.15rem !important; letter-spacing: 0.03em !important; white-space: nowrap; }
     header button:not(.t-new-b) { padding-inline: 0.4rem !important; font-size: 0.8rem !important; letter-spacing: 0.02em !important; }
   }
 }
-/* Berlin's disc needs room: in a trick row under 200 px (a short phone) the cards overflowed it and the felt's edge cut it, so the cards lie on the paper. */
-@container (max-height: 200px) { html[data-look='compass'] .t-felt-trick::before { display: none; } }
-/* Berlin on an iPad on its side (1024 to 1180 px): the goal's capitals ran under the tricks bar and the trump
-   badge; set a size down and closer, the line and the bar both fit. */
-@media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 520px) { html[data-look='compass'] .t-goal-bar h2 { font-size: 1.05rem; letter-spacing: 0.02em; } }
-/* Berlin's trick labels were paper-coloured for the red disc; in a row of cards wider than the disc they stand off it,
-   so each is ink on its own slip of paper, and the winner's is paper on ink. A card that is not winning is set back
-   by shade and not by letting the disc show through it. */
-/* Berlin's table under a row of cards is a red bar the width of the felt, not a disc the row overhangs. */
-@media (min-width: 768px) and (min-height: 520px) {
-  html[data-look='compass'] .t-felt:not(.t-felt-deciding) .t-felt-trick::before { top: 50%; bottom: auto; left: 0; right: 0; translate: 0 -50%; height: clamp(56px, 11dvh, 120px); aspect-ratio: auto; max-width: none; border-radius: 0; border-width: 5px 0; }
-}
-html[data-look='compass'] .t-felt-trick {
-  & [data-pos] > div + div > div:not([data-testid]) { width: fit-content; margin-inline: auto; padding-inline: 4px; background: var(--t-bg); color: var(--t-text) !important; }
-  & [data-testid='trick-result'] > span { background: #111 !important; color: #f1ead8 !important; }
-  & [data-pos][style*='opacity: 0.78'] { opacity: 1 !important; filter: brightness(0.88) !important; }
-}
+/* On paper a card that may not be played is not faded (at 35 % it vanished into the ground and the hand could not
+   be read): its face is greyed and its rank and suit keep their ink. The playable cards stay white. */
+html[data-look='ledger'] [data-card][data-dimmed] { opacity: 1 !important; filter: brightness(0.8) saturate(0.75); }
+/* New York's Take back in spaced capitals with its count was 230 px, and with the bid back at the player's seat it lay
+   on the seat's name on a tablet and a small laptop: there it says "Take back" alone. */
+@media (min-width: 768px) and (max-width: 1279.98px) { html[data-look='ledger'] .t-slip .t-hide-phone { display: none; } }
+/* London on a phone: a side seat's inlay keeps inside its plaque (its ruled edge showed the last letter cut). */
+@media (max-width: 767.98px) { html[data-look='theatre'] :is(.t-felt-west, .t-felt-east) .t-pod .t-bid-badge { padding-inline: 3px !important; font-size: 1.05rem !important; } }

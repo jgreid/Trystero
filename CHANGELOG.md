@@ -46,6 +46,52 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   game's pitch on its intro is a size up from a tablet's width (it was the smallest type on the page and the
   reason to play). Settings' hints are set in the face the rest of Settings uses, upright and a size up, not
   small italic serif: the players are mostly older. Hearts' intro and rules no longer shout "ALL" and "LOSES".
+- **Three table looks, not six: Paris, New York and London.** A review of all
+  six looks on the same hand (desktop and phone) found five of them to be one
+  layout in different paint. A look now has to do a job no other look does:
+  Paris is the house table (by night or by day), New York the pale drafting sheet,
+  London the wide table with no score column.
+  - *Shanghai, Berlin and Tokyo are retired.* Shanghai was Paris in other
+    colours; Berlin and Tokyo were dark ink on cream paper on the standing
+    layout, which Paris by day already is. A save that holds Shanghai opens as
+    Paris, and one that holds Berlin or Tokyo opens as Paris with the light
+    theme (`sanitizeSettings`). The looks' stylesheet is half its size
+    (49 KB to 24 KB before compression) and three web fonts are no longer
+    fetched (Big Shoulders Display, Jost, Zen Kaku Gothic New).
+  - *A card you may not play stays readable on a light table.* It was drawn at
+    35 % strength in every look; on New York and Paris by day it all but
+    vanished into the paper and the hand could not be read. There its face is
+    now greyed and its rank and suit keep their ink (`data-dimmed` on the
+    card; `looks.css`, `parlor.css`). Dark tables are unchanged.
+  - *One choice for the table.* Settings → Visual had a Theme (Night, Light)
+    and a Table look; the theme changed Paris alone, so beside the other looks
+    it was a switch that did nothing. Now one row offers Paris by night, Paris
+    by day, New York and London, and a line under it says what the chosen
+    table is for. The saved settings keep their shape (`theme`, `look`).
+  - *New York: a seat says its bid and tricks.* They were in a ruled table in
+    the column, a hand's width from the trick; the seats carry them now, as in
+    the other looks, and the column keeps the score.
+  - *London: bid and tricks on an ivory inlay.* Dark red on the brass plaque
+    was the weakest figure of any look (under 3:1 at the plaque's dark end),
+    and "over" and "made" were two shades of wine. On ivory, red is over the
+    bid and baize green is on it.
+  - *The trick list's columns follow the names.* In four equal columns "You"
+    had room to spare beside "Vande…"; a column is now as wide as its name is
+    long (`TrickLog.tsx`), and the cut stays only for a name that still does
+    not fit.
+  - *Take back keeps clear of the player's own seat* as it does of the other
+    seats: the slip's placement now counts the viewer's name and bid
+    (`TakeBackButton.tsx`).
+  - *The hand summary.* A long pair of names turns onto a second line; on one
+    it ran under the bid figure beside it.
+  Tests: `tests/ui/look.test.ts` (the three looks; a retired look opens as the
+  standing table, Berlin and Tokyo by day), `tests/ui/playingCardDimmed.test.tsx`
+  (a dimmed card carries the mark the light tables grey it by),
+  `tests/ui/comfort.test.tsx` (the table as one choice, each change in one call);
+  `e2e/smoke.spec.ts` tells a look by New York's ink and sheet;
+  `e2e/mobile.spec.ts` runs its look loops over Paris, New York and London;
+  `e2e/a11y.spec.ts` checks New York.
+
 - **The public address is `trystero.tearsinrain.ai`.** Production moved to a
   domain of its own (the Worker answers at `waste.tearsinrain.ai`); the
   `pages.dev` address keeps working beside it. No code changed: links are

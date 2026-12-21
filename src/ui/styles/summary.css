@@ -72,7 +72,8 @@
 .t-tally-names { flex-shrink: 1; }
 .t-tally-name .t-tally-sub { white-space: normal; text-wrap: balance; line-height: 1.15; }
 .t-tally:has(.t-tally-name .t-tally-sub) { --t-tally-row: 3.3rem; }
-.t-tally-name { align-items: flex-start; padding-left: 0; font-size: 1.15rem; font-weight: 700; }
+/* A long pair of names ("Vanderjuice & Cassidy") turns onto a second line; on one it ran under the bid beside it. */
+.t-tally-name { align-items: flex-start; padding-left: 0; font-size: 1.15rem; font-weight: 700; white-space: normal; text-wrap: balance; }
 .t-tally-total { font-size: 1.5rem; font-weight: 800; padding-right: 0; font-variant-numeric: tabular-nums; }
 .t-tally-col:last-child > * { padding-right: 0; }
 /* The bar to the target is as wide as the sheet can spare: it is the picture of the match. */

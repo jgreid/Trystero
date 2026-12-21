@@ -7,7 +7,7 @@ import { LADDER, STRATEGY_META, levelName, oneBotLevel } from '../../data/strate
 import { RECOMMENDED_BOT } from '../../data/persistence.js';
 import type { GameId } from '../../data/gameCatalog.js';
 import type { BotSpeed } from '../../data/names.js';
-import { Row, Toggle, selectStyle } from './primitives.js';
+import { Row, Toggle, lit, selectStyle } from './primitives.js';
 
 export function BotsTab({
   gameId,
@@ -98,13 +98,7 @@ export function BotsTab({
               type="button"
               onClick={() => onChangeBotSpeed(s)}
               className="rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest"
-              style={{
-                background: botSpeed === s ? 'var(--t-border-soft)' : 'transparent',
-                color: botSpeed === s ? 'var(--t-gold-bright)' : 'var(--t-text-2)',
-                borderColor: botSpeed === s ? 'var(--t-gold)' : 'var(--t-border-mid)',
-                fontFamily: 'Outfit, sans-serif',
-                letterSpacing: '0.08em',
-              }}
+              style={{ ...lit(botSpeed === s), letterSpacing: '0.08em' }}
             >
               {s}
             </button>
