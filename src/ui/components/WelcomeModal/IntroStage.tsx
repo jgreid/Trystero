@@ -108,8 +108,8 @@ export function IntroStage({
   const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen && !returning);
   /** Room for the pitch above a returning table's circuits: a laptop's window or larger. */
   const roomy = (): boolean => typeof window === 'undefined' || window.innerWidth >= 1024 && window.innerHeight >= 800;
-  // Where the open steps would still put the way in under the screen (the page is first set a step smaller,
-  // Modal's `fit`), they start folded: once, before the first paint; the player may open them.
+  // Where the open steps would put the way in under the screen they start folded: once, before the first paint;
+  // the player may open them. (This runs before Modal's `fit`, which then sets smaller what is still a little over.)
   const fit = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const dialog = fit.current?.closest('[role=dialog]');
