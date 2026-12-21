@@ -517,7 +517,8 @@ export function OrdersBoard({ def, hand, playerNames, viewerSeat, sitting, bare 
         })}
       </ul>
       {!bare && coop.aside && <div className="mt-2"><DeadLetter coop={coop} /></div>}
-      {rule && !bare && (
+      {/* While the briefing is on the felt it says the lot's rule; the board says it once the briefing has gone. */}
+      {rule && !bare && hand.phase.kind !== 'briefing' && (
         <p className="mt-2 text-sm" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
           {rule}
         </p>

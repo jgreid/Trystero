@@ -156,7 +156,7 @@ export function IntroStage({
         {c.tagline}
       </div>
       <p
-        className={`mb-3 text-base leading-normal${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
+        className={`mb-3 text-base leading-normal sm:text-lg${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
         {copy.renderIntro(introHelpers)}

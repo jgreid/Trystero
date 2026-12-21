@@ -37,6 +37,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   thirteen tricks, or in a narrow chart, a trick's pip is rank over suit (Black Maria's seventeen ran
   together). The moon's note no longer repeats the heading's "shot the moon". Skat's working is set left like
   the sheet above it. Covered by the summary tests in `tests/ui` and `e2e/fit.spec.ts`.
+- **The same review, the other screens.** The daily board's line under the header no longer says the dealer
+  (marked at the seat) or who is vulnerable (the goal bar says it). The Muted Horn's side board leaves the
+  lot's rule to the briefing while the briefing is on the felt, and says it once the briefing has gone. A
+  game's pitch on its intro is a size up from a tablet's width (it was the smallest type on the page and the
+  reason to play). Settings' hints are set in the face the rest of Settings uses, upright and a size up, not
+  small italic serif: the players are mostly older. Hearts' intro and rules no longer shout "ALL" and "LOSES".
 - **The public address is `trystero.tearsinrain.ai`.** Production moved to a
   domain of its own (the Worker answers at `waste.tearsinrain.ai`); the
   `pages.dev` address keeps working beside it. No code changed: links are

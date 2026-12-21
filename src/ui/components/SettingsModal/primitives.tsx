@@ -28,8 +28,8 @@ export function Row({
       <div className="min-w-0 sm:flex-1">{children}</div>
       {hint && (
         <div
-          className="w-full text-xs italic leading-snug"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
+          className="w-full text-xs sm:text-sm leading-snug"
+          style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
         >
           {hint}
         </div>

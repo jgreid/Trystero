@@ -66,7 +66,6 @@ const SEATS = ['human', 'strategist', 'strategist', 'strategist'] as const;
 const FIELD_BOTS = ['strategist', 'strategist', 'strategist', 'strategist'] as const;
 const AGREEMENTS: BiddingAgreements = { systems: ['sa', 'sa'] };
 const VIEWER: SeatIndex = 0;
-const SEAT_NAME = ['South', 'West', 'North', 'East'] as const;
 type Mode = 'scored' | 'done' | 'replay';
 /** The streak with its seven-day strip, for the result card. */
 type StreakView = Streak & { readonly week: readonly DayMark[] };
@@ -308,8 +307,6 @@ function DailyTable(props: DailyTableProps) {
   const calling = hand.phase.kind === 'auction' && hand.phase.toCall === VIEWER;
   const lastTrick: CompletedTrick | null = hand.completedTricks.at(-1) ?? null;
   const announcement = useTrickAnnouncer(hand, names);
-  const vul = vulnerabilityForBoard(deal.board);
-  const vulText = vul.ns ? (vul.ew ? 'both sides' : 'you (N-S)') : vul.ew ? 'them (E-W)' : 'nobody';
   // The card: the stored result over the deal when already played; else this
   // play's result once it is over (stored when scored, shown either way).
   const shown = mode === 'done' ? saved : over ? result : null;
@@ -344,7 +341,8 @@ function DailyTable(props: DailyTableProps) {
         <>
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
           {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
-          dealer {SEAT_NAME[hand.dealer]} · vulnerable: {vulText} · scored against a field of bot tables
+          {/* The dealer is marked at their seat and the goal bar says who is vulnerable: neither is said again here. */}
+          {' '}scored against a field of bot tables
           {dismissed && (shown !== null) && (
             <button type="button" onClick={() => setDismissed(false)} className="t-hover-text ml-2 min-h-11 px-2 uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>
               your result

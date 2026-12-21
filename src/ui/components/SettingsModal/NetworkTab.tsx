@@ -267,8 +267,8 @@ export function NetworkTab({
                   </p>
                 )}
                 <p
-                  className="max-w-prose text-xs italic"
-                  style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
+                  className="max-w-prose text-xs sm:text-sm"
+                  style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
                 >
                   Send the first link to your friends, then take your seat. Bot
                   seats fill automatically once you join. The second link is
@@ -316,8 +316,8 @@ export function NetworkTab({
         </Row>
 
         <p
-          className="max-w-prose text-xs italic"
-          style={{ color: 'var(--t-text-muted)', fontFamily: 'Cormorant Garamond, serif' }}
+          className="max-w-prose text-xs sm:text-sm"
+          style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}
         >
           Remote mode connects to a server-authoritative endpoint over WebSocket.
           Bots, scoring, and trick resolution all happen server-side. Switching
