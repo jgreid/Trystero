@@ -23,7 +23,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
 
   return (
     <div
-      className="flex flex-col items-center gap-3 rounded-xl border px-4 py-3"
+      className="max-w-full flex flex-col items-center gap-3 rounded-xl border px-4 py-3"
       style={{
         background: 'var(--t-panel)',
         borderColor: 'var(--t-border-mid)',
@@ -37,7 +37,7 @@ export function BidPicker({ maxBid, hookForbidden, onPick, label, spoken }: BidP
       )}
       {/* Even rows, never one number left over: a phone has five to a row, six when that saves a third row (a ten-card hand: 0 to 10); a wide screen one row or two. */}
       <div
-        className="grid grid-cols-[repeat(var(--n-s),auto)] justify-center gap-2 md:grid-cols-[repeat(var(--n),auto)]"
+        className="t-bid-grid grid grid-cols-[repeat(var(--n-s),auto)] justify-center gap-2 md:grid-cols-[repeat(var(--n),auto)]"
         style={{ '--n-s': Math.ceil(values.length / Math.ceil(values.length / perRow)), '--n': Math.ceil(values.length / (values.length > 10 ? 2 : 1)) } as CSSProperties}
       >
         {values.map((v) => {

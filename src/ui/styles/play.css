@@ -212,7 +212,12 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
 }
 @media (max-width: 1499.98px) { .t-turn-verb { display: none; } }
 /* A number bid is the decision, so on a tablet and a desktop its buttons are as big as a thumb. */
-@media (min-width: 768px) and (min-height: 520px) { .t-bid-n { height: 3.5rem; min-width: 4rem !important; font-size: 1.875rem; font-weight: 700; } }
+/* A number is four rems wide where the frame has them; seven to a row on an upright tablet (Spades: 0 to 13) give
+   way evenly instead of running off both edges of the frame. */
+@media (min-width: 768px) and (min-height: 520px) {
+  .t-bid-n { height: 3.5rem; min-width: 0 !important; width: 100%; font-size: 1.875rem; font-weight: 700; }
+  .t-bid-grid { grid-template-columns: repeat(var(--n), minmax(0, 4rem)); max-width: 100%; }
+}
 
 /* ── The 4.3 polish pass: rules for the table at sizes where it was cut, wrapped or moved. They live here,
    not in theme.css, because the first-paint stylesheet is at its budget. ── */

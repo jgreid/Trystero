@@ -31,6 +31,7 @@ import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdo
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
+import { useFit } from '../hooks/useFit.js';
 import { handNoun } from '../data/handNoun.js';
 import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
@@ -99,6 +100,8 @@ export function HandSummaryModal({
   const def = sized ?? GAMES[gameId];
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
+  // Fitted to the window (hooks/useFit.ts; summary.css answers `data-fit`).
+  const fitRef = useFit<HTMLDivElement>(3);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
   const seats = playingSeats(def);
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
@@ -151,6 +154,7 @@ export function HandSummaryModal({
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
+       <div ref={fitRef}>
         {/* One row on a wide screen: what happened (the heading), then the hand's turning point beside it. */}
         <div
           className="mb-2 flex flex-wrap items-end gap-x-6 gap-y-1 border-b pb-2"
@@ -238,6 +242,9 @@ export function HandSummaryModal({
                 <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
               </Suspense>
             )}
+          </div>
+          {/* The hand trick by trick: under the score, or under the hands when the score's column is the long one (`data-fit`). */}
+          <div className="t-sum-chart">
             {/* A match scored in IMPs ends on its scorecard, every board a line: where the IMPs went. It takes the
                 place of the last board's trick chart, which says less about the match. */}
             {gameOver && boards !== undefined && def.referenceTable !== undefined ? (
@@ -293,6 +300,7 @@ export function HandSummaryModal({
             {continueLabel ?? (def.coop ? (gameOver ? 'New sitting' : hand?.coop?.result === 'lost' ? 'Deal it again' : 'Next lot') : gameOver ? 'New match' : 'Next hand')}
           </button>
         </div>
+       </div>
       </div>
     </div>
   );

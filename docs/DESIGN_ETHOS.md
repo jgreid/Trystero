@@ -112,6 +112,10 @@ the step and the lattice (square frames, stepped plaques, condensed capitals).
    whatever height the header, the goal line and the hand leave. A dialog
    fits the window too: lay it out in columns or turn it into pages before
    letting it scroll.
+   A dialog is fitted by rule, not cut by hand for each game
+   (`hooks/useFit.ts`): where it would scroll it first moves a block to
+   the column with room and closes up its lines, and only then is set
+   smaller, never below four fifths; one that still scrolls keeps its size.
 2. The cards are the biggest things on the screen. The cards in play are a
    size up from the hand, about a quarter larger (2026-12-14): the trick is
    what everyone at the table is looking at, but at twice the hand's size it

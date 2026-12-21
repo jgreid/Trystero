@@ -11,6 +11,20 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Dialogs are fitted to the window by one rule.** The hand summary had been cut to each game by hand, and a
+  game with a line more than the cut allowed ran under the fold: Under the Rose (a call a line), The Muted Horn
+  from lot 30 or so, Pitch, Bid Whist, Duplicate Bridge's field, Skat, and every table of five or six, on a
+  1280 × 800 laptop and on tablets. `hooks/useFit.ts` now steps a dialog that scrolls through its own
+  `data-fit` levels and only then sets it smaller, to four fifths at most (nine tenths on a phone); a dialog
+  that still scrolls there keeps its full size and scrolls. The summary's levels (`styles/summary.css`): the
+  trick chart, now a block of its own, goes under the four hands when the score's column is the long one; then
+  lines, gaps and chart close up; and a phone held sideways, which used to scroll for every game, sets the
+  score beside the hands and lets the chart go. A phone's "Next hand" stays in reach under a long summary. The
+  same hook fits a game's intro (Skat's way in was 56 px under a laptop's screen and 294 px under an upright
+  tablet's; the steps now fold for any game they would push the way in off, and the buttons stay in reach
+  where a phone's page scrolls) and Settings (Bots, Visual and Save ran a few lines over). Spades' fourteen
+  bids on an upright tablet share their frame's width (0 and 13 were cut off at its edges). Measured in the
+  three looks at eleven window sizes for all 24 games. Tests: `tests/ui/useFit.test.tsx`, `e2e/fit.spec.ts`.
 - **The public address is `trystero.tearsinrain.ai`.** Production moved to a
   domain of its own (the Worker answers at `waste.tearsinrain.ai`); the
   `pages.dev` address keeps working beside it. No code changed: links are
