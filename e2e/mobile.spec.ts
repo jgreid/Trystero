@@ -461,9 +461,9 @@ test.describe('phone layout', () => {
     expect(await summary.evaluate((el) => el.scrollHeight - el.clientHeight), 'the summary does not scroll').toBeLessThanOrEqual(1);
   });
 
-  for (const look of ['parlor', 'ledger', 'compass', 'tokyo']) {
+  for (const look of ['parlor', 'ledger']) {
     test(`bridge: the bid card stands on its own ground and its page does not scroll (${look})`, async ({ page }) => {
-      // Three looks have a clear panel: the card's text lay over the table. And a phone's page was
+      // New York has a clear panel: the card's text lay over the table. And a phone's page was
       // two or three rows of thirty-one; a page now fills the screen and never runs past it.
       await page.addInitScript((l) => {
         if (!localStorage.getItem('trystero:v1')) localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look: l } }));
@@ -537,12 +537,12 @@ test.describe('phone layout', () => {
   });
 
   for (const [w, h] of [[375, 553], [360, 640], [390, 700], [412, 760], [360, 780]] as const) {
-    test(`a ${w} × ${h} phone is one screen in Paris, Berlin and London, header in one row`, async ({ page }) => {
+    test(`a ${w} × ${h} phone is one screen in Paris, New York and London, header in one row`, async ({ page }) => {
       // Each height tier had its own leak: under 600 px the smallest phones, 600 to 700 London's marquee and
       // rail, and from 700 up (a phone in Chrome with its bars showing) the trick's row held 240 px whatever
       // was left, so the page ran 45 to 80 px long with the hand's dock over the felt's foot.
       await page.setViewportSize({ width: w, height: h });
-      for (const look of ['parlor', 'compass', 'theatre']) {
+      for (const look of ['parlor', 'ledger', 'theatre']) {
         await page.goto('about:blank');
         await page.addInitScript((look) => {
           window.sessionStorage.clear();
@@ -576,7 +576,7 @@ test.describe('phone layout', () => {
       // the third of the felt between them. The seats are one row now and the trick one row under it (play.css).
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height });
-      for (const look of ['parlor', 'compass', 'theatre'] as const) {
+      for (const look of ['parlor', 'ledger', 'theatre'] as const) {
         await page.goto('about:blank');
         await page.addInitScript((look) => {
           window.sessionStorage.clear();

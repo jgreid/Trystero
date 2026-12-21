@@ -23,7 +23,7 @@ src/ui/
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
 ├── HelpPage.tsx      the help page in plain words (`?help`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
-│                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Compass, Theatre): whichever
+│                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Theatre): whichever
 │                     the saved look needs is in place before the first render (main.tsx); and one sheet per
 │                     lazy screen, loaded with it (play, summary, deal for the four hands as dealt, bidcard, settings, daily)
 ├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,

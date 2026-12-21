@@ -14,7 +14,6 @@ import {
   type RemoteRole,
   type SeatStrategyId,
   type SettingsSnapshot,
-  type Theme,
 } from '../data/persistence.js';
 import type { BotSpeed } from '../data/names.js';
 import { PostHorn } from './PostHorn.js';
@@ -64,20 +63,14 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
 
   const setGameId = (gameId: GameId) => onChange(withGameSwitch(settings, gameId));
   const setSeat = (idx: 0 | 1 | 2 | 3, strategy: SeatStrategyId) => {
-    const seats: [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId] = [
-      settings.seats[0],
-      settings.seats[1],
-      settings.seats[2],
-      settings.seats[3],
-    ];
+    const seats: [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId] = [...settings.seats];
     seats[idx] = strategy;
     onChange({ ...settings, seats });
   };
   const setBotSpeed = (botSpeed: BotSpeed) => onChange({ ...settings, botSpeed });
-  const setTheme = (theme: Theme) => onChange({ ...settings, theme });
   /** A setting that is absent at its default: set it, or take it out of the save. */
-  const setOptional = <K extends 'sound' | 'textSize' | 'contrast' | 'fourColour' | 'look'>(key: K, value: SettingsSnapshot[K] | undefined): void => {
-    const rest: Record<string, unknown> = { ...settings };
+  const setOptional = <K extends 'sound' | 'textSize' | 'contrast' | 'fourColour' | 'look' | 'targetScore' | 'errorReports'>(key: K, value: SettingsSnapshot[K] | undefined, more?: Partial<SettingsSnapshot>): void => {
+    const rest: Record<string, unknown> = { ...settings, ...more };
     delete rest[key];
     onChange((value === undefined ? rest : { ...rest, [key]: value }) as unknown as SettingsSnapshot);
   };
@@ -97,14 +90,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
   // lost to a stale spread). Creating a match sets the room and the role together.
   const setRemoteRoom = (remoteUrl: string, remoteRole: RemoteRole) =>
     onChange({ ...settings, remoteUrl, remoteRole });
-  const setTargetScore = (targetScore: number | undefined) => {
-    if (targetScore === undefined) {
-      const { targetScore: _ts, ...rest } = settings;
-      onChange(rest);
-    } else {
-      onChange({ ...settings, targetScore });
-    }
-  };
+  const setTargetScore = (targetScore: number | undefined) => setOptional('targetScore', targetScore);
 
   return (
     <div
@@ -220,7 +206,6 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
             <VisualTab
               theme={settings.theme}
               reducedMotion={settings.reducedMotion}
-              onChangeTheme={setTheme}
               onChangeReducedMotion={setReducedMotion}
               density={settings.density?.[settings.gameId] ?? 'play'}
               onChangeDensity={(d) => onChange({ ...settings, density: { ...settings.density, [settings.gameId]: d } })}
@@ -235,7 +220,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               fourColour={settings.fourColour === true}
               onChangeFourColour={(on) => setOptional('fourColour', on ? true : undefined)}
               look={settings.look ?? 'parlor'}
-              onChangeLook={(look) => setOptional('look', look === 'parlor' ? undefined : look)}
+              onChangeTable={(look, theme) => setOptional('look', look === 'parlor' ? undefined : look, { theme })}
             />
           )}
           {tab === 'network' && (
@@ -248,10 +233,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
                 remoteRole={settings.remoteRole}
                 remoteName={settings.remoteName}
                 errorReports={settings.errorReports !== false}
-                onChangeErrorReports={(on) => {
-                  const { errorReports: _was, ...rest } = settings;
-                  onChange(on ? rest : { ...rest, errorReports: false });
-                }}
+                onChangeErrorReports={(on) => setOptional('errorReports', on ? undefined : false)}
                 onChangeMode={setMode}
                 onChangeRemoteName={setRemoteName}
                 onChangeRemoteUrl={setRemoteUrl}
