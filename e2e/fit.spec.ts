@@ -42,7 +42,11 @@ const fits = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1) as HTMLElement;
     const outer = dialog.parentElement!;
-    const run = Math.max(dialog.scrollHeight - dialog.clientHeight, outer.scrollHeight - outer.clientHeight);
+    // The overlay counts only where it is the box that scrolls (an intro's, Settings'): the summary scrolls in
+    // itself, and its overlay's padding is not something a dialog a few pixels inside the window runs over.
+    const rect = dialog.getBoundingClientRect();
+    const scrolls = /auto|scroll/.test(getComputedStyle(outer).overflowY);
+    const run = Math.max(dialog.scrollHeight - dialog.clientHeight, scrolls ? outer.scrollHeight - outer.clientHeight : 0, Math.ceil(rect.bottom - innerHeight), Math.ceil(-rect.top));
     if (run <= 1) return 'fits';
     const zoomed = [...dialog.querySelectorAll<HTMLElement>('div')].find((d) => d.style.zoom !== '');
     const inner = (zoomed ?? [...dialog.children].filter((c) => c.tagName === 'DIV').sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ?? dialog.firstElementChild) as HTMLElement;
