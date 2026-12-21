@@ -212,6 +212,9 @@ export function PlayingCard({
   return (
     <div
       data-card={card.id}
+      // A card that may not be played is set back; on a light table a stylesheet greys its face
+      // and keeps the ink (looks.css, parlor.css), since at this strength it vanished into the paper.
+      data-dimmed={dimmed || undefined}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       aria-label={interactive ? (isHorn ? `${verb} Horn ${cornerLabel}` : `${verb} ${name ?? `${cornerLabel}${centerSym}`}`) : undefined}

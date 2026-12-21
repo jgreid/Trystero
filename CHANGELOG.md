@@ -11,6 +11,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Five table looks, not six, and Berlin repaired.** A review of all six looks
+  on the same hand (desktop and phone) found five of them to be one layout in
+  different paint, and two faults that got in the way of play.
+  - *Shanghai is retired.* It was Paris in other colours on the same layout,
+    with a condensed face harder to read than Paris's. A save that holds it
+    opens as Paris (`sanitizeSettings` drops an unknown look); its stylesheet
+    block and web font are gone.
+  - *A card you may not play stays readable on a light table.* It was drawn at
+    35 % strength in every look; on New York, Berlin, Tokyo and Paris by day it
+    all but vanished into the paper and the hand could not be read. There its
+    face is now greyed and its rank and suit keep their ink
+    (`data-dimmed` on the card; `looks.css`, `parlor.css`). Dark tables are
+    unchanged.
+  - *Berlin.* The red disc and band under the trick marked nothing and are
+    gone. The match score is said once, in the column, as in the standing
+    table (it stood at every seat too, and a partnership game said it twice).
+    Take back no longer lies on the player's own name or score: the slip now
+    keeps clear of the viewer's seat in every look (`TakeBackButton.tsx`), and
+    in Berlin it is set in plain letters. A side seat's figures fit their block
+    on a phone.
+  - *The hand summary.* A long pair of names turns onto a second line; on one
+    it ran under the bid figure beside it.
+  Tests: `tests/ui/look.test.ts` (a retired look opens as the standing table),
+  `tests/ui/playingCardDimmed.test.tsx` (a dimmed card carries the mark the light
+  tables grey it by); `e2e/a11y.spec.ts` no longer loops Shanghai.
+
 - **The public address is `trystero.tearsinrain.ai`.** Production moved to a
   domain of its own (the Worker answers at `waste.tearsinrain.ai`); the
   `pages.dev` address keeps working beside it. No code changed: links are

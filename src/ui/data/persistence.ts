@@ -41,9 +41,10 @@ export type Theme = 'night' | 'light';
  * standing table; Ledger, Compass and Theatre restyle it (styles/looks.css).
  * The player knows them by city (4.2): Paris (parlor), New York (ledger),
  * Berlin (compass), London (theatre). The ids are what a save holds, so they
- * keep their first names. Shanghai and Tokyo (4.2) were cities from the start.
+ * keep their first names. Tokyo (4.2) was a city from the start. Shanghai (4.2) was
+ * retired 2026-12-21 as Paris in other colours: a save that holds it opens as Paris.
  */
-export const LOOKS = ['parlor', 'ledger', 'compass', 'theatre', 'shanghai', 'tokyo'] as const;
+export const LOOKS = ['parlor', 'ledger', 'compass', 'theatre', 'tokyo'] as const;
 export type Look = (typeof LOOKS)[number];
 
 /**

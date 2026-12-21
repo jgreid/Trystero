@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from '../../src/ui/data/persistenc
 
 describe('settings.look', () => {
   it('keeps a shipped look', () => {
-    for (const look of ['ledger', 'compass', 'theatre', 'shanghai', 'tokyo'] as const) {
+    for (const look of ['ledger', 'compass', 'theatre', 'tokyo'] as const) {
       expect(sanitizeSettings({ ...DEFAULT_SETTINGS, look }).look).toBe(look);
     }
   });
@@ -15,5 +15,8 @@ describe('settings.look', () => {
     expect(sanitizeSettings({ ...DEFAULT_SETTINGS, look: 'parlor' }).look).toBeUndefined();
     expect(sanitizeSettings({ ...DEFAULT_SETTINGS, look: 'rococo' } as never).look).toBeUndefined();
     expect(sanitizeSettings(DEFAULT_SETTINGS).look).toBeUndefined();
+  });
+  it('opens a retired look (Shanghai, 4.2 to 4.10) as the standing table', () => {
+    expect(sanitizeSettings({ ...DEFAULT_SETTINGS, look: 'shanghai' } as never).look).toBeUndefined();
   });
 });

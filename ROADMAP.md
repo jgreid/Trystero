@@ -199,7 +199,11 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 ## The table
 
 - The table looks (`docs/DESIGN_ETHOS.md`): a light New York and a dark Berlin (they
-  own one palette each and ignore the Night/Light theme); card faces and backs
+  own one palette each and ignore the Night/Light theme, as do London and Tokyo: the
+  theme switch does nothing under four looks of five, so one picker for both, with a
+  line on what each look is for, is proposed); New York's seats say no bid or tricks
+  on a wide screen (the column does); London's over- and under-bid figures are red on
+  brass; a long name is cut short over the trick list in every look; card faces and backs
   of their own; a phone layout per look (a phone gets the style only).
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; the eleven front-page games
@@ -209,8 +213,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   off the cards that have a colour of their own (the trump badge, a bid's
   suit) follow the pack, but the ones written in red and black (the trick
   list, a seat's card, a call on a seat, the score sheets) still say a
-  diamond in red and a club in black; Shanghai's dummy on its gold plate
-  keeps its own four colours. A whole hand of each front-page game played by
+  diamond in red and a club in black. A whole hand of each front-page game played by
   keyboard alone and with a screen reader has still not been done by a
   person. The help page (`?help`) has not been read by a player who needs
   it.

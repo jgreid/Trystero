@@ -52,10 +52,9 @@ for (const theme of ['night', 'light'] as const) {
 
 // A look with a palette of its own paints it over either theme, from a stylesheet
 // of its own; the same four screens. Ledger is non-photo blue, navy ink and one
-// red; Shanghai is ivory and gold on lacquer and jade; Tokyo is ink on paper.
+// red; Tokyo is ink on paper.
 for (const [look, name, ground] of [
   ['ledger', 'Ledger', '#e6f0f4'],
-  ['shanghai', 'Shanghai', '#0b0908'],
   ['tokyo', 'Tokyo', '#f4efe4'],
 ] as const) {
   test(`the ${name} look: the picker, an intro, the table and Settings have no serious axe violations`, async ({ page }) => {

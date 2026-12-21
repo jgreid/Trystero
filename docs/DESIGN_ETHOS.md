@@ -96,15 +96,17 @@ apart, structure wins on the table and voice wins in the words.
 
 The player picks a look by its city: **Paris** (the Parlor, Art Nouveau
 turning Deco, by night), **New York** (the Ledger, a drafting sheet), **Berlin**
-(the Compass, Bauhaus), **London** (the Theatre, baize and brass), **Shanghai**
-(Shanghai Deco: lacquer, jade and cinnabar) and **Tokyo** (ink on paper). The
-older names are the ids a save holds (`parlor`, `ledger`, `compass`, `theatre`)
-and the names this document and the stylesheets use for them; Shanghai and
-Tokyo were cities from the start (`shanghai`, `tokyo`).
+(the Compass, Bauhaus), **London** (the Theatre, baize and brass) and **Tokyo**
+(ink on paper). The older names are the ids a save holds (`parlor`, `ledger`,
+`compass`, `theatre`) and the names this document and the stylesheets use for
+them; Tokyo was a city from the start (`tokyo`).
 
-Paris and Shanghai are the same decade seen from two ports, and are kept apart
-on purpose: Paris is the curve (arches, a leaf, a swash letter), Shanghai is
-the step and the lattice (square frames, stepped plaques, condensed capitals).
+A look earns its place by doing a job no other look does (2026-12-21, a review
+of all six on the same hand). **Shanghai** (Shanghai Deco, 4.2 to 4.10) did
+Paris's job in other colours, on the same layout, and was retired; a save that
+holds it opens as Paris. Berlin stayed, repaired: the red disc and band under
+the trick marked nothing and went, and the match score is said once, in the
+column.
 
 ## The rules
 
@@ -353,8 +355,8 @@ Light themes apply to Parlor only), its typeface and its ornament.
   every corner square (cards included) and a geometric sans in capitals. Each
   seat carries one of the three primary forms in its primary colour: West a
   yellow triangle, North a red square, East a blue circle, the viewer a black
-  diamond with the name in black (no bot's colour). The table is a red disc
-  ringed in black, with no drop shadows anywhere; each seat is a black block with its own primary
+  diamond with the name in black (no bot's colour). The cards of the trick lie on the paper (a red disc, later a red band,
+  stood under them until 2026-12-21; it marked nothing), with no drop shadows anywhere; each seat is a black block with its own primary
   and turns yellow on its turn; the goal is a black bar in capitals; a decision
   is a paper block with a blue shadow. The hand runs the full width of the
   window on a wide screen.
@@ -364,17 +366,6 @@ Light themes apply to Parlor only), its typeface and its ornament.
   waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
 
-- **Shanghai** (Shanghai Deco, the Bund about 1930). Black lacquer, a jade
-  table and cinnabar rules, ivory and gold for the words. Its devices: a
-  lattice of nested squares woven into the jade (a window screen; it is the
-  table's texture and sits under no figure); a stepped plaque for whose turn
-  it is and for a verdict, cinnabar when the turn is yours; condensed poster
-  capitals (Big Shoulders Display) for names and headings; and a seat's letter
-  as a wind tile, ivory with a jade edge, carrying the seat's wind (北 東 南 西)
-  under its Latin letter. The tile is the seat chip every look has, so it adds
-  no part; a table of five or six, whose seats are not winds, and a phone,
-  where the tile would be too small to read, keep the plain letter. Layout is
-  the standing table's.
 - **Tokyo** (ink on paper). The fewest devices of any look. Washi for a
   ground, its fibre the only texture; sumi ink for every word and line; one
   vermilion. No felt, no frames, no capitals, no italics, one typeface (Zen
@@ -395,7 +386,7 @@ a part that was already there:
   was tried and cut: it carried nothing;
 - the felt and a dialog are arched at the head and square at the foot, the
   Métro entrance's doorway (2026-12-12, "bend towards art nouveau into deco",
-  so that Paris is the curved city and Shanghai the stepped one);
+  when Shanghai was the stepped city beside it);
 - names, headings and buttons are lettered in geometric capitals (Josefin
   Sans, bold, tracked), and the name over the door is in a swash poster
   letter (Elsie Swash Caps; it was the marquee face Limelight). A sentence
