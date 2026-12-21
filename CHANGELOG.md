@@ -9,7 +9,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.0.0 — 2026-12-21
+
+Three table looks, each with a job (Paris, New York, London), every dialog fitted to its window by one rule, and
+a design review of every screen: each thing said once, at the size it matters. The public address is
+`trystero.tearsinrain.ai`. No wire change since 4.10.0; the Worker's dependencies were updated.
 
 - **Dialogs are fitted to the window by one rule.** The hand summary had been cut to each game by hand, and a
   game with a line more than the cut allowed ran under the fold: Under the Rose (a call a line), The Muted Horn

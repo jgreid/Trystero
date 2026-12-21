@@ -20,6 +20,15 @@ export interface News {
 /** Newest first. Only the first is ever shown. */
 export const WHATS_NEW: readonly News[] = [
   {
+    id: '5.0',
+    items: [
+      'Tables: Paris, New York, London',
+      'Summaries that fit one screen',
+      'Clearer orders in The Muted Horn',
+      'Larger, plainer notes in Settings',
+    ],
+  },
+  {
     id: '4.10',
     items: [
       'Daily hands of Hearts and Spades',
