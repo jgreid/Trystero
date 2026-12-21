@@ -55,6 +55,13 @@ describe('useFit', () => {
     expect(state(render(<Dialog levels={2} />).container)).toEqual({ fit: '0', zoom: '' });
   });
 
+  it('lets nothing ease into place while it measures (Less motion gives every element a transition)', () => {
+    restore = layout(700, 770, 40);
+    const { container } = render(<Dialog levels={2} />);
+    expect((container.querySelector('[data-testid=inner]') as HTMLElement).style.transition).toMatch(/^none/);
+    expect((container.querySelector('[data-testid=box]') as HTMLElement).dataset['fitting']).toBeUndefined();
+  });
+
   it('takes the levels before it sets anything smaller', () => {
     restore = layout(700, 770, 40);
     expect(state(render(<Dialog levels={2} />).container)).toEqual({ fit: '2', zoom: '' });

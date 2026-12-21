@@ -42,6 +42,12 @@ export function useFit<T extends HTMLElement>(levels = 0, on = true): RefObject<
         box.dataset['fit'] = String(level);
         inner.style.zoom = zoom === 1 ? '' : String(zoom);
       };
+      // Each step is measured in the same breath, so nothing may ease into place: with "Less motion" every
+      // element carries a transition of a thousandth of a millisecond (theme.css), and Firefox and Safari, which
+      // animate `zoom`, still read the size from before the step. The dialog's own stylesheet answers
+      // `data-fitting` for what its levels move (summary.css).
+      inner.style.transition = 'none';
+      box.dataset['fitting'] = '';
       set();
       while (box.scrollHeight > box.clientHeight + 1) {
         if (level < levels) level += 1;
@@ -54,6 +60,7 @@ export function useFit<T extends HTMLElement>(levels = 0, on = true): RefObject<
         }
         set();
       }
+      delete box.dataset['fitting'];
     };
     fit();
     window.addEventListener('resize', fit);
@@ -68,6 +75,7 @@ export function useFit<T extends HTMLElement>(levels = 0, on = true): RefObject<
       cancelAnimationFrame(frame);
       seen?.disconnect();
       inner.style.zoom = '';
+      inner.style.transition = '';
     };
   }, [levels, on]);
   return ref;

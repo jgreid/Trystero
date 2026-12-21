@@ -24,7 +24,10 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   tablet's; the steps now fold for any game they would push the way in off, and the buttons stay in reach
   where a phone's page scrolls) and Settings (Bots, Visual and Save ran a few lines over). Spades' fourteen
   bids on an upright tablet share their frame's width (0 and 13 were cut off at its edges). Measured in the
-  three looks at eleven window sizes for all 24 games. Tests: `tests/ui/useFit.test.tsx`, `e2e/fit.spec.ts`.
+  three looks at eleven window sizes for all 24 games. With "Less motion" on, Firefox and Safari eased `zoom` over the
+  thousandth of a millisecond every element is given, so the fitter read the old size and gave up; it now
+  measures with transitions off (found by CI's Firefox and WebKit jobs, whose failures print the boxes).
+  Tests: `tests/ui/useFit.test.tsx`, `e2e/fit.spec.ts`.
 - **The hand summary says each thing once, at the size it matters.** A review of every game's summary on a
   1280 × 800 laptop for where the space goes against what the player needs. The Muted Horn's orders were the
   smallest thing on its summary and the point of it: each is now one line (the card, a size up and never

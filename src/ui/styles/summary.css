@@ -193,6 +193,8 @@
 @media (min-width: 1000px), (min-width: 640px) and (max-height: 519.98px) {
   .t-sum.t-sum:is([data-fit='2'], [data-fit='3']) .t-sum-cols { row-gap: 0; }
 }
+/* While the hook measures, a level's change lands at once (see useFit.ts): nothing eases toward it. */
+.t-sum[data-fitting] * { transition: none !important; }
 /* Only a phone held sideways lets the chart go: a laptop that is still short is set smaller instead. */
 @media (min-width: 640px) and (max-height: 519.98px) {
   .t-sum[data-fit='3'] .t-sum-chart { display: none; }
