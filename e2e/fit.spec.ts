@@ -45,7 +45,12 @@ const fits = (page: Page): Promise<string> =>
     const run = Math.max(dialog.scrollHeight - dialog.clientHeight, outer.scrollHeight - outer.clientHeight);
     if (run <= 1) return 'fits';
     const zoomed = [...dialog.querySelectorAll<HTMLElement>('div')].find((d) => d.style.zoom !== '');
-    const inner = (zoomed ?? dialog.firstElementChild) as HTMLElement;
+    const inner = (zoomed ?? [...dialog.children].filter((c) => c.tagName === 'DIV').sort((a, b) => b.scrollHeight - a.scrollHeight)[0] ?? dialog.firstElementChild) as HTMLElement;
+    // What setting it smaller by hand does here, so a browser's own reading of `zoom` shows in the message.
+    const was = inner.style.zoom;
+    inner.style.zoom = '0.8';
+    const tried = { reads: inner.style.zoom, computed: getComputedStyle(inner).zoom, supports: CSS.supports('zoom', '0.8'), dialog: [dialog.scrollHeight, dialog.clientHeight], outer: [outer.scrollHeight, outer.clientHeight], inner: Math.round(inner.getBoundingClientRect().height) };
+    inner.style.zoom = was;
     return JSON.stringify({
       over: run,
       fit: dialog.dataset['fit'] ?? outer.dataset['fit'],
@@ -55,6 +60,8 @@ const fits = (page: Page): Promise<string> =>
       inner: [Math.round(inner.getBoundingClientRect().height), inner.offsetHeight, inner.scrollHeight],
       overflowY: [getComputedStyle(dialog).overflowY, getComputedStyle(outer).overflowY],
       window: [innerWidth, innerHeight],
+      tried,
+      agent: navigator.userAgent.split(' ').slice(-2).join(' '),
     });
   });
 
