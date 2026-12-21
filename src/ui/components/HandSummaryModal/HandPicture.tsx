@@ -38,6 +38,7 @@ export function TrickChart({ def, playerNames, seats, viewerSeat, hand }: Omit<H
   // Two sides: both needs are drawn. A line a player: only the viewer's, or the chart is all dashes.
   const needs = (race?.lines ?? []).filter((l) => l.need !== null && (race!.lines.length === 2 || l.mine));
   const sameNeed = needs.length === 2 && needs[0]!.need === needs[1]!.need;
+  const closeNeeds = needs.length === 2 && !sameNeed && Math.abs(pct(needs[0]!.need!) - pct(needs[1]!.need!)) < 20;
   // The side that reached its number first: that trick decided the hand.
   const decided = needs.filter((l) => l.reachedAt !== null).sort((a, b) => a.reachedAt! - b.reachedAt!)[0];
   // Each line's last figure at its right end, kept a line apart where two end close together.
@@ -80,9 +81,15 @@ export function TrickChart({ def, playerNames, seats, viewerSeat, hand }: Omit<H
                   />
                 ))}
               </svg>
-              {(sameNeed ? needs.slice(0, 1) : needs).map((l, k, all) => (
+              {/* Two needs a line of type apart or less (Skat's 61 and 60) are said together under the lower line: each under its own, one was printed on the other. */}
+              {closeNeeds ? (
+                <span className="t-hide-phone absolute left-0 text-xs leading-none" style={{ top: `calc(${Math.max(...needs.map((l) => pct(l.need!)))}% + 0.25em)`, color: 'var(--t-text-2)' }}>
+                  {needs.map((l) => `${l.mine ? 'you need' : 'they need'} ${l.need}`).join(' · ')}
+                </span>
+              ) : (sameNeed ? needs.slice(0, 1) : needs).map((l, k, all) => (
                 // Two needs: the higher is written over its line and the lower under its own, so near neighbours never share a line of type.
-                <span key={k} className="t-hide-phone absolute left-0 text-xs leading-none" style={{ top: all.length === 2 && l.need! < all[1 - k]!.need! ? `calc(${pct(l.need!)}% + 0.25em)` : `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
+                // A need at the chart's top is written under its line too: over it, it ran into the heading.
+                <span key={k} className="t-hide-phone absolute left-0 text-xs leading-none" style={{ top: (all.length === 2 && l.need! < all[1 - k]!.need!) || pct(l.need!) < 12 ? `calc(${pct(l.need!)}% + 0.25em)` : `calc(${pct(l.need!)}% - 1.1em)`, color: sameNeed ? 'var(--t-text-2)' : tone(l.mine) }}>
                   {sameNeed ? 'each side needs' : l.mine ? 'you need' : 'they need'} {l.need}
                 </span>
               ))}
@@ -100,6 +107,7 @@ export function TrickChart({ def, playerNames, seats, viewerSeat, hand }: Omit<H
                 key={i}
                 className="t-trick-pip flex min-w-0 flex-1 flex-col items-center whitespace-nowrap font-semibold leading-none sm:flex-row sm:justify-center"
                 title={`Trick ${i + 1}: ${playerNames[t.winner]}`}
+                {...(race.tricks.length > 13 ? { 'data-many': '' } : {})}
                 style={{ color: t.mine ? 'var(--t-gold-bright)' : 'var(--t-text-muted)', ...(decided?.reachedAt === i + 1 ? { boxShadow: `inset 0 -2px 0 ${tone(decided.mine)}` } : {}) }}
               >
                 {/* Rank over suit on a phone, where thirteen tricks share the width. */}

@@ -11,6 +11,41 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Dialogs are fitted to the window by one rule.** The hand summary had been cut to each game by hand, and a
+  game with a line more than the cut allowed ran under the fold: Under the Rose (a call a line), The Muted Horn
+  from lot 30 or so, Pitch, Bid Whist, Duplicate Bridge's field, Skat, and every table of five or six, on a
+  1280 × 800 laptop and on tablets. `hooks/useFit.ts` now steps a dialog that scrolls through its own
+  `data-fit` levels and only then sets it smaller, to four fifths at most (nine tenths on a phone); a dialog
+  that still scrolls there keeps its full size and scrolls. The summary's levels (`styles/summary.css`): lines,
+  gaps and chart close up; then the trick chart, now a block of its own, goes under the four hands when the
+  score's column is still the long one; and a phone held sideways, which used to scroll for every game, sets the
+  score beside the hands and lets the chart go. A phone's "Next hand" stays in reach under a long summary. The
+  same hook fits a game's intro (Skat's way in was 56 px under a laptop's screen and 294 px under an upright
+  tablet's; the steps now fold for any game they would push the way in off, and the buttons stay in reach
+  where a phone's page scrolls) and Settings (Bots, Visual and Save ran a few lines over). Spades' fourteen
+  bids on an upright tablet share their frame's width (0 and 13 were cut off at its edges). Measured in the
+  three looks at eleven window sizes for all 24 games. With "Less motion" on, Firefox and Safari eased `zoom` over the
+  thousandth of a millisecond every element is given, so the fitter read the old size and gave up; it now
+  measures with transitions off (found by CI's Firefox and WebKit jobs, whose failures print the boxes).
+  Tests: `tests/ui/useFit.test.tsx`, `e2e/fit.spec.ts`.
+- **The hand summary says each thing once, at the size it matters.** A review of every game's summary on a
+  1280 × 800 laptop for where the space goes against what the player needs. The Muted Horn's orders were the
+  smallest thing on its summary and the point of it: each is now one line (the card, a size up and never
+  faded; its courier; what was asked; met or lost), the word "wins" is no longer said five times, the trick
+  chart is gone (a lot is its orders, not who took how many) and so is "Hand 1" over a lot's name. "Next hand"
+  is a button at the right, not a bar across the dialog (a phone keeps the bar under the thumb). Ninety-Nine's
+  "bid with" column repeated the whole hand beside it and pushed names into the bids: removed, and the bar
+  gives way before a name does. A need at the chart's top is written under its line (it ran into the heading),
+  and two needs a line apart (Skat's 61 and 60) are said together (one was printed on the other). Past
+  thirteen tricks, or in a narrow chart, a trick's pip is rank over suit (Black Maria's seventeen ran
+  together). The moon's note no longer repeats the heading's "shot the moon". Skat's working is set left like
+  the sheet above it. Covered by the summary tests in `tests/ui` and `e2e/fit.spec.ts`.
+- **The same review, the other screens.** The daily board's line under the header no longer says the dealer
+  (marked at the seat) or who is vulnerable (the goal bar says it). The Muted Horn's side board leaves the
+  lot's rule to the briefing while the briefing is on the felt, and says it once the briefing has gone. A
+  game's pitch on its intro is a size up from a tablet's width (it was the smallest type on the page and the
+  reason to play). Settings' hints are set in the face the rest of Settings uses, upright and a size up, not
+  small italic serif: the players are mostly older. Hearts' intro and rules no longer shout "ALL" and "LOSES".
 - **Three table looks, not six: Paris, New York and London.** A review of all
   six looks on the same hand (desktop and phone) found five of them to be one
   layout in different paint. A look now has to do a job no other look does:

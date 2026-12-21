@@ -492,18 +492,33 @@ export function OrdersBoard({ def, hand, playerNames, viewerSeat, sitting, bare 
       <h3 className="text-sm font-semibold uppercase" style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em', ...OUTFIT }}>
         {title ?? 'Orders'}
       </h3>
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {coop.tasks.map((t, i) => (
-          <li key={i} className="flex items-center justify-between gap-2">
-            <Order task={t} all={coop.tasks} />
-            <span className="text-base" style={{ color: t.owner === viewerSeat ? 'var(--t-gold-bright)' : 'var(--t-text-2)', ...OUTFIT }}>
-              {owner(t)}
-            </span>
-          </li>
-        ))}
+      {/* An order a line, read from its card: the card, whose it is beside it, what was asked of it, and how it
+          stands. The card is the order, so it leads and is never faded; the courier's name is next to it, not
+          across the box; "wins" is not said on every line (the key on the briefing says what a letter asks). */}
+      <ul className="t-orders mt-2 grid items-center" style={{ gridTemplateColumns: 'auto auto auto auto', justifyContent: 'start', columnGap: '0.6rem', rowGap: '0.3rem' }}>
+        {coop.tasks.map((t, i) => {
+          const words = beside(t, coop.tasks);
+          const cards = [t.card, t.also].filter((c): c is Card => c !== undefined);
+          const tone = t.status === 'failed' ? 'var(--t-red)' : 'var(--t-text)';
+          return (
+            <li key={i} className="contents" data-status={t.status} title={`${orderWords(t)}: ${orderMeaning(t)}`}>
+              <span className="inline-flex">{cards.map((c) => <Chip key={c.id} card={c} />)}</span>
+              <span className="text-base font-semibold" style={{ color: t.owner === viewerSeat ? 'var(--t-gold-bright)' : tone, ...OUTFIT }}>
+                {owner(t)}
+              </span>
+              <span className="min-w-0 text-base" style={{ color: t.status === 'failed' ? 'var(--t-red)' : 'var(--t-text-2)', ...OUTFIT }}>
+                {words}
+              </span>
+              <span className="text-base font-semibold" style={{ color: tone, ...OUTFIT }}>
+                {t.status !== 'open' && <span aria-label={t.status === 'done' ? 'met' : 'lost'} role="img">{STATUS_MARK[t.status]}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {!bare && coop.aside && <div className="mt-2"><DeadLetter coop={coop} /></div>}
-      {rule && !bare && (
+      {/* While the briefing is on the felt it says the lot's rule; the board says it once the briefing has gone. */}
+      {rule && !bare && hand.phase.kind !== 'briefing' && (
         <p className="mt-2 text-sm" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
           {rule}
         </p>

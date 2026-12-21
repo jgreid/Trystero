@@ -2,19 +2,24 @@
 
 import type { ReactNode } from 'react';
 import { useDialog } from '../../hooks/useDialog.js';
+import { useFit } from '../../hooks/useFit.js';
 
 export function Modal({
   children,
   onClose,
   ariaLabel,
   maxWidth = 540,
+  fit = false,
 }: {
   readonly children: ReactNode;
   readonly onClose?: () => void;
   readonly ariaLabel: string;
   readonly maxWidth?: number;
+  /** Set the contents a step smaller, to four fifths at most, while the window is too short for them (hooks/useFit.ts). */
+  readonly fit?: boolean;
 }) {
   const trapRef = useDialog<HTMLDivElement>(onClose);
+  const fitRef = useFit<HTMLDivElement>(0, fit);
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
@@ -48,7 +53,7 @@ export function Modal({
             </svg>
           </button>
         )}
-        {children}
+        <div ref={fitRef}>{children}</div>
       </div>
     </div>
   );

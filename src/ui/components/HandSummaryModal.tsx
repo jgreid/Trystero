@@ -31,6 +31,7 @@ import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdo
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
 import { useDialog } from '../hooks/useDialog.js';
+import { useFit } from '../hooks/useFit.js';
 import { handNoun } from '../data/handNoun.js';
 import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
@@ -99,6 +100,8 @@ export function HandSummaryModal({
   const def = sized ?? GAMES[gameId];
   // Esc is the Continue button (E8: every dialog traps focus and closes on Esc).
   const dialogRef = useDialog<HTMLDivElement>(onContinue);
+  // Fitted to the window (hooks/useFit.ts; summary.css answers `data-fit`).
+  const fitRef = useFit<HTMLDivElement>(3);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
   const seats = playingSeats(def);
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
@@ -115,7 +118,7 @@ export function HandSummaryModal({
   const noun = handNoun(def) === 'board' ? 'Board' : 'Hand';
   const label = gameOver
     ? `${def.coop ? 'Sitting' : 'Match'} complete${hand ? ` in ${hand.handNumber} ${noun.toLowerCase()}${hand.handNumber === 1 ? '' : 's'}` : ''}`
-    : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
+    : def.coop ? '' : hand ? `${noun} ${hand.handNumber}` : 'Hand complete';
   // The score sheet's lines: a partnership a line where the sides are pairs, otherwise a player a line.
   const lines: readonly (readonly SeatIndex[])[] = def.partnerships ?? seats.map((s) => [s]);
   const ours = (side: readonly SeatIndex[]): boolean => side.includes(viewerSeat);
@@ -151,15 +154,17 @@ export function HandSummaryModal({
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
+       <div ref={fitRef}>
         {/* One row on a wide screen: what happened (the heading), then the hand's turning point beside it. */}
         <div
           className="mb-2 flex flex-wrap items-end gap-x-6 gap-y-1 border-b pb-2"
           style={{ borderColor: 'var(--t-border-mid)' }}
         >
           <div>
-            <div className={`text-sm font-semibold${gameOver ? '' : ' t-sum-label'}`} style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+            {/* (A co-operative lot's heading names the lot: the count of deals says nothing beside it.) */}
+            {label !== '' && <div className={`text-sm font-semibold${gameOver ? '' : ' t-sum-label'}`} style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
               {label}
-            </div>
+            </div>}
             <div
               className={gameOver ? 't-sum-head text-3xl leading-tight' : 't-sum-head t-sum-story'}
               style={{
@@ -205,7 +210,7 @@ export function HandSummaryModal({
               {gameId === 'underTheRose' && <RoseRows result={result} seats={seats} />}
               {gameId === 'hearts' && <HeartsBreakdown result={result} seats={seats} />}
               {gameId === 'blackMaria' && <BlackMariaBreakdown result={result} seats={seats} />}
-              {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} {...(hand ? { hand } : {})} />}
+              {gameId === 'ninetyNine' && <NinetyNineBreakdown result={result} seats={seats} />}
               {gameId === 'spades' && <SpadesColumns result={result} match={match} />}
               {gameId === 'pinochle' && <PinochleColumns result={result} />}
               <ScoreColumns
@@ -238,13 +243,17 @@ export function HandSummaryModal({
                 <SkatBreakdown result={result} playerNames={playerNames} viewerSeat={viewerSeat} />
               </Suspense>
             )}
+          </div>
+          {/* The hand trick by trick: under the score, or under the hands when the score's column is the long one (`data-fit`). */}
+          <div className="t-sum-chart">
             {/* A match scored in IMPs ends on its scorecard, every board a line: where the IMPs went. It takes the
                 place of the last board's trick chart, which says less about the match. */}
             {gameOver && boards !== undefined && def.referenceTable !== undefined ? (
               <Suspense fallback={null}>
                 <ImpScorecard boards={boards} viewerSeat={viewerSeat} />
               </Suspense>
-            ) : (
+            ) : def.coop ? null : (
+              // (A co-operative lot is its orders, each met or missed: who took how many tricks is not its story.)
               <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
             )}
           </div>
@@ -293,6 +302,7 @@ export function HandSummaryModal({
             {continueLabel ?? (def.coop ? (gameOver ? 'New sitting' : hand?.coop?.result === 'lost' ? 'Deal it again' : 'Next lot') : gameOver ? 'New match' : 'Next hand')}
           </button>
         </div>
+       </div>
       </div>
     </div>
   );

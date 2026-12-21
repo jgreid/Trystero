@@ -108,14 +108,13 @@ export function IntroStage({
   const [stepsOpen, setStepsOpen] = useState(() => wideEnough() && !initialFriendsOpen && !returning);
   /** Room for the pitch above a returning table's circuits: a laptop's window or larger. */
   const roomy = (): boolean => typeof window === 'undefined' || window.innerWidth >= 1024 && window.innerHeight >= 800;
-  // A game that asks its level too has a line more than the page was cut for: where the open steps would put the
-  // way in under the screen, they start folded (once, before the first paint; the player may open them).
+  // Where the open steps would put the way in under the screen they start folded: once, before the first paint;
+  // the player may open them. (This runs before Modal's `fit`, which then sets smaller what is still a little over.)
   const fit = useRef<HTMLSpanElement>(null);
-  const hasLevels = def.levels !== undefined;
   useLayoutEffect(() => {
     const dialog = fit.current?.closest('[role=dialog]');
-    if (hasLevels && dialog && dialog.getBoundingClientRect().bottom > window.innerHeight) setStepsOpen(false);
-  }, [hasLevels]);
+    if (dialog && dialog.getBoundingClientRect().bottom > window.innerHeight) setStepsOpen(false);
+  }, []);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
   let primaryLabel: string;
@@ -129,6 +128,7 @@ export function IntroStage({
       {...(onClose ? { onClose } : {})}
       ariaLabel={`${c.def.name} — intro`}
       maxWidth={580}
+      fit
     >
       {/* One row: the way back and the game's name, centred between it and the close button's corner. */}
       <div className="mb-1 flex items-center gap-2">
@@ -156,7 +156,7 @@ export function IntroStage({
         {c.tagline}
       </div>
       <p
-        className={`mb-3 text-base leading-normal${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
+        className={`mb-3 text-base leading-normal sm:text-lg${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}
       >
         {copy.renderIntro(introHelpers)}
@@ -293,7 +293,8 @@ export function IntroStage({
         </div>
       )}
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-between">
+      {/* The way in stays in reach where a long page scrolls (a phone, a game with three questions to ask). */}
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-between" style={{ position: 'sticky', bottom: 0, zIndex: 1, background: 'var(--t-modal-bg)', paddingBlock: 6 }}>
         {/* The quiet pair: read the rules, or be walked through a first hand by the coach (4.0). */}
         <div className="flex flex-wrap gap-2">
           {[

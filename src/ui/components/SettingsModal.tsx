@@ -23,6 +23,7 @@ import { GameTab } from './SettingsModal/GameTab.js';
 import { RulesTab } from './SettingsModal/RulesTab.js';
 import { VisualTab } from './SettingsModal/VisualTab.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
+import { useFit } from '../hooks/useFit.js';
 
 // The Network tab (hosting, joining, the lobby) is the largest tab and the
 // last one a player opens: its own chunk, so this one stays inside its budget
@@ -92,6 +93,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
     onChange({ ...settings, remoteUrl, remoteRole });
   const setTargetScore = (targetScore: number | undefined) => setOptional('targetScore', targetScore);
 
+  const fitRef = useFit<HTMLDivElement>();
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-2 sm:p-4"
@@ -114,6 +116,8 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
           boxShadow: '0 0 60px rgba(201,169,97,0.2)',
         }}
       >
+       {/* Set a step smaller while a tab is a little taller than the window (hooks/useFit.ts); a page of rules to read scrolls. */}
+       <div ref={fitRef}>
         {/* One row on a wide screen: the title, the tabs, the way out. On a phone the tabs wrap under the title. */}
         <div className="mb-3 flex flex-wrap items-center gap-x-5 border-b" style={{ borderColor: 'var(--t-border-soft)' }}>
           <div className="flex items-center gap-3">
@@ -249,6 +253,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
             </Suspense>
           )}
         </div>
+       </div>
       </div>
     </div>
   );

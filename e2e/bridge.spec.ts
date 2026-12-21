@@ -128,14 +128,18 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 700]] as const) 
     await page.getByRole('button', { name: /^(begin|restart)/i }).click();
     const auction = page.getByRole('group', { name: 'Auction call picker' });
     await expect(auction).toBeVisible();
-    const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
-    expect(scrolls, 'the page scrolls').toBe(false);
-    const hand = (await page.getByLabel(/Your hand: 13 cards/).boundingBox())!;
-    expect(hand.y + hand.height, 'the hand runs off the screen').toBeLessThanOrEqual(height);
-    const box = (await auction.boundingBox())!;
-    const south = (await page.locator('.t-felt-south').boundingBox())!;
-    expect(box.y, 'the bidding box starts above the felt').toBeGreaterThanOrEqual((await page.locator('.t-felt').boundingBox())!.y);
-    expect(box.y + box.height, 'the bidding box runs into the seat strip').toBeLessThanOrEqual(south.y + 1);
-    expect(south.y + south.height, 'the seat strip is under the hand').toBeLessThanOrEqual(hand.y + 1);
+    // The boxes are read one after another while the table settles after the deal (WebKit in CI read the hand
+    // before the seat strip had come to rest, 5 px apart): the same bounds, held to once the layout is still.
+    await expect(async () => {
+      const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
+      expect(scrolls, 'the page scrolls').toBe(false);
+      const hand = (await page.getByLabel(/Your hand: 13 cards/).boundingBox())!;
+      expect(hand.y + hand.height, 'the hand runs off the screen').toBeLessThanOrEqual(height);
+      const box = (await auction.boundingBox())!;
+      const south = (await page.locator('.t-felt-south').boundingBox())!;
+      expect(box.y, 'the bidding box starts above the felt').toBeGreaterThanOrEqual((await page.locator('.t-felt').boundingBox())!.y);
+      expect(box.y + box.height, 'the bidding box runs into the seat strip').toBeLessThanOrEqual(south.y + 1);
+      expect(south.y + south.height, 'the seat strip is under the hand').toBeLessThanOrEqual(hand.y + 1);
+    }).toPass({ timeout: 5_000 });
   });
 }

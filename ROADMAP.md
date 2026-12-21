@@ -220,6 +220,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
 - Per-match wins in the tournament harness's summary (it reports per hand).
+- From the fit review of 2026-12-21 (every dialog measured; `hooks/useFit.ts`), what still scrolls: The Muted
+  Horn's briefing on a phone and an upright tablet when a lot's orders are new to the player (the page scrolls
+  and the hand goes under the fold; from lot 30 by about 230 px); its intro on a phone (three questions; the
+  buttons stay in reach); Duplicate Bridge's field of nine tables in a phone's summary; Settings on a phone
+  held sideways; the daily result pages were not measured (they need a played board). A hand thrown in before
+  its first trick (Pinochle) reopens on the game list, not on its summary.
 - Settings' Rules tab (the rules' own text) and Network tab scroll on a phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
 - From the 2026-12-14 screen audit (`docs/DESIGN_ETHOS.md` rules 15 to 21), not yet done: the intro's step
   numbers and the long rules text were not reviewed line by line; Pinochle's pass of four from twenty cards
