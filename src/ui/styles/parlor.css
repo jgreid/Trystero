@@ -96,5 +96,5 @@ html:not([data-look]) {
     [role='dialog'] [style*='2.25rem'] { font-size: 1.7rem !important; }
   }
 }
-/* Paris by day: a card that may not be played keeps its ink on a greyed face (see looks.css). */
+/* Paris by day: a card that may not be played keeps its ink on a greyed face (New York's rule is in looks.css). */
 html.theme-light:not([data-look]) [data-card][data-dimmed] { opacity: 1 !important; filter: brightness(0.8) saturate(0.75); }

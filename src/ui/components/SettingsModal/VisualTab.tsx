@@ -115,7 +115,7 @@ export function VisualTab({
       </Row>
       <Row label="Table look">
         <Choice
-          options={[['parlor', 'Paris'], ['ledger', 'New York'], ['compass', 'Berlin'], ['theatre', 'London'], ['tokyo', 'Tokyo']]}
+          options={[['parlor', 'Paris'], ['ledger', 'New York'], ['theatre', 'London']]}
           value={look}
           onChange={onChangeLook}
         />

@@ -187,10 +187,8 @@ function SeatName({ name, onOpen }: { readonly name: string; readonly onOpen: ((
       onClick={onOpen}
       aria-label={`${name}: seat card`}
       aria-haspopup="dialog"
-      // A long name steps down a size where a look sets names large (Berlin), before it breaks mid-word.
+      // A long name steps down a size where a seat is narrow (play.css), before it breaks mid-word.
       data-long={name.length > 8 || undefined}
-      // Seven or eight letters: Berlin's side seats at laptop widths set the name a little smaller, whole.
-      data-mid={(name.length > 6 && name.length < 9) || undefined}
       className="t-seat-name max-w-full text-left wrap-break-word"
       // The dotted rule under it (a name is a button to its seat card) is the table sheet's (play.css).
       style={{ font: 'inherit', color: 'inherit' }}

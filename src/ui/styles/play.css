@@ -50,8 +50,6 @@
   transition: left 260ms cubic-bezier(0.2, 0.7, 0.2, 1), top 260ms cubic-bezier(0.2, 0.7, 0.2, 1), width 260ms, height 260ms, opacity 200ms;
 }
 html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-shadow: none; }
-html[data-look='compass'] .t-turn { border-radius: 0; box-shadow: none; border-width: 3px; }
-html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-shadow: none; translate: 0 0.6rem; }
 
 /* The Data view (TableLayout, DataPanels): its header button:not(.t-new-b) shows where the
    log is a column (elsewhere the log's sheet carries the same panels), and
@@ -702,7 +700,7 @@ html[data-look='tokyo'] .t-turn { border-width: 0 0 4px; border-radius: 0; box-s
   .t-felt-coop .t-felt-south { display: none; }
 }
 /* A felt beside the score column on a small laptop or a tablet on its side is 375 px wide: the player's orders keep clear of the slip in its left corner. */
-@media (min-width: 1024px) and (max-width: 1279.98px) { html:not([data-look='compass']) .t-felt-south:has(.t-my-orders) { padding-left: 9.5rem; } }
+@media (min-width: 1024px) and (max-width: 1279.98px) { html .t-felt-south:has(.t-my-orders) { padding-left: 9.5rem; } }
 @media (max-width: 767.98px) and (min-height: 520px) {
   .t-shell .t-felt.t-felt-coop { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; grid-template-areas: 'west' 'north' 'east' 'trick'; gap: 4px; }
   .t-felt-coop .t-felt-trick { min-height: 104px; }

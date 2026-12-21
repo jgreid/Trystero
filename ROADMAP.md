@@ -198,13 +198,12 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
-- The table looks (`docs/DESIGN_ETHOS.md`): a light New York and a dark Berlin (they
-  own one palette each and ignore the Night/Light theme, as do London and Tokyo: the
-  theme switch does nothing under four looks of five, so one picker for both, with a
-  line on what each look is for, is proposed); New York's seats say no bid or tricks
-  on a wide screen (the column does); London's over- and under-bid figures are red on
-  brass; a long name is cut short over the trick list in every look; card faces and backs
-  of their own; a phone layout per look (a phone gets the style only).
+- The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): New York and London own one
+  palette each and ignore the Night/Light theme, so one picker for both, with a line
+  on what each look is for, is proposed; Paris by day could shed frames, as Tokyo did;
+  New York's seats say no bid or tricks on a wide screen (the column does); London's
+  over- and under-bid figures are red on brass; a long name is cut short over the
+  trick list in every look.
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; the eleven front-page games
   fit the smallest phones (375 × 667) at all three sizes, but on a 320 px
@@ -225,8 +224,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
 - Per-match wins in the tournament harness's summary (it reports per hand).
-- Settings' Rules tab (the rules' own text) and Network tab scroll on a phone; Berlin's Visual tab runs 40 px
-  over on a 390 × 664 phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
+- Settings' Rules tab (the rules' own text) and Network tab scroll on a phone. A Bridge auction of five rounds or more still scrolls the column on a short laptop.
 - From the 2026-12-14 screen audit (`docs/DESIGN_ETHOS.md` rules 15 to 21), not yet done: the intro's step
   numbers and the long rules text were not reviewed line by line; Pinochle's pass of four from twenty cards
   was not looked at on the felt (it follows an auction the audit rig does not play).

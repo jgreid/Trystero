@@ -3,9 +3,9 @@
 Written 2026-12-09 for the wide-screen pass (desktop and iPad landscape) after
 Jeff's brief: the table must fit one screen at 100 %, the design language must
 get more compact, "Bauhaus meets Pynchon in a card parlor", and it should learn
-from Edward Tufte. Three takes on this ethos are built as table looks
-(`src/ui/styles/looks.css`), chosen in Settings → Visual; Jeff decided to keep
-all three as options beside the standing table.
+from Edward Tufte. Takes on this ethos are built as table looks
+(`src/ui/styles/looks.css`), chosen in Settings → Visual: two stand beside the
+standing table today (see "Three looks, each with a job").
 
 ## What the table has to say
 
@@ -95,18 +95,28 @@ apart, structure wins on the table and voice wins in the words.
 ## The looks are cities (2026-12-12)
 
 The player picks a look by its city: **Paris** (the Parlor, Art Nouveau
-turning Deco, by night), **New York** (the Ledger, a drafting sheet), **Berlin**
-(the Compass, Bauhaus), **London** (the Theatre, baize and brass) and **Tokyo**
-(ink on paper). The older names are the ids a save holds (`parlor`, `ledger`,
-`compass`, `theatre`) and the names this document and the stylesheets use for
-them; Tokyo was a city from the start (`tokyo`).
+turning Deco, by night or by day), **New York** (the Ledger, a drafting sheet)
+and **London** (the Theatre, baize and brass). The older names are the ids a
+save holds (`parlor`, `ledger`, `theatre`) and the names this document and the
+stylesheets use for them.
 
-A look earns its place by doing a job no other look does (2026-12-21, a review
-of all six on the same hand). **Shanghai** (Shanghai Deco, 4.2 to 4.10) did
-Paris's job in other colours, on the same layout, and was retired; a save that
-holds it opens as Paris. Berlin stayed, repaired: the red disc and band under
-the trick marked nothing and went, and the match score is said once, in the
-column.
+## Three looks, each with a job (2026-12-21)
+
+There were six. A review of all six on the same hand (desktop and phone) found
+five of them to be one layout in different paint, and the rule that came out
+of it is: **a look earns its place by doing a job no other look does.**
+
+- **Paris** is the house table, and the only one with a night and a day.
+- **New York** is the only cool, pale ground, and the only one that lays the
+  figures out as a sheet.
+- **London** is the only different layout: no score column, so the widest felt.
+
+What left, and why: **Shanghai** (Shanghai Deco) was Paris in other colours.
+**Berlin** (the Compass, Bauhaus: black blocks and primaries on cream) and
+**Tokyo** (ink on washi, no frames) were dark ink on cream paper on the
+standing layout, which Paris by day already is. A save that holds Shanghai
+opens as Paris; one that holds Berlin or Tokyo opens as Paris by day. A new
+look has to pass the same test before it is built.
 
 ## The rules
 
@@ -306,14 +316,12 @@ help"), so the pack map stays with the Beginner level and is not one press
 away at Normal. Where the log is itself a sheet (a phone, the Theatre look) there is one
 button, Scores, and the same panels follow the scores in it.
 
-## The three takes
+## The takes
 
-All three share the one-screen layout and the compact seats, and each answers
+All share the one-screen layout and the compact seats, and each answers
 "where do the figures live" its own way: Parlor puts this hand's number at
 the seat and the match score in the column; Ledger puts every figure in one
-ruled table and leaves names and cards on the page; Compass stands every
-figure at its seat and keeps the column for the auction and the tricks
-played; Theatre has no column, so the seats carry it all. Each is a room of
+ruled table and leaves names and cards on the page; Theatre has no column, so the seats carry it all. Each is a room of
 its own: a look owns its palette (it resets the theme tokens, so the Night and
 Light themes apply to Parlor only), its typeface and its ornament.
 
@@ -351,29 +359,11 @@ Light themes apply to Parlor only), its typeface and its ornament.
   The goal is a sentence with a sparkline of the hand; the turn and the trump
   are words; bids and counts are figures, not badges; the log is a ruled
   column of tables and match scores appear once, there.
-- **Compass** (Bauhaus). Cream paper, black blocks and the three primaries,
-  every corner square (cards included) and a geometric sans in capitals. Each
-  seat carries one of the three primary forms in its primary colour: West a
-  yellow triangle, North a red square, East a blue circle, the viewer a black
-  diamond with the name in black (no bot's colour). The cards of the trick lie on the paper (a red disc, later a red band,
-  stood under them until 2026-12-21; it marked nothing), with no drop shadows anywhere; each seat is a black block with its own primary
-  and turns yellow on its turn; the goal is a black bar in capitals; a decision
-  is a paper block with a blue shadow. The hand runs the full width of the
-  window on a wide screen.
 - **Theatre** (the card parlor after hours). Oxblood walls with a damask and a
   lamp, green baize in a brass and mahogany rail, a marquee of bulbs round the goal, brass plaques for the seats
   (the one to act is lit) and the hand on the rail. On a wide screen the log
   waits behind a "Scores" button as a drawer; each
   seat keeps its match score, since the log is not in view.
-
-- **Tokyo** (ink on paper). The fewest devices of any look. Washi for a
-  ground, its fibre the only texture; sumi ink for every word and line; one
-  vermilion. No felt, no frames, no capitals, no italics, one typeface (Zen
-  Kaku Gothic New): regions are told apart by the space between them and,
-  where space is not enough, a hairline. The vermilion is the seal: whose
-  turn it is when it is yours, a verdict, a stroke under the seat to play,
-  your side's line on a chart, and the red suits. Nothing else is coloured,
-  so the eye has one place to go. Layout is the standing table's.
 
 **Parlor** is the default: a card room of about 1930, after midnight. Black
 lacquer, a claret felt lit from its centre and candle gold ("luxurious and
@@ -412,7 +402,7 @@ mark that looks like data.
 
 A look has two parts. Its style (palette, type, frames, the sparkline, the
 table) applies at every width, on phones and in every dialog and the home
-screen. Its layout (the full-width hand, Compass's grid, Theatre's drawer)
+screen. Its layout (Ledger's ruled column, Theatre's drawer)
 needs a wide screen.
 
 ## Sources

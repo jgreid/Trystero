@@ -1,4 +1,4 @@
-// A card that may not be played carries `data-dimmed`: the light tables (New York, Berlin, Tokyo, Paris by
+// A card that may not be played carries `data-dimmed`: the light tables (New York, Paris by
 // day) grey its face by that mark and keep its ink, where fading it to 35 % lost it in the paper
 // (styles/looks.css, styles/parlor.css). A playable card carries no mark.
 

@@ -11,31 +11,34 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
-- **Five table looks, not six, and Berlin repaired.** A review of all six looks
-  on the same hand (desktop and phone) found five of them to be one layout in
-  different paint, and two faults that got in the way of play.
-  - *Shanghai is retired.* It was Paris in other colours on the same layout,
-    with a condensed face harder to read than Paris's. A save that holds it
-    opens as Paris (`sanitizeSettings` drops an unknown look); its stylesheet
-    block and web font are gone.
+- **Three table looks, not six: Paris, New York and London.** A review of all
+  six looks on the same hand (desktop and phone) found five of them to be one
+  layout in different paint. A look now has to do a job no other look does:
+  Paris is the house table (by night or by day), New York the pale sheet with
+  the figures laid out, London the wide table with no score column.
+  - *Shanghai, Berlin and Tokyo are retired.* Shanghai was Paris in other
+    colours; Berlin and Tokyo were dark ink on cream paper on the standing
+    layout, which Paris by day already is. A save that holds Shanghai opens as
+    Paris, and one that holds Berlin or Tokyo opens as Paris with the light
+    theme (`sanitizeSettings`). The looks' stylesheet is half its size
+    (49 KB to 24 KB before compression) and three web fonts are no longer
+    fetched (Big Shoulders Display, Jost, Zen Kaku Gothic New).
   - *A card you may not play stays readable on a light table.* It was drawn at
-    35 % strength in every look; on New York, Berlin, Tokyo and Paris by day it
-    all but vanished into the paper and the hand could not be read. There its
-    face is now greyed and its rank and suit keep their ink
-    (`data-dimmed` on the card; `looks.css`, `parlor.css`). Dark tables are
-    unchanged.
-  - *Berlin.* The red disc and band under the trick marked nothing and are
-    gone. The match score is said once, in the column, as in the standing
-    table (it stood at every seat too, and a partnership game said it twice).
-    Take back no longer lies on the player's own name or score: the slip now
-    keeps clear of the viewer's seat in every look (`TakeBackButton.tsx`), and
-    in Berlin it is set in plain letters. A side seat's figures fit their block
-    on a phone.
+    35 % strength in every look; on New York and Paris by day it all but
+    vanished into the paper and the hand could not be read. There its face is
+    now greyed and its rank and suit keep their ink (`data-dimmed` on the
+    card; `looks.css`, `parlor.css`). Dark tables are unchanged.
+  - *Take back keeps clear of the player's own seat* as it does of the other
+    seats: the slip's placement now counts the viewer's name and bid
+    (`TakeBackButton.tsx`).
   - *The hand summary.* A long pair of names turns onto a second line; on one
     it ran under the bid figure beside it.
-  Tests: `tests/ui/look.test.ts` (a retired look opens as the standing table),
-  `tests/ui/playingCardDimmed.test.tsx` (a dimmed card carries the mark the light
-  tables grey it by); `e2e/a11y.spec.ts` no longer loops Shanghai.
+  Tests: `tests/ui/look.test.ts` (the three looks; a retired look opens as the
+  standing table, Berlin and Tokyo by day), `tests/ui/playingCardDimmed.test.tsx`
+  (a dimmed card carries the mark the light tables grey it by);
+  `e2e/smoke.spec.ts` tells a look by New York's ink and sheet;
+  `e2e/mobile.spec.ts` runs its look loops over Paris, New York and London;
+  `e2e/a11y.spec.ts` checks New York.
 
 - **The public address is `trystero.tearsinrain.ai`.** Production moved to a
   domain of its own (the Worker answers at `waste.tearsinrain.ai`); the

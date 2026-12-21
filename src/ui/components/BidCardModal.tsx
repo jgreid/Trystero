@@ -109,7 +109,7 @@ export function BidCardModal({ subject, onClose }: BidCardModalProps) {
         aria-modal="true"
         aria-label={title}
         className="t-bidcard-dialog w-full max-w-2xl rounded-xl p-4 sm:p-5"
-        // The dialog's own ground, not the panel's: three looks (New York, Berlin, Tokyo) have a clear panel, and the card was set over the table.
+        // The dialog's own ground, not the panel's: New York has a clear panel, and the card was set over the table.
         style={{ background: 'var(--t-modal-bg)', border: '1px solid var(--t-gold)', color: 'var(--t-text)' }}
       >
         <div className="mb-3 flex items-start justify-between gap-3">

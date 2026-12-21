@@ -500,8 +500,8 @@ state, and the accessibility and theming conventions. In short:
 - **A guided first hand** per game (`components/Coach.tsx`; the words in
   `data/coach.ts` and `data/lessons.ts`, the deals in `data/lessonDeals.ts`,
   re-found with `npx tsx bin/find-lesson-deals.ts`).
-- **Beginner / Normal / Expert** per game; night and light themes and four more
-  looks (New York, Berlin, London, Tokyo; Paris is the standing one) in Settings → Visual.
+- **Beginner / Normal / Expert** per game; night and light themes and two more
+  looks (New York and London; Paris is the standing one) in Settings → Visual.
 - **Pass-and-play:** any seats can be human; a curtain hides the device
   between two players' turns.
 - **Watching the bots** (no human seat): pause and step, runs of 10 to 1,000

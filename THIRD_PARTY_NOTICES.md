@@ -24,8 +24,7 @@ families at run time (`index.html`; the looks' stylesheets under
 
 - Cormorant Garamond, Outfit and JetBrains Mono (every look);
 - Elsie Swash Caps and Josefin Sans;
-- Architects Daughter, Barlow Semi Condensed, Big Shoulders Display, Jost and
-  Zen Kaku Gothic New.
+- Architects Daughter and Barlow Semi Condensed.
 
 A font named in a stylesheet and not listed here (Futura, Century Gothic,
 Helvetica Neue, Arial Narrow) is used only if the player's own device has it.

@@ -37,15 +37,20 @@ export type SeatStrategyId =
 
 export type Theme = 'night' | 'light';
 /**
- * The table's look on a wide screen (docs/DESIGN_ETHOS.md): Parlor is the
- * standing table; Ledger, Compass and Theatre restyle it (styles/looks.css).
- * The player knows them by city (4.2): Paris (parlor), New York (ledger),
- * Berlin (compass), London (theatre). The ids are what a save holds, so they
- * keep their first names. Tokyo (4.2) was a city from the start. Shanghai (4.2) was
- * retired 2026-12-21 as Paris in other colours: a save that holds it opens as Paris.
+ * The table's look (docs/DESIGN_ETHOS.md): Parlor is the standing table;
+ * Ledger and Theatre restyle it (styles/looks.css). The player knows them by
+ * city (4.2): Paris (parlor), New York (ledger), London (theatre). The ids are
+ * what a save holds, so they keep their first names.
  */
-export const LOOKS = ['parlor', 'ledger', 'compass', 'theatre', 'tokyo'] as const;
+export const LOOKS = ['parlor', 'ledger', 'theatre'] as const;
 export type Look = (typeof LOOKS)[number];
+/**
+ * Looks that left on 2026-12-21, when six became three (each did a job another
+ * look already did). Shanghai was Paris in other colours and opens as Paris.
+ * Berlin (compass) and Tokyo were ink on cream paper, as Paris by day is, so a
+ * save that holds one opens as Paris with the light theme.
+ */
+const RETIRED_LIGHT_LOOKS: readonly unknown[] = ['compass', 'tokyo'];
 
 /**
  * Match driver mode.
@@ -560,6 +565,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
   void _bots;
   return {
     ...(rest as unknown as SettingsSnapshot),
+    ...(RETIRED_LIGHT_LOOKS.includes(rawLook) ? { theme: 'light' as const } : {}),
     gameId,
     seats,
     bots: BOTS_REVISION,
