@@ -192,6 +192,9 @@
 /* Beside the hands the chart's hairline runs on from theirs: no gap between the two. */
 @media (min-width: 1000px), (min-width: 640px) and (max-height: 519.98px) {
   .t-sum.t-sum:is([data-fit='2'], [data-fit='3']) .t-sum-cols { row-gap: 0; }
+}
+/* Only a phone held sideways lets the chart go: a laptop that is still short is set smaller instead. */
+@media (min-width: 640px) and (max-height: 519.98px) {
   .t-sum[data-fit='3'] .t-sum-chart { display: none; }
   /* There the hand's number goes too (the header has it) and six players' lines close up once more: a call's line each. */
   .t-sum[data-fit='3'] .t-sum-label { display: none; }

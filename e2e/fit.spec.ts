@@ -37,11 +37,25 @@ async function open(page: Page, settings: Record<string, unknown>, size: { width
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
 }
 
-/** How far the topmost dialog, or the box it scrolls in, runs over. */
-const over = (page: Page): Promise<number> =>
+/** 'fits', or the boxes that say why not: a browser this was not written in is read from the failure's message. */
+const fits = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1)!;
-    return Math.max(dialog.scrollHeight - dialog.clientHeight, (dialog.parentElement?.scrollHeight ?? 0) - (dialog.parentElement?.clientHeight ?? 0));
+    const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1) as HTMLElement;
+    const outer = dialog.parentElement!;
+    const run = Math.max(dialog.scrollHeight - dialog.clientHeight, outer.scrollHeight - outer.clientHeight);
+    if (run <= 1) return 'fits';
+    const zoomed = [...dialog.querySelectorAll<HTMLElement>('div')].find((d) => d.style.zoom !== '');
+    const inner = (zoomed ?? dialog.firstElementChild) as HTMLElement;
+    return JSON.stringify({
+      over: run,
+      fit: dialog.dataset['fit'] ?? outer.dataset['fit'],
+      zoom: zoomed?.style.zoom ?? 'none',
+      dialog: [dialog.scrollHeight, dialog.clientHeight, Math.round(dialog.getBoundingClientRect().height)],
+      outer: [outer.scrollHeight, outer.clientHeight],
+      inner: [Math.round(inner.getBoundingClientRect().height), inner.offsetHeight, inner.scrollHeight],
+      overflowY: [getComputedStyle(dialog).overflowY, getComputedStyle(outer).overflowY],
+      window: [innerWidth, innerHeight],
+    });
   });
 
 test('Under the Rose at six: the hand summary is one screen on a laptop, and on a phone held sideways', async ({ page }) => {
@@ -53,7 +67,7 @@ test('Under the Rose at six: the hand summary is one screen on a laptop, and on 
   const summary = page.getByRole('dialog', { name: 'Hand complete' });
   await expect(summary).toBeVisible({ timeout: 90_000 });
   await expect(summary.locator('.t-tally-name')).toHaveCount(6);
-  await expect.poll(() => over(page), { message: 'the summary does not scroll at 1280 × 800' }).toBeLessThanOrEqual(1);
+  await expect.poll(() => fits(page), { message: 'the summary does not scroll at 1280 × 800' }).toBe('fits');
   const next = summary.getByRole('button', { name: /^next hand$/i });
   const chart = summary.locator('.t-sum-pic');
   for (const [what, part] of [['the way on', next], ['the trick chart', chart]] as const) {
@@ -69,7 +83,7 @@ test('Under the Rose at six: the hand summary is one screen on a laptop, and on 
   // The deal is not seeded, and each call is a line under the score: up to three (most hands) the summary is
   // one screen; a hand of four to six calls scrolls them under the way on, which stays in view either way.
   const calls = await summary.getByText(/^Trick \d+: .* called /).count();
-  if (calls <= 3) await expect.poll(() => over(page), { message: 'the summary does not scroll at 932 × 430' }).toBeLessThanOrEqual(1);
+  if (calls <= 3) await expect.poll(() => fits(page), { message: 'the summary does not scroll at 932 × 430' }).toBe('fits');
   await expect.poll(async () => { const b = (await next.boundingBox())!; return b.y + b.height; }, { message: 'the way on is in view at 932 × 430' }).toBeLessThanOrEqual(430);
   const sheet = (await summary.locator('.t-tally').boundingBox())!;
   const hands = (await summary.getByRole('group', { name: /hands as dealt/ }).boundingBox())!;
@@ -88,7 +102,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }])
       await expect
         .poll(async () => { const b = (await begin.boundingBox())!; return b.y + b.height; }, { message: `${String(game)}: Begin is on the screen` })
         .toBeLessThanOrEqual(size.height);
-      expect(await over(page), `${String(game)}: the intro does not scroll`).toBeLessThanOrEqual(1);
+      expect(await fits(page), `${String(game)}: the intro does not scroll`).toBe('fits');
       await page.getByRole('button', { name: /back/i }).first().click();
     }
   });
@@ -102,7 +116,7 @@ test('Settings at 1280 × 800: the Bots tab does not scroll', async ({ page }) =
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   for (const tab of ['game', 'bots', 'visual', 'save']) {
     await dialog.getByRole('button', { name: new RegExp(`^${tab}$`, 'i') }).click();
-    await expect.poll(() => over(page), { message: `${tab}: the dialog does not scroll` }).toBeLessThanOrEqual(1);
+    await expect.poll(() => fits(page), { message: `${tab}: the dialog does not scroll` }).toBe('fits');
   }
 });
 
