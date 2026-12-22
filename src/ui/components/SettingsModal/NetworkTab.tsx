@@ -11,7 +11,7 @@ import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js
 import { isLocalOnlyOrigin } from '../../data/share.js';
 import { CopyButton } from '../CopyButton.js';
 import type { MatchMode, RemoteRole } from '../../data/persistence.js';
-import { Row, Toggle } from './primitives.js';
+import { Advanced, Row, Toggle } from './primitives.js';
 
 const inputStyle: React.CSSProperties = {
   background: 'var(--t-panel)',
@@ -142,7 +142,10 @@ export function NetworkTab({
           onChange={onChangeErrorReports}
         />
       )}
-      <Advanced collapsed={BUILT_IN_LOBBY_URL !== ''}>
+      {/* A deployed build (one with its own lobby) tucks the server, room and mode controls away: players
+          start tables from the game intro, and the Remote switch pressed early was the first-deploy trap.
+          A local build (developers, `wrangler dev`) shows them open. */}
+      <Advanced label="Advanced: servers and room addresses" collapsed={BUILT_IN_LOBBY_URL !== ''}>
         <Row label="Match mode">
           <div className="flex items-center gap-2">
             {(['local', 'remote'] as const).map((m) => (
@@ -325,26 +328,5 @@ export function NetworkTab({
         </p>
       </Advanced>
     </div>
-  );
-}
-
-/**
- * A deployed build (one with its own lobby) tucks the server, room and mode
- * controls under "Advanced": players start tables from the game intro, and
- * the Remote switch pressed early was the first-deploy trap. A local build
- * (developers, `wrangler dev`) shows them open, as before.
- */
-function Advanced({ collapsed, children }: { readonly collapsed: boolean; readonly children: React.ReactNode }) {
-  if (!collapsed) return <>{children}</>;
-  return (
-    <details className="space-y-4">
-      <summary
-        className="cursor-pointer text-xs uppercase tracking-widest"
-        style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' }}
-      >
-        Advanced: servers and room addresses
-      </summary>
-      <div className="mt-4 space-y-4">{children}</div>
-    </details>
   );
 }

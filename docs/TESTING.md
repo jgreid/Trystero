@@ -108,7 +108,7 @@ number.
 | 3 | Finish a hand, then **Replay hand** on the summary (local play only). | The replay scrubber steps through every trick (prev / slider / next). |
 | 4 | Settings → Bots → all four seats bots; **run 50** in the Observation panel beside the table. | The Tournament summary opens when the 50 hands finish. |
 | 5 | Settings → Visual → theme **light**; reload. | The theme stays light. |
-| 6 | Settings → Bots → South = `strategist`, **Show bot reasoning** on. | The reasoning panel updates each turn. |
+| 6 | Settings → Bots → South = `strategist`; open **Advanced: for testing** and turn **Show bot reasoning** on. | The reasoning panel updates each turn. |
 | 7 | Hearts, **Show speech bubbles** on (Settings → Bots). | Bot lines fire on plays, the pass and the Q♠. |
 | 8 | Keyboard only: Tab to the hand, Enter or Space to play; a screen reader on if you have one; Settings → Visual → reduced motion. | A whole hand is playable without a mouse; tricks are announced; nothing animates with reduced motion on. |
 | 9 | On a phone, portrait and sideways. | No sideways scrolling anywhere; held sideways the whole table is one screen (the header's buttons beside the goal line, the hand in one row) and nothing scrolls; the fan stays in reach; one tap plays a card and a quick second tap never zooms the page. |
@@ -144,7 +144,7 @@ Steps 5–7 test a sleeping phone, a silent connection and a second tab; step
 | 11 | A: **play again**. B and D open A's new invite; C rejoins with it too. After at least a minute, someone opens the **old** invite. | A new table at a new address, dealt when all four are in. The old address offers a fresh waiting table. |
 | 12 | A, alone: Settings → Network → Bot seats **3** → **create Hearts match** → **go to the table**; make sure no watch link is open; then turn Wi-Fi off (or close the tab) for two minutes and come back. | On return the bots have *not* played the match out: play stopped at A's turn. The server log shows `stand-in-deferred`. |
 
-Record one row per run: the date, the build (the "Trystero 5.0.0 (abc1234)"
+Record one row per run: the date, the build (the "Trystero 5.0.1 (abc1234)"
 line at the foot of Settings → Rules), each device with browser and OS
 version, pass/fail per step, and the issue number for any failure.
 
@@ -187,8 +187,8 @@ app sends on its own, and only when you tap it.)
 ## For the host
 
 **Order of events.** Merge the release → finish the one-time Cloudflare
-setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v5.0.0 &&
-git push origin v5.0.0` (deploys production) → the runbook's smoke checks →
+setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v5.0.1 &&
+git push origin v5.0.1` (deploys production) → the runbook's smoke checks →
 fill in the URL above → run the remote script once → two-week cycles until
 the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
 

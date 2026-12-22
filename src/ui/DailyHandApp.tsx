@@ -310,6 +310,7 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
       }
     >
       <TableLayout
+        solo
         table={
           <Table
             hand={hand}

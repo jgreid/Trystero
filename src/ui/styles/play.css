@@ -65,6 +65,16 @@ html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-
   .t-data-wrap .t-log-sheet > .sticky > [aria-hidden='true'] { display: none; }
 }
 
+/* A table whose column would stand empty (TableLayout `solo`: the daily hand) has none in any look: the felt
+   takes the width and the log waits in a drawer behind "Scores", as in London. */
+@media (min-width: 1024px) {
+  .t-layout.t-solo { grid-template-columns: minmax(0, 1fr); }
+  .t-layout.t-solo > aside { display: none; }
+  .t-shell:has(.t-solo) .t-log-btn { display: inline; }
+  .t-shell:has(.t-solo) .t-log-wrap { display: flex; flex-direction: row; justify-content: flex-end; }
+  .t-shell:has(.t-solo) .t-log-sheet { width: 420px; height: 100%; max-height: none; border-radius: 0 !important; }
+}
+
 /*
  * A phone held sideways (844 × 390, 667 × 375), or any window as short: one
  * screen and no scrolling, as everywhere else. The page header gives up its

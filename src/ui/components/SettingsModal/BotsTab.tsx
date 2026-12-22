@@ -1,5 +1,5 @@
 // Bots tab: who sits in each chair (you, or a bot at one of three levels: Beginner, Standard, Expert),
-// bot speed and the debug toggles. The engines behind the levels are not named here (4.7), and the test
+// bot speed and, under an Advanced fold, the two testing switches. The engines behind the levels are not named here (4.7), and the test
 // bots are not offered: a seat an old save left on one keeps it, under its own name, until it is changed.
 
 import type { SeatStrategyId } from '../../data/persistence.js';
@@ -7,7 +7,7 @@ import { LADDER, STRATEGY_META, levelName, oneBotLevel } from '../../data/strate
 import { RECOMMENDED_BOT } from '../../data/persistence.js';
 import type { GameId } from '../../data/gameCatalog.js';
 import type { BotSpeed } from '../../data/names.js';
-import { Row, Toggle, lit, selectStyle } from './primitives.js';
+import { Advanced, Row, Toggle, lit, selectStyle } from './primitives.js';
 
 export function BotsTab({
   gameId,
@@ -45,16 +45,12 @@ export function BotsTab({
         ? ['You', 'First on your left', 'Second on your left', 'Third on your left']
         : ['South (you)', 'West', 'North', 'East'];
   const shown = players === 3 ? ([0, 1, 2] as const) : ([0, 1, 2, 3] as const);
-  // "Show all hands" reveals every seat face-up. With more than one human seat
-  // (hot-seat play) that defeats the between-turns handoff concealment, so warn
-  // when both are on together.
   const expert = RECOMMENDED_BOT[gameId];
   const single = oneBotLevel(gameId);
   const offered: readonly SeatStrategyId[] = single ? ['human', expert] : ['human', ...LADDER, expert];
   // In a game with one level every bot on the ladder is the same choice.
   const shownAs = (s: SeatStrategyId): SeatStrategyId => (single && (LADDER as readonly string[]).includes(s) ? expert : s);
   const label = (s: SeatStrategyId): string => (s === 'human' ? 'Human' : levelName(s, expert, single));
-  const humanSeats = shown.filter((i) => seats[i] === 'human').length;
   return (
     <div className="space-y-4">
       {players === 3 && (
@@ -110,30 +106,23 @@ export function BotsTab({
         value={showBotSpeech}
         onChange={onChangeShowBotSpeech}
       />
-      {/* The peek lists literal cards from the Strategist's hidden hand, so
-          like "Show all hands" it is a debug/observation aid — label it as
-          revealing cards so a player doesn't flip it on mid-match unawares. */}
-      <Toggle
-        label="Show bot reasoning"
-        name="Show bot reasoning (reveals Strategist cards, debug)"
-        hint="Reveals the Bridge expert's cards (debug)."
-        value={showBotReasoning}
-        onChange={onChangeShowBotReasoning}
-      />
-      <Toggle
-        label="Show all hands (debug)"
-        value={showAllHands}
-        onChange={onChangeShowAllHands}
-      />
-      {showAllHands && humanSeats > 1 && (
-        <p
-          className="text-xs"
-          style={{ color: 'var(--t-gold-mid)', fontFamily: 'Outfit, sans-serif' }}
-        >
-          Heads up: with more than one human seat this reveals every hand and
-          defeats the hot-seat handoff screen between turns.
-        </p>
-      )}
+      <Advanced label="Advanced: for testing" open={showAllHands || showBotReasoning}>
+        {/* The peek lists literal cards from the Strategist's hidden hand, so
+            like "Show all hands" it is a debug/observation aid: its hint says it
+            reveals cards so a player doesn't flip it on mid-match unawares.
+            Both are for testing: they sit under a fold (5.0.1) that opens by itself only when one is on. */}
+        <Toggle
+          label="Show bot reasoning"
+          hint="Reveals the Bridge expert's cards."
+          value={showBotReasoning}
+          onChange={onChangeShowBotReasoning}
+        />
+        <Toggle
+          label="Show all hands"
+          value={showAllHands}
+          onChange={onChangeShowAllHands}
+        />
+      </Advanced>
     </div>
   );
 }

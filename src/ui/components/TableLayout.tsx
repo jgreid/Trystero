@@ -26,9 +26,15 @@ interface TableLayoutProps {
   readonly data?: ReactNode;
   /** Anything after the dock in the table column (status lines, result cards). */
   readonly after?: ReactNode;
+  /**
+   * No log column on a wide screen: the felt takes the width and the log waits behind the header's
+   * "Scores" button, as in London. For a table whose column would stand empty (the daily hand: the
+   * seats carry the hand's figures and one hand has no match score).
+   */
+  readonly solo?: boolean;
 }
 
-export function TableLayout({ table, dock, log, data, after }: TableLayoutProps) {
+export function TableLayout({ table, dock, log, data, after, solo = false }: TableLayoutProps) {
   const { open, setOpen, setHasLog, setHasData } = useLogSheet();
   useEffect(() => {
     setHasLog(true);
@@ -41,7 +47,7 @@ export function TableLayout({ table, dock, log, data, after }: TableLayoutProps)
   }, [setHasData, hasData]);
   return (
     <>
-      <div className="t-layout grid gap-3">
+      <div className={`t-layout grid gap-3${solo ? ' t-solo' : ''}`}>
         <main className="min-w-0">
           {table}
           {dock}
