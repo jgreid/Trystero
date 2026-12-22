@@ -90,6 +90,15 @@ export interface UseMatchOptions {
    * (a seeded table, a guided hand): every bot plays the even temperament.
    */
   readonly seatNames?: readonly string[] | undefined;
+  /**
+   * A second opinion on a bot's move (the Claude seat): called with the move
+   * the seat's own bot chose, it may answer with another to play instead, or
+   * null to keep the bot's. Whatever comes back is re-validated like any bot
+   * move, and the bot's own move is played if the answer is late or fails, so
+   * the seat always has a legal move. Return null (not a promise) to stay out
+   * of a turn altogether.
+   */
+  readonly secondOpinion?: ((seat: SeatIndex, hand: HandState, move: Move) => Promise<Move | null> | null) | undefined;
   /** Optional snapshot to revive from. If present, dealHand is NOT called. */
   readonly snapshot?: { match: MatchState; hand: HandState; dealSeed?: number } | undefined;
   /** Called whenever (match, hand) changes — caller uses this to persist. */
@@ -251,6 +260,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   agreementsRef.current = opts.agreements;
   const seatNamesRef = useRef(opts.seatNames);
   seatNamesRef.current = opts.seatNames;
+  const secondOpinionRef = useRef(opts.secondOpinion);
+  secondOpinionRef.current = opts.secondOpinion;
   const onBotErrorRef = useRef(onBotError);
   onBotErrorRef.current = onBotError;
 
@@ -636,17 +647,31 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
     // watchdog's own move.
     const finish = (reply: BotReply): void => {
       if (!live || latestHand.current !== hand) return;
-      let move: Move | null;
       if (reply.ok) {
         botRngs.current[seat] = mulberry32(reply.rngState);
-        move = reply.move;
-      } else {
+        // The Claude seat: the bot has its move; another may be offered in its place.
+        const own = reply.move;
+        const asked = own !== null ? (secondOpinionRef.current?.(seat, hand, own) ?? null) : null;
+        if (asked !== null) {
+          void asked.then(
+            (other) => play(other ?? own),
+            () => play(own),
+          );
+          return;
+        }
+      }
+      play(reply.ok ? reply.move : null, reply.ok ? undefined : reply.error);
+    };
+    const play = (chosen: Move | null, error?: string): void => {
+      if (!live || latestHand.current !== hand) return;
+      let move: Move | null = chosen;
+      if (error !== undefined) {
         // A strategy that throws must not wedge the table: the turn runs in a
         // timer (or a worker), where an exception is lost and the seat would
         // wait forever (K10).
-        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, reply.error);
+        console.error('[useMatch] bot threw; playing a fallback move', strategy.id, error);
         move = fallbackMove(def, hand, seat);
-        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error: new Error(reply.error) });
+        onBotErrorRef.current?.({ seat, strategyId: strategy.id, kind: 'threw', error: new Error(error) });
       }
       if (!move) return;
       // Re-validate the bot's move and substitute a guaranteed-legal fallback

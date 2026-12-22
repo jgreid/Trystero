@@ -12,6 +12,7 @@ import type { Card, GameDef, HandState, SeatIndex, StandardSuit } from '../../co
 import { computeTableMemory } from '../../modules/memory.js';
 import { callLabel, type CallLabel } from './auctionLedger.js';
 import { STRATEGY_META, levelName, oneBotLevel } from './strategyMeta.js';
+import { CLAUDE_SEAT_NAME } from '../../wire/claudeSeat.js';
 
 export interface SeatCardFacts {
   readonly name: string;
@@ -61,7 +62,9 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
   const meta = STRATEGY_META[strategy];
   const isBot = strategy !== 'human' && meta !== undefined;
   const single = oneBotLevel(def.id);
-  const who = seat === viewerSeat ? 'You' : isBot ? (single ? 'Bot' : `${levelName(strategy, recommendedBot(def))} bot`) : 'Player';
+  // The Claude seat (a novelty at Hearts): the name is the seat's, and the card says plainly what plays it.
+  const claude = isBot && seat !== viewerSeat && playerNames[seat] === CLAUDE_SEAT_NAME;
+  const who = seat === viewerSeat ? 'You' : claude ? 'Claude, an AI model' : isBot ? (single ? 'Bot' : `${levelName(strategy, recommendedBot(def))} bot`) : 'Player';
 
   const pair = def.partnerships?.find((p) => p[0] === seat || p[1] === seat);
   const partnerSeat = pair ? (pair[0] === seat ? pair[1] : pair[0]) : null;
@@ -99,7 +102,11 @@ export function seatCardFacts(input: SeatCardInput): SeatCardFacts {
   return {
     name: playerNames[seat] ?? '',
     who,
-    ...(isBot && seat !== viewerSeat ? { style: meta.description } : {}),
+    ...(claude
+      ? { style: 'Claude, Anthropic\u2019s AI model, chooses the cards this seat plays, from its own hand and the cards played. When it is slow, offline or out of its daily allowance, the usual bot plays the card.' }
+      : isBot && seat !== viewerSeat
+        ? { style: meta.description }
+        : {}),
     ...(partnerSeat !== null ? { partner: partnerSeat === viewerSeat ? 'You' : (playerNames[partnerSeat] ?? '') } : {}),
     roles,
     calls,

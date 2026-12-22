@@ -13,6 +13,8 @@ const TTL_MS = 4000;
 export interface Speech {
   readonly text: string;
   readonly at: number;
+  /** How long the line stays, in ms (default 4 s). A line with its own time is not talked over until it has gone. */
+  readonly ttl?: number;
 }
 
 interface SpeechBubbleProps {
@@ -25,13 +27,13 @@ export function SpeechBubble({ speech }: SpeechBubbleProps) {
   const [, force] = useState(0);
   useEffect(() => {
     if (!speech) return;
-    const remaining = TTL_MS - (Date.now() - speech.at);
+    const remaining = (speech.ttl ?? TTL_MS) - (Date.now() - speech.at);
     if (remaining <= 0) return;
     const h = window.setTimeout(() => force((x) => x + 1), remaining);
     return () => window.clearTimeout(h);
   }, [speech]);
 
-  const fresh = speech !== null && Date.now() - speech.at < TTL_MS;
+  const fresh = speech !== null && Date.now() - speech.at < (speech.ttl ?? TTL_MS);
 
   return (
     <div

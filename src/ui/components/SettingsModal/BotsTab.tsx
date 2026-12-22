@@ -2,12 +2,16 @@
 // bot speed and, under an Advanced fold, the two testing switches. The engines behind the levels are not named here (4.7), and the test
 // bots are not offered: a seat an old save left on one keeps it, under its own name, until it is changed.
 
+import { Suspense, lazy } from 'react';
 import type { SeatStrategyId } from '../../data/persistence.js';
 import { LADDER, STRATEGY_META, levelName, oneBotLevel } from '../../data/strategyMeta.js';
 import { RECOMMENDED_BOT } from '../../data/persistence.js';
 import type { GameId } from '../../data/gameCatalog.js';
 import type { BotSpeed } from '../../data/names.js';
 import { Advanced, Row, Toggle, lit, selectStyle } from './primitives.js';
+import type { ClaudeSwitchesProps } from './ClaudeSwitches.js';
+
+const ClaudeSwitches = lazy(() => import('./ClaudeSwitches.js'));
 
 export function BotsTab({
   gameId,
@@ -22,6 +26,7 @@ export function BotsTab({
   onChangeShowAllHands,
   onChangeShowBotReasoning,
   onChangeShowBotSpeech,
+  claude,
 }: {
   /** The game at the table: its expert, and whether it has one bot level. */
   readonly gameId: GameId;
@@ -37,6 +42,11 @@ export function BotsTab({
   readonly onChangeShowAllHands: (v: boolean) => void;
   readonly onChangeShowBotReasoning: (v: boolean) => void;
   readonly onChangeShowBotSpeech: (v: boolean) => void;
+  /**
+   * The Claude-powered switches, both off by default; absent when this build has no server to ask.
+   * Turning either on sends facts about play to that server, so each says so.
+   */
+  readonly claude?: ClaudeSwitchesProps;
 }) {
   const seatNames: readonly [string, string, string, string] =
     players === 3
@@ -106,6 +116,11 @@ export function BotsTab({
         value={showBotSpeech}
         onChange={onChangeShowBotSpeech}
       />
+      {claude && (
+        <Suspense fallback={null}>
+          <ClaudeSwitches {...claude} />
+        </Suspense>
+      )}
       <Advanced label="Advanced: for testing" open={showAllHands || showBotReasoning}>
         {/* The peek lists literal cards from the Strategist's hidden hand, so
             like "Show all hands" it is a debug/observation aid: its hint says it

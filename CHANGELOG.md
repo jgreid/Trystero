@@ -9,6 +9,43 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+Claude at the table, behind two switches that are off. The Worker gains two routes and a Durable Object
+(migration `v4`) and must deploy with the app; neither route answers until the deployment is given an
+Anthropic API key. No wire change.
+
+- **Regulars who remember you (Settings → Bots, off by default; Hearts and Spades against the bots).** When a
+  match ends, one regular has the last word on the summary, written by Claude from that match's hands and
+  scores, and keeps a notebook about the player: at most ten short lines. The same answer carries the greeting
+  that regular gives at the player's next visit, so the greeting is said from the browser's own storage, in the
+  speech bubble at the first trick, with no request and no wait. The notebook is kept in this browser only
+  (`trystero:regulars:v1`, so Settings → Save carries it), is shown on that seat's card, and each line or the
+  whole of it has a Forget button. The server keeps nothing about a player.
+- **The cast, a draft.** A regular talks in one of nine roles read off the same hidden dials as its play
+  (`roleOf` in `src/wire/regulars.ts`), and one role goes with a chair instead: **the Coach**, the player's
+  partner at Spades and the regular across the table at Hearts. The Coach has the last word when the player
+  did not win, and is told what the player did well and what the cards show they could have done otherwise.
+  Those plays are counted by the app from the tricks, never judged by the model (`misplays` in
+  `src/ui/data/regularsTalk.ts`): at Hearts a point trick taken while holding a card that ducked it, at Spades
+  a trick trumped from a partner who was winning it with a side card in hand.
+- **A Claude seat at Hearts (a novelty, off by default).** The player on your left is named Claude and Claude
+  chooses its cards: the app sends that seat's own hand, the legal cards and the tricks played, built field by
+  field (`seatRequest`), and plays the answer if it is a legal card. The seat's bot has already chosen, so a
+  slow, missing or illegal answer costs nothing but the novelty. Its seat card says what plays it.
+- **What a deployment spends is capped.** The browser sends facts, never a prompt; the Worker writes the
+  prompt (`src/wire/regulars.ts`), holds the key as a secret and meters every call in a `SpendMeter` Durable
+  Object: the worst case is reserved before the call and settled after it, one address may use half a day's
+  allowance, and past **$1 a day** (`REGULARS_DAILY_USD`) the routes answer 204 and the table goes on with the
+  bots' own lines. The regulars speak on Claude Opus 5.6 until the blind test below has chosen, the seat plays
+  on Claude Haiku 5.5 (a call a card).
+- **`npm run voices`: a blind test of the voices.** The same finished matches (real ones, played by the
+  bots) are put to each model and written out as `voices/blind.md` with the models' names hidden and
+  `voices/key.json` beside it. `--dry` prints a prompt and the worst cost and calls nothing.
+- Settings → Save's privacy note and `docs/PRIVACY.md` say what the two switches send; `docs/RUNBOOK.md` has
+  the setup. Tests: `tests/wire/regulars.test.ts`, `tests/worker/regulars.test.ts`,
+  `tests/ui/regularsTalk.test.ts`, `tests/ui/seatCard.test.tsx`, `tests/voiceTest.test.ts`.
+
 ## 5.0.1 — 2026-12-22
 
 Two tidy-ups after 5.0.0. No wire change.

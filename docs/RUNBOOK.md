@@ -311,6 +311,42 @@ Object (migration `v3`, applied by the first deploy that has it; the
 - The tail shows `league-create` and `league-result` lines with the status.
   There is no admin read route.
 
+## Claude at the table
+
+Two player switches (Settings → Bots, both off) call Claude through the
+Worker: **regulars who remember you** (`POST /api/regulars/match`, once a
+finished match of Hearts or Spades) and **a Claude seat at Hearts**
+(`POST /api/regulars/move`, once a card). Both routes answer `404` until the
+deployment has a key, and the switches' requests then fall silent: the table
+plays on with the bots.
+
+- **The key is a Worker secret and nothing else.** `cd worker && npx wrangler
+  secret put ANTHROPIC_API_KEY` (and `--env staging`). Never in `wrangler.toml`,
+  a `VITE_` variable, a flag or a file. Give the key its own workspace in the
+  Anthropic Console and set that workspace's monthly spend limit: it is the
+  backstop if the meter below is ever wrong.
+- **The daily ceiling.** `REGULARS_DAILY_USD` (a var; default 1) is the most
+  the deployment spends in a UTC day. The `SpendMeter` Durable Object
+  (migration `v4`, binding `SPEND_METER`) reserves each call's worst case
+  before it is made and settles what was billed after; one address may use
+  half a day. Past the ceiling the routes answer `204`.
+- **Models.** `REGULARS_MODEL` (default `claude-opus-5-6`) writes the talk,
+  `CLAUDE_SEAT_MODEL` (default `claude-haiku-5-5`) plays the seat. A model
+  must have a price in `MODEL_PRICES` (`src/wire/regulars.ts`) or the route
+  stays silent. Re-read the prices there when Anthropic changes them. A match's
+  talk on Opus 5.6 is reserved at up to about 7 cents and expected to bill
+  about 2 (an estimate until real calls have been made: read `micros` in the
+  tail); the seat on Haiku 5.5 is a fraction of a cent a hand, and on Opus
+  would be well over ten cents a hand, which is why it is not the default.
+- **The tail** shows a `regulars` line a call: `kind`, `model`, `why`
+  (`ok`, `ceiling`, `ceiling:client`, `no reply`, `api <status>`, `failed`)
+  and `micros` (millionths of a dollar billed). Nothing a player sent is
+  logged.
+- **Choosing the model.** `ANTHROPIC_API_KEY=... npm run voices` on your own
+  machine writes `voices/blind.md` (the same matches answered by each model,
+  unnamed) and `voices/key.json`; `--dry` shows the prompt and the worst cost
+  first. `voices/` is git-ignored.
+
 ## Bots and CPU
 
 A table on the Worker seats the bot the same game seats for a player alone

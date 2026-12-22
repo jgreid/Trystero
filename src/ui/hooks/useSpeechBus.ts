@@ -29,6 +29,8 @@ export interface BotMoveEvent {
 export interface UseSpeechBusResult {
   readonly seatSpeech: readonly (Speech | null)[];
   readonly onBotMove: (event: BotMoveEvent) => void;
+  /** Say a line at a seat for `ttl` ms, whatever `enabled` says (a regular's greeting); chatter does not talk over it. */
+  readonly say: (seat: SeatIndex, text: string, ttl: number) => void;
 }
 
 export function useSpeechBus({
@@ -45,8 +47,19 @@ export function useSpeechBus({
 
   const setSpeechFor = useCallback((seat: SeatIndex, text: string) => {
     setSeatSpeech((prev) => {
+      // A line given its own time (a greeting) is heard out.
+      const held = prev[seat];
+      if (held && held.ttl !== undefined && Date.now() - held.at < held.ttl) return prev;
       const next = [...prev] as (Speech | null)[];
       next[seat] = { text, at: Date.now() };
+      return next;
+    });
+  }, []);
+
+  const say = useCallback((seat: SeatIndex, text: string, ttl: number) => {
+    setSeatSpeech((prev) => {
+      const next = [...prev] as (Speech | null)[];
+      next[seat] = { text, at: Date.now(), ttl };
       return next;
     });
   }, []);
@@ -96,5 +109,5 @@ export function useSpeechBus({
     [enabled, seats, gameId, setSpeechFor],
   );
 
-  return { seatSpeech, onBotMove };
+  return { seatSpeech, onBotMove, say };
 }

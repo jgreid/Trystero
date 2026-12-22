@@ -54,6 +54,10 @@ class_name = "FeedbackLog"
 name = "DAILY_LEAGUE"
 class_name = "DailyLeague"
 
+[[durable_objects.bindings]]
+name = "SPEND_METER"
+class_name = "SpendMeter"
+
 # Class declaration: a DO class must appear in a migration before it can
 # be bound. new_sqlite_classes uses the SQLite-backed storage engine,
 # which is the recommended default for new DOs. The room record (one
@@ -74,6 +78,15 @@ new_sqlite_classes = ["FeedbackLog"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["DailyLeague"]
+
+# The Claude-powered regulars' daily spend (SpendMeter.ts): one instance, one
+# number a day. The routes need a secret as well, per environment:
+#   npx wrangler secret put ANTHROPIC_API_KEY [--env staging]
+# Without it they do not exist. REGULARS_DAILY_USD (default 1), REGULARS_MODEL
+# and CLAUDE_SEAT_MODEL are ordinary vars. docs/RUNBOOK.md "Claude regulars".
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["SpendMeter"]
 
 [observability]
 enabled = true
@@ -97,3 +110,7 @@ class_name = "FeedbackLog"
 [[env.staging.durable_objects.bindings]]
 name = "DAILY_LEAGUE"
 class_name = "DailyLeague"
+
+[[env.staging.durable_objects.bindings]]
+name = "SPEND_METER"
+class_name = "SpendMeter"

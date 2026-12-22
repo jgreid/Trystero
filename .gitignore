@@ -16,3 +16,6 @@ bench-gate.json
 .play/
 # The DDS solver binary, written by bin/extract-dds-wasm.mjs before wrangler builds
 worker/src/dds.wasm
+
+# The blind voice test's output (bin/voice-test.ts)
+voices/
