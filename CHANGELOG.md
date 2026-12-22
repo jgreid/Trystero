@@ -9,6 +9,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## 5.0.1 — 2026-12-22
+
+Two tidy-ups after 5.0.0. No wire change.
+
+- **The two testing switches on Settings → Bots sit under a fold.** "Show bot reasoning" and "Show all hands"
+  reveal hidden cards and are for testing; an ordinary player met them, marked "(debug)", in the list beside
+  bot speed. They are now under "Advanced: for testing", closed unless one of them is on (so a table showing
+  every hand still shows why). The fold is the Network tab's own, moved to `SettingsModal/primitives.tsx` and
+  shared. The line that warned a hot-seat table about "Show all hands" went with the move: the switch says
+  what it does, and the Settings chunk is at its 6 KB budget. Covered by `tests/ui/botLevels.test.tsx`.
+- **The daily hand's table has no empty column.** On a wide screen the column beside the felt stood empty on
+  the daily Hearts and Spades pages: the seats already carry the hand's figures and one hand has no match
+  score, so nothing was left to put there until the first trick. The page now lays out as London does in
+  every look (`TableLayout`'s `solo`): the felt takes the width, and the last trick waits behind the header's
+  "Scores" button. Covered by `tests/ui/dataView.test.tsx`.
+
 ## 5.0.0 — 2026-12-21
 
 Three table looks, each with a job (Paris, New York, London), every dialog fitted to its window by one rule, and

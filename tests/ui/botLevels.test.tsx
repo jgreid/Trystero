@@ -1,6 +1,6 @@
 // The Bots tab offers three levels by name (4.7): Beginner, Standard, Expert. The engines behind them
 // (Novice, Tactician, Forecaster, the Strategist at Bridge) are not named, the test bots are not offered, and
-// a game the Arena found flat (Knockout Whist) has one level, "Bot".
+// a game the Arena found flat (Knockout Whist) has one level, "Bot". The two testing switches are under a fold (5.0.1).
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -11,13 +11,13 @@ import type { GameId } from '../../src/ui/data/gameCatalog.js';
 
 type Seats = readonly [SeatStrategyId, SeatStrategyId, SeatStrategyId, SeatStrategyId];
 
-function tab(gameId: GameId, seats: Seats, onChangeSeat = vi.fn()) {
+function tab(gameId: GameId, seats: Seats, onChangeSeat = vi.fn(), showAllHands = false) {
   render(
     <BotsTab
       gameId={gameId}
       seats={seats}
       botSpeed="normal"
-      showAllHands={false}
+      showAllHands={showAllHands}
       showBotReasoning={false}
       showBotSpeech
       onChangeSeat={onChangeSeat}
@@ -69,5 +69,20 @@ describe('bot levels', () => {
     expect(levelName('strategist', 'strategist')).toBe('Expert');
     expect(levelName('strategist', 'forecaster')).toBe('Strategist');
     expect(levelName('tactician', 'forecaster', true)).toBe('Bot');
+  });
+
+  it('the two testing switches sit under an Advanced fold, open only when one of them is on (5.0.1)', () => {
+    tab('hearts', ['human', 'novice', 'tactician', 'forecaster']);
+    const fold = screen.getByText('Advanced: for testing').closest('details')!;
+    expect(fold.open).toBe(false);
+    expect(fold.contains(screen.getByText('Show all hands'))).toBe(true);
+    expect(fold.contains(screen.getByText('Show bot reasoning'))).toBe(true);
+    expect(fold.contains(screen.getByText('Show speech bubbles'))).toBe(false);
+    expect(screen.queryByText(/debug/i)).toBeNull();
+  });
+
+  it('the fold stands open when a testing switch is on', () => {
+    tab('hearts', ['human', 'novice', 'tactician', 'forecaster'], vi.fn(), true);
+    expect(screen.getByText('Advanced: for testing').closest('details')!.open).toBe(true);
   });
 });

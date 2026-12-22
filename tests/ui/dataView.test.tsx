@@ -50,6 +50,17 @@ describe('the Data view', () => {
     const sheet = screen.getByRole('dialog', { name: 'Scores and history' });
     expect(sheet.textContent).toMatch(/the log.*the pack/);
   });
+
+  it('a solo table (the daily hand) marks its layout so the column stands down and Scores opens the log', () => {
+    const { container } = render(
+      <AppShell header={<Header gameName="Daily Hearts" />}>
+        <TableLayout solo table={<div>felt</div>} dock={<div>hand</div>} log={<div>the log</div>} />
+      </AppShell>,
+    );
+    expect(container.querySelector('.t-layout')!.classList.contains('t-solo')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Scores' }));
+    expect(within(screen.getByRole('dialog', { name: 'Scores and history' })).getByText('the log')).toBeTruthy();
+  });
 });
 
 describe('DataPanels', () => {

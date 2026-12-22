@@ -2,6 +2,8 @@
 
 import type { ReactNode } from 'react';
 
+const labelStyle = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em' } as const;
+
 export function Row({
   label,
   hint,
@@ -17,11 +19,7 @@ export function Row({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
       <div
         className="max-w-full text-xs font-semibold uppercase tracking-widest sm:w-44 sm:shrink-0"
-        style={{
-          color: 'var(--t-text-muted)',
-          fontFamily: 'Outfit, sans-serif',
-          letterSpacing: '0.08em',
-        }}
+        style={labelStyle}
       >
         {label}
       </div>
@@ -88,3 +86,16 @@ export const lit = (on: boolean) => ({
   borderColor: on ? 'var(--t-gold)' : 'var(--t-border-mid)',
   fontFamily: 'Outfit, sans-serif',
 });
+
+/** Controls an ordinary player does not need, folded under one line; `collapsed` false shows them as they are. */
+export function Advanced({ label, collapsed = true, open = false, children }: { readonly label: string; readonly collapsed?: boolean; readonly open?: boolean; readonly children: ReactNode }) {
+  if (!collapsed) return <>{children}</>;
+  return (
+    <details className="space-y-4" open={open}>
+      <summary className="cursor-pointer text-xs uppercase tracking-widest" style={labelStyle}>
+        {label}
+      </summary>
+      <div className="mt-4 space-y-4">{children}</div>
+    </details>
+  );
+}
