@@ -68,7 +68,9 @@ export function voiceItems(count: number, seed = 20261222): readonly VoiceItem[]
     const gameId = REGULAR_GAMES[i % REGULAR_GAMES.length]!;
     const def = gameById(gameId)!;
     const tactician = BOTS.tactician!;
-    const run = playMatch(def, [tactician, tactician, tactician, tactician], seed + i * 101, { keepHands: true });
+    // Half the matches have a beginner in the player's chair, so the Coach has something to correct.
+    const chair = Math.floor(i / 2) % 2 === 1 ? BOTS.novice! : tactician;
+    const run = playMatch(def, [chair, tactician, tactician, tactician], seed + i * 101, { keepHands: true });
     if (!run.decided) continue;
     const playerNames = ['You', cast[i % 3]!, cast[(i + 1) % 3]!, cast[(i + 2) % 3]!];
     const hands = run.handStates.map((h) => handLine(def, h, playerNames, 0)).filter((l): l is string => l !== null);
@@ -203,7 +205,7 @@ export async function runVoices(args: VoiceArgs, talk: Talk = anthropicTalk, log
       [order[i], order[j]] = [order[j]!, order[i]!];
     }
     const key: Record<string, string> = {};
-    lines.push(`## Match ${n + 1}: ${request.regular} at ${request.game === 'hearts' ? 'Hearts' : 'Spades'}`, '', '```', user.split('\n\n')[0]!, '```', '');
+    lines.push(`## Match ${n + 1}: ${request.regular}${request.coach === true ? ', your Coach,' : ''} at ${request.game === 'hearts' ? 'Hearts' : 'Spades'}`, '', '```', user.split('\n\n')[0]!, '```', '');
     order.forEach((model, i) => {
       const letter = String.fromCharCode(65 + i);
       key[letter] = model;

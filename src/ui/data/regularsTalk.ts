@@ -208,8 +208,98 @@ export function handLine(def: GameDef, hand: HandState, names: readonly string[]
     bits.push(signed(scores[seat] ?? 0));
     parts.push(`${name}: ${bits.join(', ')}`);
   }
-  const seen = misplays(def, hand, viewerSeat);
+  const seen = [goodPlays(def, hand, viewerSeat), misplays(def, hand, viewerSeat)].filter((s) => s !== '').join(' ');
   return plainLine(`Hand ${hand.handNumber}. ${parts.join('. ')}.${seen === '' ? '' : ` ${seen}`}`, MAX_HAND_LINE_LENGTH);
+}
+
+/**
+ * What the Coach may praise: plays of the player's that the cards show were
+ * a choice and a sound one. Counted like `misplays`, from the tricks:
+ *  - Hearts: following suit, the player stayed under a trick with points in
+ *    it while holding a card of the suit that would have won it; and the
+ *    queen of spades played onto a trick another player took.
+ *  - Spades: void in the suit led, the player trumped and won a trick an
+ *    opponent was winning.
+ * Nothing in a Hearts hand where the player shot the moon (the Coach is told that instead).
+ */
+export function goodPlays(def: GameDef, hand: HandState, me: SeatIndex): string {
+  if (def.id !== 'hearts' && def.id !== 'spades') return '';
+  const pair = def.partnerships?.find((p) => p[0] === me || p[1] === me);
+  const partner = pair ? (pair[0] === me ? pair[1] : pair[0]) : null;
+  const tricks = hand.completedTricks;
+  const points = (c: Card) => c.suit === 'hearts' || (c.suit === 'spades' && c.rank === 12);
+  let ducked = 0;
+  let gaveQueen = false;
+  let ruffed = 0;
+  let pointsTaken = 0;
+  tricks.forEach((t, i) => {
+    const at = t.plays.findIndex((p) => p.seat === me);
+    if (at < 0) return;
+    const card = t.plays[at]!.card;
+    const lead = t.plays[0]!.card.suit;
+    if (def.id === 'hearts') {
+      if (t.winner === me) pointsTaken += t.plays.reduce((a, p) => a + (p.card.suit === 'hearts' ? 1 : p.card.suit === 'spades' && p.card.rank === 12 ? 13 : 0), 0);
+      if (t.winner === me) return;
+      if (card.suit === 'spades' && card.rank === 12) gaveQueen = true;
+      if (at === 0 || card.suit !== lead || !t.plays.some((p) => points(p.card))) return;
+      const top = Math.max(...t.plays.filter((p) => p.card.suit === lead).map((p) => p.card.rank));
+      const later = tricks.slice(i + 1).flatMap((x) => x.plays.filter((p) => p.seat === me).map((p) => p.card));
+      if (later.some((c) => c.suit === lead && c.rank > top)) ducked++;
+    } else {
+      if (at === 0 || card.suit !== 'spades' || lead === 'spades' || t.winner !== me) return;
+      const before = t.plays.slice(0, at);
+      const spade = before.filter((p) => p.card.suit === 'spades');
+      const pool = spade.length > 0 ? spade : before.filter((p) => p.card.suit === lead);
+      const ahead = pool.reduce((a, b) => (b.card.rank > a.card.rank ? b : a));
+      if (ahead.seat !== partner) ruffed++;
+    }
+  });
+  if (def.id === 'hearts' && pointsTaken === 26) return '';
+  const said: string[] = [];
+  if (ducked > 0) said.push(`You ducked ${ducked === 1 ? 'a point trick' : `${ducked} point tricks`} you could have won.`);
+  if (gaveQueen) said.push('You put the queen of spades on another player.');
+  if (ruffed > 0) said.push(`You trumped ${ruffed === 1 ? 'a trick' : `${ruffed} tricks`} an opponent was winning.`);
+  return said.join(' ');
+}
+
+/**
+ * The match in one line, counted from the hand lines above so the Coach
+ * never has to add up: how often the queen of spades and the avoidable
+ * point tricks came the player's way at Hearts; the player's own bids kept,
+ * missed and overshot at Spades. Null when the lines hold nothing to count.
+ */
+export function matchSummary(gameId: string, hands: readonly string[]): string | null {
+  const count = (m: RegExpMatchArray | null) => (m === null ? 0 : m[1] === undefined ? 1 : Number(m[1]));
+  if (gameId === 'hearts') {
+    let queens = 0;
+    let avoidable = 0;
+    let ducked = 0;
+    for (const h of hands) {
+      if (h.includes('You: took the queen of spades')) queens++;
+      avoidable += count(h.match(/You took (?:a trick|(\d+) tricks) with points/));
+      ducked += count(h.match(/You ducked (?:a point trick|(\d+) point tricks)/));
+    }
+    return plainLine(`Over the match: you took the queen of spades in ${queens} of ${hands.length} hands, took ${avoidable} point trick${avoidable === 1 ? '' : 's'} you could have ducked, and ducked ${ducked} you could have won.`, MAX_HAND_LINE_LENGTH);
+  }
+  if (gameId === 'spades') {
+    let bids = 0;
+    let made = 0;
+    let short = 0;
+    let over = 0;
+    for (const h of hands) {
+      const m = h.match(/You: bid (nil|\d+), took (\d+)/);
+      if (m === null) continue;
+      bids++;
+      const bid = m[1] === 'nil' ? 0 : Number(m[1]);
+      const took = Number(m[2]);
+      if (bid === 0 ? took > 0 : took < bid) short++;
+      else made++;
+      if (bid > 0 && took >= bid + 2) over++;
+    }
+    if (bids === 0) return null;
+    return plainLine(`Over the match: you made your own bid in ${made} of ${bids} hands and missed it in ${short}; in ${over} you took two or more tricks over it.`, MAX_HAND_LINE_LENGTH);
+  }
+  return null;
 }
 
 /**
@@ -347,6 +437,7 @@ export function matchRequest(a: MatchAsk): { readonly seat: SeatIndex; readonly 
   const today = a.today ?? localDay();
   const memory = memoryOf(load(), regular);
   const record = a.record(regular);
+  const summary = matchSummary(a.gameId, a.hands.slice(-(MAX_HAND_LINES - 1)));
   return {
     seat: who.seat,
     request: {
@@ -356,7 +447,7 @@ export function matchRequest(a: MatchAsk): { readonly seat: SeatIndex; readonly 
       daysSince: memory.last !== undefined ? daysBetween(memory.last, today) : null,
       record: { wins: record.wins, losses: record.losses, ties: record.ties },
       standing: who.standing,
-      hands: a.hands.slice(-MAX_HAND_LINES),
+      hands: [...a.hands.slice(-(MAX_HAND_LINES - 1)), ...(summary === null ? [] : [summary])],
       notes: memory.notes,
       ...(who.coach ? { coach: true as const } : {}),
     },

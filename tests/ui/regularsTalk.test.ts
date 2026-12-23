@@ -27,7 +27,9 @@ import {
   forget,
   handLine,
   keepReply,
+  goodPlays,
   matchRequest,
+  matchSummary,
   misplays,
   notebookOf,
   regularsEndpoint,
@@ -65,7 +67,7 @@ describe('a hand in a line', () => {
       const line = handLine(GAMES.hearts, hand, NAMES, 0)!;
       expect(line).toMatch(/^Hand \d+\. You: /);
       for (const name of NAMES) expect(line).toContain(`${name}:`);
-      expect((line.match(/queen of spades|shot the moon/g) ?? []).length).toBe(1);
+      expect((line.match(/took the queen of spades|shot the moon/g) ?? []).length).toBe(1);
     }
   });
 
@@ -112,6 +114,31 @@ describe('what the Coach may speak of', () => {
     expect(misplays(GAMES.spades, withTricks(GAMES.spades, [ruff, later]), 0)).toBe('');
     // Only spades left: nothing else to play.
     expect(misplays(GAMES.spades, withTricks(GAMES.spades, [trumped, trick(0, [c('spades', 4), c('spades', 10), c('spades', 11), c('spades', 13)], 3)]), 0)).toBe('');
+  });
+
+  it('counts what may be praised: a Hearts duck, the queen given away, a Spades ruff of an opponent', () => {
+    const duck = trick(1, [c('clubs', 9), c('hearts', 5), c('clubs', 12), c('clubs', 3)], 3); // You (last) stayed under with the 3
+    const held = trick(3, [c('clubs', 4), c('clubs', 14), c('clubs', 10), c('clubs', 11)], 0); // holding the ace
+    expect(goodPlays(GAMES.hearts, withTricks(GAMES.hearts, [duck, held]), 0)).toBe('You ducked a point trick you could have won.');
+    const queen = trick(1, [c('clubs', 9), c('clubs', 5), c('clubs', 12), c('spades', 12)], 3);
+    expect(goodPlays(GAMES.hearts, withTricks(GAMES.hearts, [queen]), 0)).toBe('You put the queen of spades on another player.');
+    const ruff = trick(1, [c('clubs', 14), c('clubs', 9), c('clubs', 3), c('spades', 2)], 0);
+    expect(goodPlays(GAMES.spades, withTricks(GAMES.spades, [ruff]), 0)).toBe('You trumped a trick an opponent was winning.');
+    // Trumping a partner's winner is not praised.
+    expect(goodPlays(GAMES.spades, withTricks(GAMES.spades, [trick(1, [c('clubs', 9), c('clubs', 14), c('clubs', 3), c('spades', 2)], 0)]), 0)).toBe('');
+  });
+
+  it('adds the match up for the Coach, from the hand lines', () => {
+    expect(matchSummary('hearts', ['Hand 1. You: took the queen of spades, +19. A: 0. You took 2 tricks with points while holding a lower card that ducks.', 'Hand 2. You: +3. A: took the queen of spades, +16. You ducked a point trick you could have won.']))
+      .toBe('Over the match: you took the queen of spades in 1 of 2 hands, took 2 point tricks you could have ducked, and ducked 1 you could have won.');
+    expect(matchSummary('spades', ['Hand 1. You: bid 3, took 5, +32. A: bid 4, took 4.', 'Hand 2. You: bid 4, took 3, -40.', 'Hand 3. You: bid nil, took 0, +100.']))
+      .toBe('Over the match: you made your own bid in 2 of 3 hands and missed it in 1; in 1 you took two or more tricks over it.');
+    expect(matchSummary('spades', ['Hand 1. You: +4.'])).toBeNull();
+    const run = playMatch(GAMES.spades, four, 5, { keepHands: true });
+    const hands = run.handStates.map((h) => handLine(GAMES.spades, h, NAMES, 0)!);
+    const asked = matchRequest({ def: GAMES.spades, gameId: 'spades', playerNames: NAMES, seats: SEATS, scores: run.scores, winners: run.winners, hands, record: () => ({ wins: 0, losses: 0, ties: 0 }) })!;
+    expect(asked.request.hands.at(-1)).toMatch(/^Over the match: you made your own bid in \d+ of \d+ hands/);
+    expect(parseMatchRequest(asked.request).ok).toBe(true);
   });
 
   it('keeps every line of real matches inside what the Worker accepts', () => {

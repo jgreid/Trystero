@@ -112,7 +112,7 @@ describe('the routes exist only with a key and a meter', () => {
     expect((await worker.fetch(post('/api/regulars/match', MATCH, { method: 'GET' }), env)).status).toBe(405);
     expect((await worker.fetch(post('/api/regulars/match', '{nope'), env)).status).toBe(400);
     expect((await worker.fetch(post('/api/regulars/match', { ...MATCH, regular: 'Mallory' }), env)).status).toBe(400);
-    expect((await worker.fetch(post('/api/regulars/match', { ...MATCH, hands: ['x'.repeat(17_000)] }), env)).status).toBe(413);
+    expect((await worker.fetch(post('/api/regulars/match', { ...MATCH, hands: ['x'.repeat(21_000)] }), env)).status).toBe(413);
     expect(calls).toHaveLength(0);
     regularsLimiter.reset();
     let last = 0;

@@ -31,7 +31,10 @@ Anthropic API key. No wire change.
   player did well and what the cards show they could have done otherwise. Those plays are counted by the app
   from the tricks, never judged by the model (`misplays` in `src/ui/data/regularsTalk.ts`): at Hearts a point
   trick taken while holding a card that ducked it, at Spades a trick trumped from a partner who was winning it
-  with a side card in hand.
+  with a side card in hand. What he may praise is counted the same way (`goodPlays`: a point trick ducked, the
+  queen of spades given away, an opponent's trick trumped), and the match is added up for him in one line
+  (`matchSummary`). His character is written to be authoritative, kind, correcting and challenging: specific
+  praise, one correction with its fix, and one thing set for the next match.
 - **A Claude seat at Hearts (a novelty, off by default).** The player on your left is named Claude and Claude
   chooses its cards: the app sends that seat's own hand, the legal cards and the tricks played, built field by
   field (`seatRequest`), and plays the answer if it is a legal card. The seat's bot has already chosen, so a

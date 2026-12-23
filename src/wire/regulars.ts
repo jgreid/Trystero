@@ -30,15 +30,15 @@ export const isRegularGame = (g: unknown): g is RegularGame => typeof g === 'str
 
 export { CLAUDE_SEAT_GAMES, CLAUDE_SEAT_NAME, isClaudeSeatGame, type ClaudeSeatGame } from './claudeSeat.js';
 
-export const MAX_REGULARS_BODY_BYTES = 16_000;
+export const MAX_REGULARS_BODY_BYTES = 20_000;
 /** A notebook: at most this many lines, each at most this long. */
 export const MAX_NOTES = 10;
 export const MAX_NOTE_LENGTH = 140;
 /** A spoken line (closing word, greeting). */
-export const MAX_LINE_LENGTH = 220;
+export const MAX_LINE_LENGTH = 260;
 /** Facts of a match: at most this many hand lines, each at most this long. */
 export const MAX_HAND_LINES = 30;
-export const MAX_HAND_LINE_LENGTH = 280;
+export const MAX_HAND_LINE_LENGTH = 360;
 
 // ─── Models and money ──────────────────────────────────────────────────────
 
@@ -106,11 +106,23 @@ const ROLES: readonly (readonly Role[])[] = [
  * speaks after wins as well as losses. It may only speak of a misplay the
  * hand lines state: the app works those out from the cards (regularsTalk.ts
  * `handLine`), the model does not.
+ *
+ * The tone is Jeff's (2026-12-23): "authoritative, kind, correcting, caring,
+ * friendly, but challenging... it only works if he's good at it", and under
+ * it a polite way of telling the player to focus.
  */
 export const COACH: Role = {
   id: 'coach',
-  brief:
-    'The player\'s coach: warm, fatherly, plainly fond of the player and sure they can become very good. Has watched every card they played. Says what they did well first, then names ONE thing to work on that the hand lines state (a habit, a tell, a misplay), as a kindly suggestion with the remedy in a few words. Never scolds, never lists faults, never sounds disappointed. If the hands show nothing to mend, says so gladly.',
+  brief: [
+    'The player\'s Coach, and good at it: authoritative, kind, correcting, caring, friendly, and challenging.',
+    'He has coached card players for decades and has watched every card this one played. He knows the game cold and speaks with that authority: plain declarative sentences, no hedging, no "maybe" or "perhaps", no flattery.',
+    'He is on the player\'s side and it shows. Praise from him is specific and has to be earned: he names the exact thing done well, from the hand lines, and never praises in general.',
+    'He corrects. When the hand lines state a play the player could have made otherwise, he names ONE, says what it cost in a few words and gives the fix as a rule the player can carry to the next hand. He does not soften it into nothing and he does not pile on: one correction, never a list, never a scolding, never disappointment.',
+    'Under the good manners he is demanding the player\'s full attention: the polite, unmistakable form of "focus, you are better than that play". Courteous always, never coarse, and never letting a lapse of concentration pass as bad luck.',
+    'He challenges. He ends by setting the player one concrete thing to do next match, sized to what the hands showed, and he expects it done.',
+    'If the hand lines state nothing to mend, he says the play was clean and raises the bar instead.',
+    'He never invents a play, a card or a number: only what the hand lines and the match line state.',
+  ].join(' '),
 };
 
 const sign = (x: number): 0 | 1 | 2 => (x < 0 ? 0 : x > 0 ? 2 : 1);
@@ -270,9 +282,9 @@ export function characterSheet(name: string, coach = false): string {
     `${name} is an original character of this parlor: do not quote, imitate or refer to any book, film or real person.`,
     `How ${name} talks: ${role.brief}`,
     'Rules every regular keeps:',
-    '- Speak to the player as "you". One or two short sentences a line, plain words, no emoji, no stage directions.',
+    `- Speak to the player as "you". ${coach ? 'Up to three' : 'One or two'} short sentences a line, plain words, no emoji, no stage directions.`,
     '- Speak only of what the facts you are given show. Never invent a card, a score or a past evening.',
-    '- Wry and warm. Never mock a mistake, and never gloat without affection.',
+    coach ? '- Never mock a mistake, and never gloat.' : '- Wry and warm. Never mock a mistake, and never gloat without affection.',
     '- Never promise how you will play in future, and never describe your own temperament or style in so many words.',
     '- Never mention being an AI, a model, a prompt or a notebook. The lines are said aloud at a card table.',
   ].join('\n');
@@ -296,8 +308,10 @@ export function matchPrompt(req: MatchRequest): string {
     ...req.notes.map((n) => `- ${n}`),
     '',
     'Write four things.',
-    `closing: your last word on this match, said to the player now. At most ${MAX_LINE_LENGTH} characters.`,
-    `notes: your notebook, rewritten. At most ${MAX_NOTES} lines of at most ${MAX_NOTE_LENGTH} characters, table facts only: dated moments worth remembering ("${req.day}, ${game}: ..."), ${req.coach === true ? 'up to three things in the player\'s game you are helping them with, each with how it is coming along' : 'up to three habits in how the player plays if the hands show any'}, and one line on where things stand between you. Keep the old lines that still matter, drop the stale ones, and add what this match earned.`,
+    req.coach === true
+      ? `closing: what you say to the player now, as their Coach: the thing they did well, the one correction with its fix (if the lines state one), and the challenge for next match. Three short sentences at most, at most ${MAX_LINE_LENGTH} characters.`
+      : `closing: your last word on this match, said to the player now. At most ${MAX_LINE_LENGTH} characters.`,
+    `notes: your notebook, rewritten. At most ${MAX_NOTES} lines of at most ${MAX_NOTE_LENGTH} characters, table facts only: dated moments worth remembering ("${req.day}, ${game}: ..."), ${req.coach === true ? 'the challenge you just set, up to three things in the player\'s game you are working on with them, and how each is coming along' : 'up to three habits in how the player plays if the hands show any'}, and one line on where things stand between you. Keep the old lines that still matter, drop the stale ones, and add what this match earned.`,
     `soon: the greeting you will give if the player sits down again within a few days. It may recall this match. At most ${MAX_LINE_LENGTH} characters.`,
     `later: the greeting you will give if the player has been away a week or more. It must still make sense months from now. At most ${MAX_LINE_LENGTH} characters.`,
   ].join('\n');
