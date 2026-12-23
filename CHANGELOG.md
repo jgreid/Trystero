@@ -22,13 +22,16 @@ Anthropic API key. No wire change.
   speech bubble at the first trick, with no request and no wait. The notebook is kept in this browser only
   (`trystero:regulars:v1`, so Settings → Save carries it), is shown on that seat's card, and each line or the
   whole of it has a Forget button. The server keeps nothing about a player.
-- **The cast, a draft.** A regular talks in one of nine roles read off the same hidden dials as its play
-  (`roleOf` in `src/wire/regulars.ts`), and one role goes with a chair instead: **the Coach**, the player's
-  partner at Spades and the regular across the table at Hearts. The Coach has the last word when the player
-  did not win, and is told what the player did well and what the cards show they could have done otherwise.
-  Those plays are counted by the app from the tricks, never judged by the model (`misplays` in
-  `src/ui/data/regularsTalk.ts`): at Hearts a point trick taken while holding a card that ducked it, at Spades
-  a trick trumped from a partner who was winning it with a side card in hand.
+- **The cast.** A regular talks in one of six roles read off the same hidden dials as its play (`roleOf` in
+  `src/wire/regulars.ts`: needler, gambler, host, quiet one, bookkeeper, philosopher), never named on screen.
+  One regular is the player's **Coach**: the first to sit in the Coach's chair (the partner at Spades, the
+  regular across the table at Hearts), then that same regular at every game, wherever it sits; the name is kept
+  in this browser with the notebooks. The Coach has the last word after every match the player did not win and
+  after about half of those they did (the best of the beaten regulars has the rest), and is told what the
+  player did well and what the cards show they could have done otherwise. Those plays are counted by the app
+  from the tricks, never judged by the model (`misplays` in `src/ui/data/regularsTalk.ts`): at Hearts a point
+  trick taken while holding a card that ducked it, at Spades a trick trumped from a partner who was winning it
+  with a side card in hand.
 - **A Claude seat at Hearts (a novelty, off by default).** The player on your left is named Claude and Claude
   chooses its cards: the app sends that seat's own hand, the legal cards and the tricks played, built field by
   field (`seatRequest`), and plays the answer if it is a legal card. The seat's bot has already chosen, so a

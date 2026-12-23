@@ -127,9 +127,9 @@ describe('the price of a call', () => {
 });
 
 describe('the cast', () => {
-  it('gives a name the same role every time, and uses all nine', () => {
+  it('gives a name the same role every time, and uses all six', () => {
     const roles = new Set(PYNCHON_NAMES.map((n) => roleOf(n).id));
-    expect(roles.size).toBe(9);
+    expect(roles.size).toBe(6);
     expect(roleOf(A)).toBe(roleOf(A));
   });
 

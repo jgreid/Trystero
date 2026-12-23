@@ -137,15 +137,29 @@ describe('who has the last word', () => {
     expect(parseMatchRequest({ ...asked.request, coach: undefined }).ok).toBe(false);
   });
 
-  it('is the best of the beaten when the player won', () => {
-    const beaten = speakerOf(table([20, 40, 90, 100], [0]))!; // low score is better at Hearts
+  it('is the Coach or the best of the beaten when the player won, by the final scores', () => {
+    const coached = speakerOf(table([20, 40, 90, 100], [0]))!; // the scores add up even: the Coach's turn
+    expect([coached.seat, coached.coach]).toEqual([2, true]);
+    const beaten = speakerOf(table([21, 40, 90, 100], [0]))!; // odd: the best of the beaten (low score is better at Hearts)
     expect([beaten.seat, beaten.coach]).toEqual([1, false]);
-    const across = speakerOf(table([20, 90, 45, 100], [0]))!; // the Coach's chair finished best
+    const across = speakerOf(table([21, 90, 44, 100], [0]))!; // 21 + 44 is odd // the Coach's chair finished best
     expect([across.seat, across.coach]).toEqual([2, true]);
   });
 
-  it('is never the player\'s partner, nor the Claude seat, and needs one person at the table', () => {
-    const spades = speakerOf(table([500, 300, 500, 300], [0, 2], GAMES.spades))!;
+  it('is one regular for good: the first Coach is kept and followed to whatever chair it has', () => {
+    const ask = (names: string[]) => matchRequest({ def: GAMES.hearts, gameId: 'hearts', playerNames: names, seats: SEATS, scores: [60, 30, 70, 100], winners: [1], hands: ['Hand 1. You: +4.'], record: () => ({ wins: 0, losses: 1, ties: 0 }) })!;
+    expect(ask(NAMES).request).toMatchObject({ regular: B, coach: true });
+    // The same three in other chairs: B is still the Coach.
+    expect(ask(['You', B, C, A]).request).toMatchObject({ regular: B, coach: true });
+    // B is not here tonight: the chair's regular coaches, and is the Coach from now on.
+    const D = PYNCHON_NAMES[3]!;
+    expect(ask(['You', A, C, D]).request).toMatchObject({ regular: C, coach: true });
+    expect(ask(['You', C, A, D]).request).toMatchObject({ regular: C, coach: true });
+    expect(speakerOf({ ...table([60, 30, 70, 100], [1]), coachName: C })!.seat).toBe(3);
+  });
+
+  it('is never the player\'s partner on an opponent\'s turn, nor the Claude seat, and needs one person at the table', () => {
+    const spades = speakerOf(table([501, 300, 501, 300], [0, 2], GAMES.spades))!;
     expect([1, 3]).toContain(spades.seat);
     expect(spades.standing.find((s) => s.name === B)!.role).toBe('partner');
     const withClaude = speakerOf({ def: GAMES.hearts, playerNames: ['You', CLAUDE_SEAT_NAME, B, C], seats: SEATS, scores: [60, 10, 70, 100], winners: [1] })!;
@@ -171,7 +185,7 @@ describe('the request for a finished match', () => {
 
   it('carries the notebook and the days since the last visit, and is nothing for another game', () => {
     keepReply(A, REPLY, '2026-12-19');
-    const asked = matchRequest({ def: GAMES.hearts, gameId: 'hearts', playerNames: NAMES, seats: SEATS, scores: [20, 30, 70, 100], winners: [0], hands: ['Hand 1. You: +4.'], record: () => ({ wins: 0, losses: 1, ties: 0 }), today: '2026-12-22' })!;
+    const asked = matchRequest({ def: GAMES.hearts, gameId: 'hearts', playerNames: NAMES, seats: SEATS, scores: [21, 30, 70, 100], winners: [0], hands: ['Hand 1. You: +4.'], record: () => ({ wins: 0, losses: 1, ties: 0 }), today: '2026-12-22' })!;
     expect(asked.request.regular).toBe(A);
     expect(asked.request.notes).toEqual(REPLY.notes);
     expect(asked.request.daysSince).toBe(3);

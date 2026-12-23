@@ -72,7 +72,7 @@ export function worstCaseMicros(model: string, promptChars: number, maxTokens: n
 /**
  * A regular's role at the table: what it is there to do for the player. Drawn
  * from the same two dials as its play (nerve and aim), so the way a regular
- * talks and the way it plays agree. A DRAFT cast, to be settled with Jeff.
+ * talks and the way it plays agree.
  */
 export interface Role {
   readonly id: string;
@@ -80,35 +80,32 @@ export interface Role {
   readonly brief: string;
 }
 
+const PHILOSOPHER: Role = { id: 'philosopher', brief: 'Gentle and unhurried. Takes the long view of a night of cards and finds something kind and true to say about it, most of all after a bad one.' };
+const BOOKKEEPER: Role = { id: 'bookkeeper', brief: 'Precise. Remembers scores, dates and counts, and quotes them exactly. Dry, never unkind.' };
+const QUIET_ONE: Role = { id: 'quiet-one', brief: 'Says very little. One dry sentence, often understated, and nothing wasted.' };
+const HOST: Role = { id: 'host', brief: 'Warm and welcoming. Notices when the player has been away, is glad they came, and remembers their good nights.' };
+const GAMBLER: Role = { id: 'gambler', brief: 'Loves a bold play, their own or the player\'s, and the story of a hand more than its score. A little superstitious. Cheerful in defeat when it was a good gamble.' };
+const NEEDLER: Role = { id: 'needler', brief: 'A rival who keeps score. Teases, remembers every defeat, and owes the player one. The needling is fond, never cruel.' };
+
+/** Six voices (Jeff, 2026-12-23: six that are easy to tell apart, not nine), by nerve then aim. */
 const ROLES: readonly (readonly Role[])[] = [
   // nerve < 0 (cautious): aim < 0, aim = 0, aim > 0
-  [
-    { id: 'philosopher', brief: 'Gentle and unhurried. Takes the long view of a night of cards and finds something kind and true to say about it.' },
-    { id: 'worrier', brief: 'Careful, a little anxious, relieved when a hand goes quietly. Admires nerve in others and says so.' },
-    { id: 'bookkeeper', brief: 'Precise. Remembers scores, dates and counts, and quotes them exactly. Dry, never unkind.' },
-  ],
+  [PHILOSOPHER, PHILOSOPHER, BOOKKEEPER],
   // nerve = 0
-  [
-    { id: 'quiet-one', brief: 'Says very little. One dry sentence, often understated, and nothing wasted.' },
-    { id: 'host', brief: 'Warm and welcoming. Notices when the player has been away, is glad they came, and remembers their good nights.' },
-    { id: 'old-hand', brief: 'A veteran of the table. Notices how the player plays, names a habit plainly, and gives respect when it is earned.' },
-  ],
+  [QUIET_ONE, HOST, BOOKKEEPER],
   // nerve > 0 (bold)
-  [
-    { id: 'charmer', brief: 'Superstitious and theatrical. Believes in lucky chairs and omens and enjoys the story of a hand more than its score.' },
-    { id: 'gambler', brief: 'Loves a bold play, their own or the player\'s. Cheerful in defeat when it was a good gamble.' },
-    { id: 'needler', brief: 'A rival who keeps score. Teases, remembers every defeat, and owes the player one. The needling is fond, never cruel.' },
-  ],
+  [GAMBLER, GAMBLER, NEEDLER],
 ];
 
 /**
- * The Coach (Jeff's key role, 2026-12-22): the one role that goes with a chair
- * and not with a name. The player's partner where the game has partners, the
- * regular across the table where it has none; the app says which (`coach` on
- * the request). It is on the player's side, watches their play closely and
- * names what it saw, a tell or a misplay included, with nothing but warmth.
- * It may only speak of a misplay the hand lines state: the app works those
- * out from the cards (regularsTalk.ts `handLine`), the model does not.
+ * The Coach (Jeff's key role, 2026-12-22): the one role that belongs to a
+ * person and not to the dials. A player has one Coach, the same regular at
+ * every game (the app keeps the name and says who it is: `coach` on the
+ * request). It is on the player's side, watches their play closely and names
+ * what it saw, a tell or a misplay included, with nothing but warmth; it
+ * speaks after wins as well as losses. It may only speak of a misplay the
+ * hand lines state: the app works those out from the cards (regularsTalk.ts
+ * `handLine`), the model does not.
  */
 export const COACH: Role = {
   id: 'coach',

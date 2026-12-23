@@ -54,6 +54,8 @@ interface Stored {
   readonly regulars?: Readonly<Record<string, RegularMemory>>;
   /** The last match a regular was asked about, so a reload on its result screen does not ask again. */
   readonly asked?: string;
+  /** The regular who is this player's Coach: the first to sit in the Coach's chair, then the same one at every game. */
+  readonly coach?: string;
 }
 
 function storage(): Storage | null {
@@ -276,11 +278,13 @@ export interface FinishedTable {
   readonly seats: readonly string[];
   readonly scores: readonly number[];
   readonly winners: readonly number[] | null;
+  /** The player's Coach, once one is known (kept in this browser). */
+  readonly coachName?: string;
 }
 
 /**
- * The regular who gets the last word: an opponent who won, else the opponent
- * who finished best. Null unless exactly one person played, and never the
+ * The regular who gets the last word: the Coach, or the opponent who won or
+ * finished best (see below). Null unless exactly one person played, and never the
  * Claude seat (it has no notebook).
  */
 export function speakerOf(t: FinishedTable): { readonly me: SeatIndex; readonly seat: SeatIndex; readonly standing: readonly MatchStanding[]; readonly coach: boolean } | null {
@@ -308,11 +312,17 @@ export function speakerOf(t: FinishedTable): { readonly me: SeatIndex; readonly 
     if (seat === partner) continue;
     if (best === null || (won(seat) && !won(best)) || (won(seat) === won(best) && better(score, t.scores[best] ?? 0))) best = seat as SeatIndex;
   }
-  // The Coach's chair (wire/regulars.ts COACH): the partner, or the regular across the table. When the
-  // player did not win the night, the Coach has the last word; when they did, the best of the beaten.
-  const across = (partner ?? (me + Math.floor(seatCount / 2)) % seatCount) as SeatIndex;
-  const coach = across !== me && standing.some((s) => s.name === t.playerNames[across] && s.role !== 'you') ? across : null;
-  if (coach !== null && !won(me)) return { me, seat: coach, standing, coach: true };
+  // The Coach (wire/regulars.ts COACH) is one regular: the one this player already has, wherever it sits
+  // tonight; failing that, whoever is in the Coach's chair (the partner, or the regular across the table).
+  // It has the last word after every night the player did not win, and after about half of those they
+  // did: the other half belongs to the best of the beaten. Which half is read off the two final scores (the player's and that regular's), so
+  // a reload asks the same regular.
+  const seated = (seat: number) => seat !== me && standing.some((s) => s.name === t.playerNames[seat] && s.role !== 'you');
+  const known = t.coachName === undefined ? -1 : t.playerNames.findIndex((n, seat) => n === t.coachName && seated(seat));
+  const across = partner ?? (me + Math.floor(seatCount / 2)) % seatCount;
+  const coach = known >= 0 ? (known as SeatIndex) : seated(across) ? (across as SeatIndex) : null;
+  const coachTurn = !won(me) || (Math.abs(t.scores[me] ?? 0) + Math.abs(best === null ? 0 : (t.scores[best] ?? 0))) % 2 === 0;
+  if (coach !== null && (coachTurn || best === null)) return { me, seat: coach, standing, coach: true };
   return best === null ? null : { me, seat: best, standing, coach: best === coach };
 }
 
@@ -328,9 +338,12 @@ export interface MatchAsk extends FinishedTable {
 /** The request for a finished match, and who speaks; null when no regular should (wrong game, no single player, no hands). */
 export function matchRequest(a: MatchAsk): { readonly seat: SeatIndex; readonly request: MatchRequest } | null {
   if (!isRegularGame(a.gameId)) return null;
-  const who = speakerOf(a);
+  const stored = load();
+  const who = speakerOf(stored.coach !== undefined && a.coachName === undefined ? { ...a, coachName: stored.coach } : a);
   if (who === null || a.hands.length === 0) return null;
   const regular = a.playerNames[who.seat] ?? '';
+  // The first regular to speak as the Coach is this player's Coach from then on.
+  if (who.coach && stored.coach !== regular) save({ ...stored, coach: regular });
   const today = a.today ?? localDay();
   const memory = memoryOf(load(), regular);
   const record = a.record(regular);
