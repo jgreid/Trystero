@@ -4,13 +4,14 @@
 // match score. In Bridge it also opens the seat's bid card. Words come from
 // data/seatCard.ts; loaded lazily, nothing here is on the first-paint path.
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { StandardSuit } from '../../core/types.js';
 import { backdropClose, useDialog } from '../hooks/useDialog.js';
 import { formatScore } from '../data/formatScore.js';
 import type { SeatCardFacts } from '../data/seatCard.js';
 import { MiniCard } from './MiniCard.js';
 import { portraitHue } from '../data/rivals.js';
+import { forget, notebookOf } from '../data/regularsTalk.js';
 
 const SUIT: Readonly<Record<StandardSuit, { glyph: string; red: boolean; name: string }>> = {
   spades: { glyph: '♠', red: false, name: 'spades' },
@@ -37,6 +38,12 @@ export function SeatCardModal({ facts, onClose, onBidCard, aids = false }: SeatC
   const thisHand: string[] = [...facts.roles];
   if (facts.bid) thisHand.push(facts.bid);
   thisHand.push(`${facts.tricks} trick${facts.tricks === 1 ? '' : 's'} taken`);
+  // What this regular remembers about the player (Claude-powered regulars): the player's own, kept in this browser.
+  const [notes, setNotes] = useState(() => (facts.who === 'You' ? [] : notebookOf(facts.name)));
+  const forgetNote = (index: number | null) => {
+    forget(facts.name, index);
+    setNotes(notebookOf(facts.name));
+  };
 
   return (
     <div
@@ -79,6 +86,33 @@ export function SeatCardModal({ facts, onClose, onBidCard, aids = false }: SeatC
         {facts.record && (
           <Section title="Head to head at this game">
             <p className="text-sm" style={body}>{facts.record}</p>
+          </Section>
+        )}
+
+        {notes.length > 0 && (
+          <Section title={`What ${facts.name} remembers about you`}>
+            <ul className="m-0 list-none p-0">
+              {notes.map((note, i) => (
+                <li key={`${i}:${note}`} className="mb-1 flex items-start justify-between gap-2 text-sm" style={body}>
+                  <span className="min-w-0 flex-1">{note}</span>
+                  <button
+                    type="button"
+                    onClick={() => forgetNote(i)}
+                    aria-label={`Forget: ${note}`}
+                    className="t-hover-fill shrink-0 rounded-md border px-2 py-0.5 text-sm"
+                    style={{ borderColor: 'var(--t-border-mid)', color: 'var(--t-text)' }}
+                  >
+                    Forget
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-sm" style={body}>
+              Kept in this browser only.{' '}
+              <button type="button" onClick={() => forgetNote(null)} className="underline" style={{ color: 'var(--t-text)' }}>
+                Forget everything
+              </button>
+            </p>
           </Section>
         )}
 

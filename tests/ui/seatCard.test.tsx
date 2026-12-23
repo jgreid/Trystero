@@ -131,3 +131,44 @@ describe('SeatCardModal', () => {
     expect(dialog.textContent).toMatch(/tricks? taken/);
   });
 });
+
+// Claude-powered regulars (5.1): what a regular remembers is shown on its card
+// and is the player's to forget; the Claude seat's card says what plays it.
+describe('the notebook and the Claude seat on a seat card', () => {
+  const KEY = 'trystero:regulars:v1';
+  const remember = (name: string, notes: string[]) => localStorage.setItem(KEY, JSON.stringify({ regulars: { [name]: { notes, soon: 'Back so soon?', later: 'Look who it is.', last: '2026-12-22' } } }));
+  const hand = () => playing(spades, []);
+
+  it('shows nothing extra for a regular with no notes', () => {
+    localStorage.removeItem(KEY);
+    render(<SeatCardModal facts={seatCardFacts(input(spades, hand(), 1))} onClose={() => undefined} />);
+    expect(screen.queryByText(/remembers about you/)).toBeNull();
+  });
+
+  it('lists the notes, forgets one, then everything', () => {
+    remember('Ann', ['You hold the queen back.', 'You are one ahead of me.']);
+    render(<SeatCardModal facts={seatCardFacts(input(spades, hand(), 1))} onClose={() => undefined} />);
+    expect(screen.getByText('What Ann remembers about you')).toBeTruthy();
+    expect(screen.getByText('Kept in this browser only.', { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Forget: You hold the queen back.' }));
+    expect(screen.queryByText('You hold the queen back.')).toBeNull();
+    expect(screen.getByText('You are one ahead of me.')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(KEY)!).regulars.Ann.notes).toEqual(['You are one ahead of me.']);
+    fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }));
+    expect(screen.queryByText(/remembers about you/)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!).regulars.Ann).toBeUndefined();
+  });
+
+  it('never shows a notebook on the player\'s own card', () => {
+    remember('You', ['Not a regular.']);
+    render(<SeatCardModal facts={seatCardFacts(input(spades, hand(), 0))} onClose={() => undefined} />);
+    expect(screen.queryByText(/remembers about you/)).toBeNull();
+  });
+
+  it('says plainly that Claude plays the Claude seat', () => {
+    const facts = seatCardFacts(input(spades, hand(), 1, { playerNames: ['You', 'Claude', 'Bo', 'Cy'] }));
+    expect(facts.who).toBe('Claude, an AI model');
+    expect(facts.style).toMatch(/Anthropic’s AI model, chooses the cards this seat plays/);
+    expect(seatCardFacts(input(spades, hand(), 2, { playerNames: ['You', 'Claude', 'Bo', 'Cy'] })).who).not.toMatch(/Claude/);
+  });
+});

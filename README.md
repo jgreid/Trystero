@@ -286,6 +286,8 @@ src/
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
 │   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
 │   │                      the per-game summary and CSV, shared by the UI and the Worker
+│   ├── regulars.ts      — Claude at the table (not the game protocol): the two requests a browser may send, their
+│   │                      validation, the cast's roles, the prompts and the prices; claudeSeat.ts is its two constants
 │   └── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
@@ -293,6 +295,7 @@ src/
 │   ├── LocalClient.ts     — bot-driven client; consumes server PlayerView
 │   ├── botFill.ts         — server-side bot fill: top a partial table up with bots (+ the paced bot client)
 │   ├── seatSteward.ts     — away-seat policy: grace period, then a stand-in bot under the same playerId
+│   ├── claudeTalk.ts      — the one call to the Claude API (the Worker's routes and `npm run voices`)
 │   ├── serverBots.ts      — which bot a server seats: the one the game recommends to a player alone
 │   │                        (the Forecaster; the Strategist at Bridge), decided without a clock
 │   └── transport/
@@ -312,6 +315,9 @@ worker/                  — the Cloudflare Workers deployment (see STAGE3_PROTO
 ├── src/FeedbackLog.ts   — the Durable Object holding playtest feedback (thumbs + notes); a second
 │                          instance of it holds the error reports, one row a distinct break
 ├── src/DailyLeague.ts   — one Durable Object per daily friends board (src/wire/dailyLeague.ts)
+├── src/regulars.ts      — POST /api/regulars/match and /move: Claude writes a regular's last word and notebook, or
+│                          picks the Claude seat's card; off without the ANTHROPIC_API_KEY secret (docs/RUNBOOK.md)
+├── src/SpendMeter.ts    — the Durable Object that holds a day's spend on those calls under its ceiling
 ├── src/MatchRoom.ts     — per-match Durable Object wrapping InProcessServer; persists on every commit,
 │                          hibernates between messages, restores on wake
 ├── src/log.ts           — structured one-line JSON events + the 8-hex player tag

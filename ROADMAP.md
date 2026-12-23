@@ -198,6 +198,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 
 ## The table
 
+- **Claude at the table, what is left** (step 1 shipped behind two switches that are off; the plan is the
+  proposal linked from its pull request). Nobody has heard a real line yet: run `npm run voices`, read it
+  blind and set `REGULARS_MODEL` by ear. The cast (six roles and the Coach) is settled on paper and unheard. Next steps, each
+  to earn its place: a line at the end of a notable hand; a regular's memory moving its play (the dials, a
+  hand at a time); the Coach seeing more than two kinds of misplay (leading into a void, a nil broken by its
+  partner, overbidding as a habit over many matches); friends' tables; the greeting on a phone (it is said in the speech bubble, which a phone does not show, so there it is spent unseen). The Claude seat plays Hearts only and
+  its strength is unmeasured (`npm run arena` cannot seat it: it needs the network).
+
 - The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): Paris by day could shed
   frames, as Tokyo did; London's seat names are a small italic on a phone.
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in

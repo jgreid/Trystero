@@ -9,7 +9,7 @@
 
 import type { BiddingAgreements, GameDef } from '../core/types.js';
 import { formatScore } from './data/formatScore.js';
-import { matchRecord, ownRecord, recordAgainst, recordMatch, recordWords, rivalNames, rivalryMoment, rivalryWords } from './data/rivals.js';
+import { matchRecord, ownRecord, recordAgainst, recordMatch, recordWith, recordWords, rivalNames, rivalryMoment, rivalryWords } from './data/rivals.js';
 import { namesForTable } from './data/names.js';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
@@ -21,6 +21,7 @@ import { useMatch } from './hooks/useMatch.js';
 import { useSettings } from './hooks/useSettings.js';
 import { useTournament } from './hooks/useTournament.js';
 import { useSpeechBus } from './hooks/useSpeechBus.js';
+import { CLAUDE_NAME, seatsClaude, useRegulars } from './hooks/useRegulars.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
@@ -345,16 +346,26 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // seat they occupy; bots get their Pynchon name. With hot-seat, multiple
   // seats are human — name them P1 / P2 / etc. Downstream components key the
   // viewer-emphasis styling off the literal name 'You'.
+  // The Claude seat (a novelty, off by default): at Hearts, with one person playing and a
+  // Worker to ask, Claude picks the cards of the opponent on the player's left.
+  const claudeSeated =
+    settings.claudeSeat === true &&
+    seatsClaude(gameId) &&
+    tableSeats[1] !== 'human' &&
+    tableSeats.filter((s) => s === 'human').length === 1 &&
+    settings.guide?.game !== gameId &&
+    seedFromUrl() === null &&
+    effectiveLobbyUrl(settings.lobbyUrl) !== '';
   const playerNames = useMemo<readonly [string, string, string, string]>(() => {
     const humanCount = tableSeats.filter((s) => s === 'human').length;
     let humanIdx = 0;
     return tableSeats.map((strategy, seat) => {
-      if (strategy !== 'human') return tableNames[seat]!;
+      if (strategy !== 'human') return claudeSeated && seat === 1 ? CLAUDE_NAME : tableNames[seat]!;
       humanIdx++;
       if (humanCount === 1) return 'You';
       return `P${humanIdx}`;
     }) as unknown as readonly [string, string, string, string];
-  }, [tableSeats, tableNames]);
+  }, [tableSeats, tableNames, claudeSeated]);
 
   const onMatchChange = useCallback(
     (snap: MatchSnapshot) => {
@@ -371,11 +382,17 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   const { tournament, cumulativeHistory, runTournament, stopTournament, closeTournamentSummary } =
     useTournament({ def, gameId, seats: tableSeats });
 
-  const { seatSpeech, onBotMove } = useSpeechBus({
+  // useMatch is built before the regulars' hook, which needs its hand: the second opinion reaches it through a ref.
+  const secondOpinionRef = useRef<ReturnType<typeof useRegulars>['secondOpinion'] | null>(null);
+  const secondOpinion = useCallback((seat: SeatIndex, state: HandState, move: Move) => secondOpinionRef.current?.(seat, state, move) ?? null, []);
+
+  const { seatSpeech, onBotMove: onAnyBotMove, say } = useSpeechBus({
     enabled: settings.showBotSpeech,
     seats: tableSeats,
     gameId,
   });
+  // The Claude seat does not say a bot's stock lines: they are not its words.
+  const onBotMove = useCallback<typeof onAnyBotMove>((event) => (claudeSeated && event.seat === 1 ? undefined : onAnyBotMove(event)), [claudeSeated, onAnyBotMove]);
 
   // Pause is observation-only — never gate the bot when any seat is human or
   // a tournament is running (the tournament loop bypasses useMatch).
@@ -450,6 +467,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // table (the seed must replay the same game) nor in a guided hand (its
     // deal was chosen for what the even-tempered bots do with it).
     seatNames: styledTable ? tableNames : undefined,
+    secondOpinion,
     botSpeed: settings.botSpeed,
     // A board count (Duplicate Bridge (IMPs)) only takes one of its own presets: a
     // points target carried over from another game (or the old IMP target)
@@ -703,6 +721,29 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
   // A lesson is for one player at their own table. It deals the game's
   // lesson hand (data/lessonDeals.ts) once the settings have landed.
   const guiding = settings.guide?.game === gameId && tableSeats.filter((s) => s === 'human').length === 1;
+  // Claude-powered regulars (hooks/useRegulars.ts): off unless the player turned them on,
+  // and only where one person plays an ordinary match (not a lesson, not a seeded replay).
+  const finished = { gameId, def, playerNames, seats: tableSeats, scores: finalizedMatch.cumulativeScores, winners: finalizedMatch.winners };
+  const regulars = useRegulars({
+    enabled: settings.regulars === true && !guiding && urlSeed === null && !def.coop && tableSeats.filter((s) => s === 'human').length === 1,
+    claudeSeat: claudeSeated ? 1 : null,
+    lobby: effectiveLobbyUrl(settings.lobbyUrl),
+    def,
+    gameId,
+    hand,
+    log,
+    dealSeed,
+    gameOver,
+    scores: finalizedMatch.cumulativeScores,
+    winners: finalizedMatch.winners,
+    target: finalizedMatch.targetScore,
+    playerNames,
+    seats: tableSeats,
+    viewerSeat,
+    recordWith: (name) => recordWith(finished, name),
+    say,
+  });
+  secondOpinionRef.current = regulars.secondOpinion;
   // The seed of a lesson deal waiting to be dealt (0: any deal).
   const [lessonDeal, setLessonDeal] = useState<number | null>(null);
   useEffect(() => {
@@ -1152,6 +1193,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           sound={settings.sound === true}
           record={gameOver && !observationMode && !def.coop && tableSeats.filter((s) => s === 'human').length === 1 ? recordWords(matchRecord(ownRecord(gameId), finalizedMatch.winners?.includes(viewerSeat) === true)) : null}
           rivalry={gameOver && !observationMode && !def.coop ? rivalryMoment({ gameId, def, playerNames, seats: tableSeats, scores: finalizedMatch.cumulativeScores, winners: finalizedMatch.winners }) : null}
+          lastWord={gameOver ? regulars.lastWord : null}
           {...(feedbackTo !== null && hand.phase.kind === 'scoring'
             ? {
                 feedback: {

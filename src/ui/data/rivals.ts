@@ -142,6 +142,13 @@ function withOutcome(r: Record3, outcome: Outcome): Record3 {
   };
 }
 
+/** Your record against `name` at this game with this match counted (read before the match is filed); unchanged if you did not face it. */
+export function recordWith(m: FinishedMatch, name: string): Record3 {
+  const before = recordAgainst(name, m.gameId);
+  const faced = outcomes(m)?.faced.find((f) => f.name === name);
+  return faced ? withOutcome(before, faced.outcome) : before;
+}
+
 /** Add a finished match to the records. Does nothing unless exactly one human played. */
 export function recordMatch(m: FinishedMatch): void {
   const o = outcomes(m);

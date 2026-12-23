@@ -68,6 +68,8 @@ export interface HandSummaryModalProps {
   readonly record?: string | null;
   /** At the end of a match: the one thing it changed between the player and a regular ("That ends Katje's run of 3 over you."). */
   readonly rivalry?: string | null;
+  /** A regular's last word on the finished match (Claude-powered regulars, off by default); null for none. */
+  readonly lastWord?: { readonly name: string; readonly text: string } | null;
   /** The player has the table's sound on: the end of a match has its notes. */
   readonly sound?: boolean;
 }
@@ -95,6 +97,7 @@ export function HandSummaryModal({
   lesson = false,
   record = null,
   rivalry = null,
+  lastWord = null,
   sound = false,
 }: HandSummaryModalProps) {
   const def = sized ?? GAMES[gameId];
@@ -176,10 +179,19 @@ export function HandSummaryModal({
               {heading}
             </div>
           </div>
-          {gameOver && (story !== null || record !== null) && (
+          {gameOver && (story !== null || record !== null || lastWord !== null) && (
             <p className="m-0 min-w-0 flex-1 basis-80 text-base leading-snug sm:text-lg sm:leading-snug" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
               {story}
               {record !== null && <span className="block" style={{ color: 'var(--t-text-2)' }}>Your record at {def.name}: {record}.{rivalry !== null && ` ${rivalry}`}</span>}
+              {/* A regular's last word arrives a moment after the result: it takes its own line and is announced when it lands. */}
+              <span className="block" aria-live="polite">
+                {lastWord !== null && (
+                  <>
+                    <span style={{ color: 'var(--t-text-2)' }}>{lastWord.name}: </span>
+                    <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic' }}>“{lastWord.text}”</span>
+                  </>
+                )}
+              </span>
             </p>
           )}
         </div>

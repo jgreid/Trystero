@@ -146,6 +146,15 @@ export interface SettingsSnapshot {
    * `false` is the player's off switch (Settings → Network).
    */
   readonly errorReports?: boolean;
+  /**
+   * Claude-powered regulars (5.1, data/regularsTalk.ts): absent means off. On,
+   * a finished match of Hearts or Spades is described to the Worker so a
+   * regular can speak and keep its notebook. Off by default because playing
+   * alone otherwise sends nothing anywhere.
+   */
+  readonly regulars?: true;
+  /** The Claude seat (5.1), a novelty at Hearts: absent means off. On, Claude picks the cards one opponent plays. */
+  readonly claudeSeat?: true;
   /** A guided hand in progress (4.0): the game being taught and the guided hands still to play. Absent: no lesson. */
   readonly guide?: { readonly game: string; readonly left: number; readonly moved?: boolean };
   /**
@@ -556,7 +565,7 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     typeof merged.targetScore === 'number' && Number.isFinite(merged.targetScore)
       ? merged.targetScore
       : undefined;
-  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, textSize: rawTextSize, contrast: rawContrast, fourColour: rawFourColour, errorReports: rawErrorReports, guide: rawGuide, bots: _bots, ...rest } = merged;
+  const { targetScore: _dropped, bridgeSystem: rawSystem, houseRules: rawRules, density: rawDensity, tableSize: rawTableSize, stages: rawStages, cardPlay: rawCardPlay, look: rawLook, sound: rawSound, textSize: rawTextSize, contrast: rawContrast, fourColour: rawFourColour, errorReports: rawErrorReports, regulars: rawRegulars, claudeSeat: rawClaudeSeat, guide: rawGuide, bots: _bots, ...rest } = merged;
   const houseRules = sanitizeHouseRules(rawRules);
   const density = sanitizeDensity(rawDensity);
   const tableSize = sanitizeTableSize(rawTableSize);
@@ -591,6 +600,8 @@ export function sanitizeSettings(x: unknown): SettingsSnapshot {
     ...(rawContrast === true ? { contrast: true as const } : {}),
     ...(rawFourColour === true ? { fourColour: true as const } : {}),
     ...(rawErrorReports === false ? { errorReports: false } : {}),
+    ...(rawRegulars === true ? { regulars: true as const } : {}),
+    ...(rawClaudeSeat === true ? { claudeSeat: true as const } : {}),
     ...(isObject(rawGuide) && typeof rawGuide.game === 'string' && gameById(rawGuide.game) !== null && typeof rawGuide.left === 'number' && rawGuide.left >= 1
       ? { guide: { game: rawGuide.game, left: Math.floor(rawGuide.left) } }
       : {}),

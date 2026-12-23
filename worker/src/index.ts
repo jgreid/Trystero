@@ -14,5 +14,5 @@ import { loadWorkerDds } from './ddsWasm.js';
 // an imported module (ddsWasm.ts). Nothing loads until a Bridge bot first plays.
 setDdsFactory(loadWorkerDds);
 
-export { MatchRoom, FeedbackLog, DailyLeague } from './app.js';
+export { MatchRoom, FeedbackLog, DailyLeague, SpendMeter } from './app.js';
 export default app;

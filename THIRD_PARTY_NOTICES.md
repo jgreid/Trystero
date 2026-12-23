@@ -12,6 +12,7 @@ a development tool that never reaches a player's browser is not repeated here.
 | [`bridge-dds`](https://github.com/bookchris/bridge-dds-js) (Christopher Book) | Apache-2.0 | WebAssembly build of **DDS**, the double-dummy solver by Bo Haglund and Soren Hein ([dds-bridge/dds](https://github.com/dds-bridge/dds), Apache-2.0). Loaded lazily for Bridge (`src/modules/ddsSolver.ts`). Unmodified. |
 | [`react`, `react-dom`](https://react.dev) (Meta Platforms, Inc. and affiliates) | MIT | |
 | [`zod`](https://zod.dev) (Colin McDonnell) | MIT | Wire-message validation. |
+| [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript) (Anthropic, PBC) | Apache-2.0 | In the Worker only (`src/server/claudeTalk.ts`): the client for the Claude API behind the two Claude switches. Not in the browser bundle. |
 | [Tailwind CSS](https://tailwindcss.com) (Tailwind Labs, Inc.) | MIT | Generated stylesheet. |
 
 The Apache-2.0 licence text is at <https://www.apache.org/licenses/LICENSE-2.0>.

@@ -31,6 +31,7 @@
     "bump": "node bin/bump-version.ts",
     "version:check": "node bin/bump-version.ts --check",
     "feedback": "tsx bin/feedback.ts",
+    "voices": "tsx bin/voice-test.ts",
     "worker:dev": "npm --prefix worker run dev",
     "worker:deploy": "npm --prefix worker run deploy",
     "worker:typecheck": "npm --prefix worker run typecheck",
@@ -45,6 +46,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.63.0",

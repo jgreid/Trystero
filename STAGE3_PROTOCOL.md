@@ -838,6 +838,8 @@ POST /api/feedback                                  → 204 (playtest thumbs, sr
                                                        origin, 400 invalid, 413 > 4 KB, 429 rate, 507 store full)
 GET  /admin/feedback[?format=csv][&game=:gameId]    → { summary, entries } or CSV (Bearer ADMIN_TOKEN; 404 unset)
 DELETE /admin/feedback                              → 204, every entry gone (Bearer ADMIN_TOKEN)
+POST /api/regulars/match | /move                    → 200 JSON | 204 (silence) | 404 (no key); not the game
+                                                      protocol: src/wire/regulars.ts, docs/RUNBOOK.md
 POST /api/errors                                    → 204 (a browser's anonymous error report, src/wire/errorReport.ts;
                                                       same gates as feedback; 507 when 500 distinct breaks are held)
 GET  /admin/errors                                  → { total, groups } most recent first (Bearer ADMIN_TOKEN; 404 unset)

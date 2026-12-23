@@ -5,6 +5,7 @@
 // extended without touching the others.
 
 import '../styles/settings.css';
+import { effectiveLobbyUrl } from '../data/buildConfig.js';
 import { lazy, Suspense, useState } from 'react';
 import type { GameId } from '../data/gameCatalog.js';
 import {
@@ -70,7 +71,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
   };
   const setBotSpeed = (botSpeed: BotSpeed) => onChange({ ...settings, botSpeed });
   /** A setting that is absent at its default: set it, or take it out of the save. */
-  const setOptional = <K extends 'sound' | 'textSize' | 'contrast' | 'fourColour' | 'look' | 'targetScore' | 'errorReports'>(key: K, value: SettingsSnapshot[K] | undefined, more?: Partial<SettingsSnapshot>): void => {
+  const setOptional = <K extends 'sound' | 'textSize' | 'contrast' | 'fourColour' | 'look' | 'targetScore' | 'errorReports' | 'regulars' | 'claudeSeat'>(key: K, value: SettingsSnapshot[K] | undefined, more?: Partial<SettingsSnapshot>): void => {
     const rest: Record<string, unknown> = { ...settings, ...more };
     delete rest[key];
     onChange((value === undefined ? rest : { ...rest, [key]: value }) as unknown as SettingsSnapshot);
@@ -204,6 +205,16 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               onChangeShowAllHands={setShowAllHands}
               onChangeShowBotReasoning={setShowBotReasoning}
               onChangeShowBotSpeech={setShowBotSpeech}
+              {...(effectiveLobbyUrl(settings.lobbyUrl) !== ''
+                ? {
+                    claude: {
+                      regulars: settings.regulars === true,
+                      seat: settings.claudeSeat === true,
+                      onRegulars: (v: boolean) => setOptional('regulars', v ? true : undefined),
+                      onSeat: (v: boolean) => setOptional('claudeSeat', v ? true : undefined),
+                    },
+                  }
+                : {})}
             />
           )}
           {tab === 'visual' && (

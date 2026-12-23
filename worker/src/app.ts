@@ -16,6 +16,8 @@
 //   POST /api/daily/leagues                        → { code } (start a friends board, src/wire/dailyLeague.ts)
 //   POST /api/daily/leagues/:code/results          → 204 (a day's first, scored result; also for a repeat: the first stands)
 //   GET  /api/daily/leagues/:code?day=D&me=T[&game=G] → LeagueStandings (names only until T has played D; G: a daily hand's table)
+//   POST /api/regulars/match                       → a regular's closing line, notebook and greetings (regulars.ts; needs ANTHROPIC_API_KEY)
+//   POST /api/regulars/move                        → { card }, the Claude seat's card (regulars.ts)
 //
 // `bots` (0–5, default 0; at most the other seats) reserves seats for server-side bot fill: the DO
 // seats that many bots after the first human joins, so a lone browser can
@@ -73,10 +75,12 @@ import { MAX_ERROR_BODY_BYTES, parseErrorReport, type ErrorGroup } from '../../s
 import { gameById } from '../../src/games/index.js';
 import { MAX_IDENTITY_LENGTH } from '../../src/wire/types.js';
 import { logEvent, playerTag } from './log.js';
+import { SpendMeter } from './SpendMeter.js';
+import { handleRegulars, type RegularsEnv } from './regulars.js';
 
-export { MatchRoom, FeedbackLog, DailyLeague };
+export { MatchRoom, FeedbackLog, DailyLeague, SpendMeter };
 
-export interface Env {
+export interface Env extends RegularsEnv {
   readonly MATCH_ROOM: DurableObjectNamespace;
   /** The playtest feedback store (FeedbackLog.ts). Unbound, the feedback routes 404. */
   readonly FEEDBACK_LOG?: DurableObjectNamespace;
@@ -221,6 +225,12 @@ export const feedbackLimiter = new RateLimiter(FEEDBACK_LIMIT, 60_000);
 /** Friends-board requests per IP per minute: a page load reads one board, a play posts one result. */
 export const LEAGUE_LIMIT = 30;
 export const leagueLimiter = new RateLimiter(LEAGUE_LIMIT, 60_000);
+/**
+ * Regulars' calls per IP per minute. A match ends with one; the Claude seat
+ * plays a card every few seconds, about 13 a hand.
+ */
+export const REGULARS_LIMIT = 40;
+export const regularsLimiter = new RateLimiter(REGULARS_LIMIT, 60_000);
 /** The /api/daily/leagues[/:code[/results]] route pattern. */
 export const LEAGUE_PATH_RE = /^\/api\/daily\/leagues(?:\/([^/]+)(\/results)?)?$/;
 
@@ -283,6 +293,17 @@ export default {
 
     if (path === '/admin/errors') {
       return handleErrorAdmin(request, env, cors);
+    }
+
+    if (path === '/api/regulars/match' || path === '/api/regulars/move') {
+      const client = clientIp(request);
+      return handleRegulars(request, env, path.endsWith('/match') ? 'match' : 'move', {
+        originAllowed: isOriginAllowed(request.headers.get('Origin'), env),
+        // Only a request that could go on to a call counts against the limit.
+        withinRate: request.method !== 'POST' || regularsLimiter.hit(client),
+        client,
+        cors,
+      });
     }
 
     const league = LEAGUE_PATH_RE.exec(path);
