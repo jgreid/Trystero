@@ -34,7 +34,7 @@ Anthropic API key. No wire change.
   with a side card in hand. What he may praise is counted the same way (`goodPlays`: a point trick ducked, the
   queen of spades given away, an opponent's trick trumped), and the match is added up for him in one line
   (`matchSummary`). His character is written kind first, then authoritative, correcting and challenging: he
-  holds all the knowledge at the table, so he is considerate to a fault, and the correction stays exact.
+  holds all the knowledge at the table, so he is considerate to a fault, a courtly and openly fond old gentleman, and the correction stays exact.
   Specific praise, one correction with its fix, and one thing set for the next match.
 - **A Claude seat at Hearts (a novelty, off by default).** The player on your left is named Claude and Claude
   chooses its cards: the app sends that seat's own hand, the legal cards and the tricks played, built field by
