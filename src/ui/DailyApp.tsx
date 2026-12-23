@@ -52,6 +52,9 @@ import { FieldTable } from './components/FieldTable.js';
 import { computeStreak, DAILY_RESULTS_KEY, DAYS_PER_REST, playedDays, streakText, type Streak } from './data/dailyStreak.js';
 import { weekMarks, type DayMark } from './data/dailyWeek.js';
 import { codeFromUrl, leagueBase } from './data/dailyLeague.js';
+import { recordOf } from './data/handCompare.js';
+import type { CompareSide } from './components/HandCompare.js';
+import type { TodayRow } from '../wire/dailyLeague.js';
 import { pickRandomBotNames } from './data/names.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
 import { loadState, type MatchSnapshot } from './data/persistence.js';
@@ -72,6 +75,17 @@ type StreakView = Streak & { readonly week: readonly DayMark[] };
 
 // Friends boards: a chunk of their own, loaded only when the build has a Worker to keep them.
 const FriendsBoard = lazy(() => import('./components/FriendsBoard.js').then((m) => ({ default: m.FriendsBoard })));
+// The post-mortem (a friend's play beside yours): fetched when a friend's row is first opened.
+const HandCompare = lazy(() => import('./components/HandCompare.js').then((m) => ({ default: m.HandCompare })));
+
+/** A board row as one side of the post-mortem. */
+const sideOf = (r: Pick<TodayRow, 'contract' | 'result' | 'nsScore' | 'imps'>, name: string, play: string | undefined): CompareSide => ({
+  name,
+  played: playedText(r),
+  nsScore: r.nsScore,
+  figure: impsText(r.imps),
+  play: play ?? null,
+});
 
 /** The display name the tester set (Settings → Network), or ''. */
 const remoteName = (): string => loadState()?.settings.remoteName.trim() ?? '';
@@ -175,6 +189,16 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
   const [invite, setInvite] = useState(() => codeFromUrl(window.location.search));
   const [version, setVersion] = useState(0);
   const allResults = useCallback(() => readJson<Record<string, DailyResult>>(RESULTS_KEY) ?? {}, []);
+  // A friend's row opened from a board: their play and the reader's, side by side.
+  const [comparing, setComparing] = useState<{ readonly theirs: CompareSide; readonly mine: CompareSide | null } | null>(null);
+  const onCompare = useCallback(
+    (theirs: TodayRow, you: TodayRow | undefined) => {
+      // The reader's own line: what the board holds, else what this browser stored.
+      const own = you ?? saved;
+      setComparing({ theirs: sideOf(theirs, theirs.name, theirs.play), mine: own === null || own === undefined ? null : sideOf(own, 'You', own.play ?? saved?.play) });
+    },
+    [saved],
+  );
   const friends = (view: 'peek' | 'full') =>
     base === null ? null : (
       <Suspense fallback={null}>
@@ -187,6 +211,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
           version={version}
           mode={view}
           defaultName={remoteName()}
+          onCompare={onCompare}
           onInviteDone={() => {
             setInvite(null);
             window.history.replaceState(null, '', `${window.location.pathname}?daily${window.location.hash}`);
@@ -196,6 +221,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
     );
 
   return (
+    <>
     <DailyTable
       key={mode}
       streak={streak}
@@ -218,6 +244,21 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
         setVersion((v) => v + 1);
       }}
     />
+    {comparing !== null && (
+      <Suspense fallback={null}>
+        <HandCompare
+          def={bridge}
+          dealt={deal.hand}
+          title={`Daily board #${deal.number}`}
+          viewer={VIEWER}
+          names={names}
+          mine={comparing.mine}
+          theirs={comparing.theirs}
+          onClose={() => setComparing(null)}
+        />
+      </Suspense>
+    )}
+    </>
   );
 }
 
@@ -272,6 +313,7 @@ function DailyTable(props: DailyTableProps) {
     const ns = nsScoreOf(hand);
     const tricks = contract ? Number(hand.phase.result.breakdown[contract.declarer]?.declarerTricks ?? 0) : 0;
     const parImps = impsVsPar(ns, par.nsScore);
+    const play = recordOf(hand);
     return {
       key: deal.key,
       number: deal.number,
@@ -283,6 +325,7 @@ function DailyTable(props: DailyTableProps) {
       ...(field === null
         ? { imps: parImps }
         : { imps: impsVsField(ns, field), scoredAgainst: 'field' as const, parImps, field }),
+      ...(play !== null ? { play } : {}),
     };
   }, [over, par, field, hand, contract, deal]);
   useEffect(() => {

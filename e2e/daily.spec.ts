@@ -1,7 +1,11 @@
 // The daily Bridge board (`?daily`): reached from the game picker, today's deal
 // with the auction open to South; a call survives a reload (so a peek and a
 // reload is not a second try); and a day already played opens on its result,
-// with the share line, and offers an unscored replay.
+// with the share line, and offers an unscored replay. And the post-mortem: on
+// a friends board (a canned one: the Worker's own half is tests/worker), a
+// friend's name opens their play of the day's deal beside yours, the parting
+// said and ringed at both tables, on one screen, and closing it leaves the
+// result card as it was.
 
 import { expect, test } from '@playwright/test';
 
@@ -55,4 +59,72 @@ test('a day already played opens on its result, with the share line and an unsco
   await expect(card.getByText(/Trystero daily bridge #3: 4♥ by S \+1, \+450 vs par \+420/)).toBeVisible();
   await card.getByRole('button', { name: /play it again/i }).click();
   await expect(page.getByText(/Replay, not scored/i)).toBeVisible();
+});
+
+// Board #19's deal (2026-12-23), played twice by bots: 4♠ by East at both tables, set two on a heart lead and made on a spade.
+const DAY = '2026-12-23';
+const MINE = 'P1NP2HP2SP3NP4SPPP|4H8H3H7H6DAD2D5D4C5C8C6C6HQH5HKH3D8D9D4D7D4STDQD7CAC2C2HAH9HJD6S9C3CQC2S3S7STSQSTH8STCKDKSJC5S9SASKCJSJH';
+const THEIRS = 'P1NP2HP2SP3NP4SPPP|QSKS6S5S6DAD2D8D7STS9S2S7HJHQH5H7D4D3DQDQC6CKCACKH9H2H3H3C8C3S9C9D4STD5DJC5C2C8S8H7CAH6HKDTHJDTCJS4HAS4C';
+
+test('a friend’s play of today’s board opens beside yours, on one screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.setFixedTime(new Date(`${DAY}T15:00:00`));
+  await page.addInitScript(
+    ([day, mine]) => {
+      const ls = window.localStorage;
+      // A lobby of the player's own (Settings → Network), so a build without one offers boards too.
+      ls.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { lobbyUrl: 'https://board.example' } }));
+      ls.setItem('trystero:daily:results', JSON.stringify({ [day!]: { key: day, number: 19, contract: '4♠ by E', result: '−2', nsScore: 200, parNs: -100, parContracts: ['3S-EW'], imps: 3, play: mine } }));
+      ls.setItem('trystero:daily:boards', JSON.stringify([{ code: 'ABCDEFGH', name: 'Thursday bridge' }]));
+      ls.setItem('trystero:daily:name', 'Jeff');
+      ls.setItem('trystero:daily:posted:ABCDEFGH', JSON.stringify([day]));
+    },
+    [DAY, MINE],
+  );
+  const row = (name: string, result: string, nsScore: number, imps: number, play: string | undefined, you?: true) => ({ name, imps, against: 'par', nsScore, contract: '4♠ by E', result, ...(play !== undefined ? { play } : {}), ...(you ? { you } : {}) });
+  await page.route('**/api/daily/leagues/**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({
+        code: 'ABCDEFGH',
+        name: 'Thursday bridge',
+        day: DAY,
+        youPlayed: true,
+        played: ['Jeff', 'Riva', 'Alex'],
+        waiting: [],
+        today: [row('Jeff', '−2', 200, 3, MINE, true), row('Alex', '−2', 200, 3, undefined), row('Riva', '=', -620, -11, THEIRS)],
+        weekStart: '2026-12-21',
+        week: [],
+      }),
+    }),
+  );
+  await page.goto('/?daily');
+  const card = page.getByRole('dialog', { name: /Daily board #19 result/ });
+  await expect(card.getByRole('region', { name: 'Friends board: Thursday bridge' })).toBeVisible();
+  // Alex's browser sent no play: a plain name.
+  await expect(card.getByRole('button', { name: /Alex/ })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Compare your play with Riva’s' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'You and Riva: Daily board #19' });
+  await expect(dialog.getByText('You gained 13 IMPs on Riva')).toBeVisible();
+  await expect(dialog.getByText('Trick 1: you led ♥4 where Riva led ♠Q.')).toBeVisible();
+  await expect(dialog.getByText('The auction, the same at both tables')).toBeVisible();
+  const yours = dialog.getByRole('region', { name: 'Your table' });
+  const theirs = dialog.getByRole('region', { name: 'Riva’s table' });
+  await expect(yours.getByText('4♠ by E, 8 tricks')).toBeVisible();
+  await expect(theirs.getByText('4♠ by E, 10 tricks')).toBeVisible();
+  await expect(yours.locator('[data-parting="card"]')).toHaveText('♥4');
+  await expect(theirs.locator('[data-parting="card"]')).toHaveText('♠Q');
+  await expect(yours.getByRole('row')).toHaveCount(14);
+  // Thirteen tricks at two tables, and nothing to scroll for on a laptop.
+  const run = await page.evaluate(() => {
+    const d = [...document.querySelectorAll('[role=dialog]')].at(-1) as HTMLElement;
+    return Math.max(d.parentElement!.scrollHeight - d.parentElement!.clientHeight, Math.ceil(d.getBoundingClientRect().bottom - innerHeight));
+  });
+  expect(run).toBeLessThanOrEqual(1);
+
+  await dialog.getByRole('button', { name: 'back to the board' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Compare your play with Riva’s' })).toBeVisible();
 });

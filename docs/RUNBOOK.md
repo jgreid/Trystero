@@ -308,6 +308,12 @@ Object (migration `v3`, applied by the first deploy that has it; the
   out, so the board can't spoil the deal.
 - Scores are computed in the browser and bounded by the Worker, not
   re-played: a board is for people who know each other.
+- A Bridge result carries how the board was bid and played (`play`, a few
+  hundred characters, `src/wire/handRecord.ts`), handed back with today's
+  rows so a friend's play opens beside one's own. The Worker checks its shape
+  and never plays it; the browser replays it against the day's deal and
+  refuses one that does not fit. An app from before 5.1 sends none, and a
+  Worker from before 5.1 drops it, so the app and the Worker deploy together.
 - The tail shows `league-create` and `league-result` lines with the status.
   There is no admin read route.
 

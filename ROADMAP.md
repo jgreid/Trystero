@@ -46,6 +46,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   The rules bot leaves the whistle to the search, and plays a bundle and a
   turned-up letter plainly; a search bot plans for partners who play its
   rules. The marks and the card alone are not told apart by the bots.
+- **The post-mortem (a friend's play of the daily board beside yours).** Bridge
+  only: the daily hands of Hearts and Spades keep no play (their pass and
+  bids need letters in the record first). Today's board only: a past day's
+  rows are not shown, so its plays are kept and never read. On a phone the
+  two tables follow one another, so the parting card is a scroll apart. The
+  sentences name the first call and card that differ and do not say which
+  line was better (double dummy could, for the card). Not yet tried by people:
+  the trial with Jeff's Bridge players is its first measurement.
 - **The daily hand (Hearts, Spades).** The field's eight tables take about
   15 seconds to play on a laptop, on the other-table worker while the player
   plays; a hand played faster than that waits for them. The field seats bots

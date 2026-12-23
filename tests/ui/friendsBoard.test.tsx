@@ -6,7 +6,9 @@
 // scores; a reopened card doesn't post a day twice; and the helpers (board
 // base, invite link, ?friends= code, stored boards) read what they should.
 // And a daily hand's page on the same board: its own table, rows in the
-// hand's words, its own invite link and its own record of days posted.
+// hand's words, its own invite link and its own record of days posted. And the
+// post-mortem's door: a friend's row whose play the board holds is a button
+// that hands their row and yours to the page; a row without one is plain.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -145,6 +147,53 @@ describe('FriendsBoard', () => {
     await screen.findByText(/Bob played today/);
     expect(document.body.textContent).not.toContain('6♠');
     expect(document.body.textContent).not.toContain('IMP');
+  });
+
+  it('opens a friend’s row whose play the board holds, and posts your own play with your result', async () => {
+    serve();
+    window.localStorage.setItem(TESTER_KEY, 't-bob-000001');
+    const start = await fetch(BASE, { method: 'POST', body: JSON.stringify({ name: "Bob's table" }) });
+    const { code } = (await start.json()) as { code: string };
+    const post = (tester: string, name: string, extra: object) =>
+      fetch(`${BASE}/${code}/results`, {
+        method: 'POST',
+        body: JSON.stringify({ tester, name, day: TODAY, number: 5, imps: 6, against: 'field', nsScore: 1430, contract: '6♠ by N', result: '=', streak: 2, ...extra }),
+      });
+    await post('t-bob-000001', 'Bob', { play: '6SPPP|AS' });
+    await post('t-cy-0000001', 'Cy', { imps: -3 });
+    posts = [];
+    // Ana has joined and played, from a browser that keeps the play.
+    window.localStorage.setItem(TESTER_KEY, 't-ana-000001');
+    rememberBoard({ code, name: "Bob's table" });
+    window.localStorage.setItem('trystero:daily:name', 'Ana');
+    const onCompare = vi.fn();
+    render(<FriendsBoard {...props({ results: () => ({ [TODAY]: stored({ play: '4SPPP|KS' }) }), onCompare })} />);
+    const bob = await screen.findByRole('button', { name: 'Compare your play with Bob’s' });
+    expect(JSON.parse(posts[0]!)).toMatchObject({ name: 'Ana', play: '4SPPP|KS' });
+    // Cy's browser sent no play, and your own row is not a door.
+    expect(screen.queryByRole('button', { name: /Cy/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ana/ })).toBeNull();
+    expect(screen.getByText('Choose a name to set their play of the board beside yours.')).toBeTruthy();
+    fireEvent.click(bob);
+    expect(onCompare).toHaveBeenCalledWith(expect.objectContaining({ name: 'Bob', play: '6SPPP|AS' }), expect.objectContaining({ name: 'Ana', play: '4SPPP|KS', you: true }));
+  });
+
+  it('leaves the rows plain on a page that opens none', async () => {
+    serve();
+    window.localStorage.setItem(TESTER_KEY, 't-bob-000001');
+    const start = await fetch(BASE, { method: 'POST', body: JSON.stringify({ name: "Bob's table" }) });
+    const { code } = (await start.json()) as { code: string };
+    await fetch(`${BASE}/${code}/results`, {
+      method: 'POST',
+      body: JSON.stringify({ tester: 't-bob-000001', name: 'Bob', day: TODAY, number: 5, imps: 6, against: 'field', nsScore: 1430, contract: '6♠ by N', result: '=', streak: 2, play: '6SPPP|AS' }),
+    });
+    window.localStorage.setItem(TESTER_KEY, 't-ana-000001');
+    rememberBoard({ code, name: "Bob's table" });
+    window.localStorage.setItem('trystero:daily:name', 'Ana');
+    render(<FriendsBoard {...props({ results: () => ({ [TODAY]: stored() }) })} />);
+    await screen.findByText('6♠ by N =');
+    expect(screen.queryByRole('button', { name: /Compare/ })).toBeNull();
+    expect(screen.queryByText(/Choose a name/)).toBeNull();
   });
 
   it('says so when an invite’s board does not exist', async () => {

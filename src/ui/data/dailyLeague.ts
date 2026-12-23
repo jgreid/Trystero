@@ -116,6 +116,7 @@ export function resultBody(r: DailyResult, name: string, streak: number, tester:
     contract: r.contract,
     result: r.result,
     streak,
+    ...(r.play !== undefined ? { play: r.play } : {}),
   };
 }
 
