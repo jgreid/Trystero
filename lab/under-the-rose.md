@@ -251,3 +251,52 @@ cards, follow suit), and a third change the player's own score.
 What no bench can say is whether being called feels fair. Calls are frequent
 and usually right; that is the thing to watch at the table.
 
+## Does the call earn its keep? And a penalty suit (2026-12-24)
+
+Jeff asked whether the bid guessing earns its keep, whether the game is too
+simple, and whether a random penalty suit would help ("the player who takes
+the most cards of that suit loses points"). `bench/under-the-rose-thorn.ts`
+plays the same deals as five games with the paper tests' search player in
+every chair. Nothing at the table changed. 600 deals a game, each played
+twice with different random numbers; four seats; ± and brackets are 95 %.
+The thorn is one of the three suits that is not trump; most cards of it taken
+costs 5 (every seat tied for most pays).
+
+| Game | Bids made | Spread of scores in a hand | Calls a hand (at trick) | Calls right | The extra rule changed the hand's winner | Same winner both times |
+|---|---|---|---|---|---|---|
+| As it ships | 62 % [60, 64] | 15.0 ± 0.5 | 2.89 (3.5) | 81 % [79, 83] | 51 % [47, 55] | 44 % [40, 48] |
+| No call | 76 % [75, 78] | 9.1 ± 0.4 | none | | | 74 % [70, 77] |
+| Thorn, no call | 75 % [73, 77] | 10.3 ± 0.5 | none | | 54 % [49, 57] | 61 % [57, 65] |
+| Call and thorn | 62 % [60, 64] | 15.8 ± 0.5 | 2.90 | 80 % [78, 82] | 58 % [54, 62] | 40 % [36, 43] |
+| One call a table | 62 % [60, 64] | 15.4 ± 0.4 | 1.00 (2.0) | 76 % [72, 79] | 55 % [51, 59] | 44 % [40, 47] |
+
+- **Without the call the deal plays the hand.** Three bids in four are made
+  and the same seat wins three replays in four. The call is what makes the
+  game a contest: with it the same seat wins 44 % of replays.
+- **But the call is a collection more than a guess.** It is made 2.9 times a
+  hand of a possible 4 and is right four times in five. Making a wrong call
+  dearer does not change its nature (`bench/under-the-rose-price.ts`, 800
+  deals, table straying 40 %): at two stakes for a wrong call 2.3 calls a
+  hand, right 86 % [84, 87]; at three, 2.0 a hand, right 89 % [87, 90].
+  One call for the whole table is taken at the first chance every hand (the
+  lead to trick 2, right 76 %), which turns the first trick into the prize.
+  The bid is simply too easy to read, and too early.
+- **The thorn is a real rule but a mild one.** `--skill`, 1,200 deals: a seat
+  that counts the penalty pays it 21 % [19, 23] of the time against 30 %
+  [29, 32] for seats that do not, and makes its bid just as often (76 %
+  both), for 7.75 ± 0.30 a hand against 7.38 ± 0.18. The seat that pays was
+  dealt the most thorn cards only 33 % [31, 36] of the time, so it is played
+  for, not dealt. It gives a seat whose bid is lost something to do, but
+  that is only 7 % of choices. It does not stand in for the call (same
+  winner 61 % of replays against 44 %), and beside the call it changes
+  nothing about the call (still right 80 %). At a penalty of 10 (400
+  deals): thorn alone, spread 14.4 ± 0.6 and the same winner 61 %.
+- Limits: the rule player inside the play-outs knows nothing of the thorn, so
+  these seats avoid it less well than a tuned bot would; callers use one
+  fixed threshold; no human has been measured, and a human reads a bid far
+  less surely than this reader does.
+
+Reading: keep the call, do not add the thorn as it stands, and work on the
+bidder's side: the bid needs a way to be harder to read, not the call a
+higher price.
+

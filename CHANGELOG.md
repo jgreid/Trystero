@@ -9,6 +9,17 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Under the Rose: a third paper test, of the call and of a penalty suit**
+  (`bench/under-the-rose-thorn.ts`, numbers in `lab/under-the-rose.md`; bench
+  only, the game at the table is unchanged). Without the call the same seat
+  wins 74 % of replays of a deal, with it 44 %: the call is the game. But it
+  is made 2.9 times a hand and is right 81 % of the time, and neither a
+  dearer wrong call nor one call a table makes it a real guess. A penalty
+  suit can be played for (a seat that counts it pays 21 % against 30 %) but
+  is mild and leaves the call as it was.
+
 ## 5.1.0 — 2026-12-24
 
 A friend's play of the daily Bridge board beside yours, and Claude at the table behind two switches that are
