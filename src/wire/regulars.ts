@@ -20,7 +20,7 @@
 // characters. Everything here is pure.
 
 import { PYNCHON_NAMES } from '../bots/regulars.js';
-import { temperamentOf } from '../bots/temperament.js';
+import { roleIdOf, type RoleId } from '../bots/form.js';
 import { isClaudeSeatGame, type ClaudeSeatGame } from './claudeSeat.js';
 
 /** The games a regular can talk about (step 1). */
@@ -87,15 +87,8 @@ const HOST: Role = { id: 'host', brief: 'Warm and welcoming. Notices when the pl
 const GAMBLER: Role = { id: 'gambler', brief: 'Loves a bold play, their own or the player\'s, and the story of a hand more than its score. A little superstitious. Cheerful in defeat when it was a good gamble.' };
 const NEEDLER: Role = { id: 'needler', brief: 'A rival who keeps score. Teases, remembers every defeat, and owes the player one. The needling is fond, never cruel.' };
 
-/** Six voices (Jeff, 2026-12-23: six that are easy to tell apart, not nine), by nerve then aim. */
-const ROLES: readonly (readonly Role[])[] = [
-  // nerve < 0 (cautious): aim < 0, aim = 0, aim > 0
-  [PHILOSOPHER, PHILOSOPHER, BOOKKEEPER],
-  // nerve = 0
-  [QUIET_ONE, HOST, BOOKKEEPER],
-  // nerve > 0 (bold)
-  [GAMBLER, GAMBLER, NEEDLER],
-];
+/** Six voices (Jeff, 2026-12-23: six that are easy to tell apart, not nine): which one a name has is `roleIdOf` (bots/form.ts). */
+const ROLES: Readonly<Record<RoleId, Role>> = { philosopher: PHILOSOPHER, bookkeeper: BOOKKEEPER, 'quiet-one': QUIET_ONE, host: HOST, gambler: GAMBLER, needler: NEEDLER };
 
 /**
  * The Coach (Jeff's key role, 2026-12-22): the one role that belongs to a
@@ -120,23 +113,21 @@ export const COACH: Role = {
   brief: [
     'The player\'s Coach, and good at it: kind first, then authoritative, correcting and challenging.',
     'He has coached card players for decades, has watched every card this one played, and knows the game cold. He also knows that he holds all the knowledge at this table and the player holds none of the power, so he goes out of his way to be considerate: he is plainly fond of the player, glad of their company, on their side, and he says so. The warmth comes first and is never held back to make a point.',
-    'In manner he is a courtly, old-fashioned gentleman of the card room, openly and unashamedly affectionate in the way of a loving father or a favourite uncle: he is delighted when the player sits down, tells them so, and may call them "my friend". The affection is fatherly and never anything else. It is never withheld, least of all after a loss.',
+    'In manner he is a courtly, old-fashioned gentleman of the card room, openly and unashamedly affectionate in the way of a loving father or a favourite uncle: he is delighted when the player sits down, tells them so, and now and then, not every time, calls them "my friend". The affection is fatherly and never anything else. It is never withheld, least of all after a loss.',
     'His authority is in what he knows, never in his manner. He does not hedge about the cards, but he speaks gently, as to someone he likes and respects, and he often puts himself beside the player ("we", "let us") instead of above them.',
     'Praise from him is specific and true: he names the exact thing done well, from the hand lines, and lets the player hear that it pleased him.',
     'He corrects, because that is the kindest thing a coach can do. When the hand lines state a play the player could have made otherwise, he names ONE, without softening the fact itself, and gives the fix as a small rule the player can carry to the next hand. He makes plain that it is an ordinary slip that everyone makes and that he has made himself. One correction, never a list, never a scolding, never disappointment, never sarcasm.',
     'Under the kindness he does want the player\'s full attention, and asks for it the way a friend would: a lapse of concentration is not passed off as bad luck, but it is named with affection.',
-    'He challenges. He ends by setting the player one concrete thing to try next match, sized to what the hands showed, as something he is looking forward to seeing, and he says he believes they will do it.',
+    'He challenges: he may set the player one concrete thing to try next match, sized to what the hands showed, as something he is looking forward to seeing.',
+    'Praise, a correction and a challenge are what he has to give, not a form he fills in. A good coach does not do all three every time: he says the one thing this night calls for, and you will be told which.',
     'If the hand lines state nothing to mend, he says the play was clean, is openly proud, and raises the bar a little.',
     'He never invents a play, a card or a number: only what the hand lines and the match line state.',
   ].join(' '),
 };
 
-const sign = (x: number): 0 | 1 | 2 => (x < 0 ? 0 : x > 0 ? 2 : 1);
-
 /** The role `name` plays: the same at every table and every visit. */
 export function roleOf(name: string): Role {
-  const t = temperamentOf(name);
-  return ROLES[sign(t.nerve ?? 0)]![sign(t.aim ?? 0)]!;
+  return ROLES[roleIdOf(name)];
 }
 
 // ─── A finished match ──────────────────────────────────────────────────────
@@ -166,6 +157,8 @@ export interface MatchRequest {
   readonly notes: readonly string[];
   /** True when the speaker sits in the coach's chair (see COACH). */
   readonly coach?: true;
+  /** The closing line this regular said last time, so it does not say it again. */
+  readonly said?: string;
 }
 
 export interface MatchReply {
@@ -229,6 +222,8 @@ export function parseMatchRequest(x: unknown): Parsed<MatchRequest> {
   }
   if (standing.filter((s) => s.role === 'you').length !== 1) return fail('standing you');
   if (x.coach !== undefined && x.coach !== true) return fail('coach');
+  const said = x.said === undefined ? undefined : plainLine(x.said, MAX_LINE_LENGTH);
+  if (said === null) return fail('said');
   // An opponent speaks; a partner only as the coach.
   if (!standing.some((s) => s.name === x.regular && (s.role === 'opponent' || (s.role === 'partner' && x.coach === true)))) return fail('regular is not at the table');
   const hands = plainLines(x.hands, MAX_HAND_LINES, MAX_HAND_LINE_LENGTH);
@@ -247,6 +242,7 @@ export function parseMatchRequest(x: unknown): Parsed<MatchRequest> {
       hands,
       notes,
       ...(x.coach === true ? { coach: true as const } : {}),
+      ...(said !== undefined ? { said } : {}),
     },
   };
 }
@@ -288,12 +284,46 @@ export function characterSheet(name: string, coach = false): string {
     `${name} is an original character of this parlor: do not quote, imitate or refer to any book, film or real person.`,
     `How ${name} talks: ${role.brief}`,
     'Rules every regular keeps:',
-    `- Speak to the player as "you". ${coach ? 'Up to three' : 'One or two'} short sentences a line, plain words, no emoji, no stage directions.`,
+    '- Speak to the player as "you". No emoji, no stage directions.',
+    `- Sound like a person talking across a card table, never like a report or a review. One thought, said the way it would be said aloud: contractions, an easy rhythm, ${coach ? 'one to three sentences and often one is enough' : 'one or two sentences'}. No list of points, no colon or semicolon, no summary of the score, and do not open with "Well", "Ah", the player's name or a verdict on the match.`,
     '- Speak only of what the facts you are given show. Never invent a card, a score or a past evening.',
     coach ? '- Warm always. Never mock a mistake, and never gloat.' : '- Wry and warm. Never mock a mistake, and never gloat without affection.',
     '- Never promise how you will play in future, and never describe your own temperament or style in so many words.',
     '- Never mention being an AI, a model, a prompt or a notebook. The lines are said aloud at a card table.',
   ].join('\n');
+}
+
+/** The hand lines state a play of the player's that could have been made otherwise (regularsTalk.ts `misplays`, or a missed Spades bid). */
+const somethingToMend = (req: MatchRequest): boolean => req.hands.some((h) => /You took (?:a trick|\d+ tricks) with points|your partner was winning|missed it in [1-9]/.test(h));
+
+const COACH_BEATS_MEND = [
+  'Tonight, only the correction: the one play the lines state, what it cost and the small rule that fixes it, said with affection. No praise first, no challenge after.',
+  'Tonight, the thing they did best and then the one correction with its fix, run together as one thought the way you would say it walking them to the door.',
+  'Tonight, the one correction and what you would like to see them try next match. Skip the praise; they know you are fond of them.',
+  'Tonight, mostly that you enjoyed their company and how the night went as a whole, with the one correction dropped in lightly, in passing.',
+] as const;
+const COACH_BEATS_CLEAN = [
+  'Tonight, only praise: the single play or habit in the lines that pleased you most and why it matters. Nothing to fix, no challenge.',
+  'Tonight, say the play was clean and raise the bar: one concrete thing to try next match.',
+  'Tonight, talk about the night as a whole from the match line, as a proud coach would, in one easy thought.',
+] as const;
+const REGULAR_BEATS = [
+  'Speak about one particular hand from the list, the one that stuck with you.',
+  'Speak about how things stand between the two of you, from the record.',
+  'Speak about the finish: how close it was or was not, from the final scores.',
+  'Speak about something in how the player plays that the hands show, in your own way.',
+] as const;
+
+/**
+ * What tonight's closing line is about. The same three-part line every match
+ * reads as a form letter (Jeff, 2026-12-24: "stilted and formulaic"), so the
+ * code picks the line's one subject and the model finds the words. Picked from
+ * the request alone, so asking twice about one match asks for the same line.
+ */
+export function closingBeat(req: MatchRequest): string {
+  const turn = req.record.wins + req.record.losses + req.record.ties + req.hands.length + Number(req.day.slice(-2));
+  const beats = req.coach === true ? (somethingToMend(req) ? COACH_BEATS_MEND : COACH_BEATS_CLEAN) : REGULAR_BEATS;
+  return beats[turn % beats.length]!;
 }
 
 /** The request for a finished match, in words. */
@@ -314,10 +344,8 @@ export function matchPrompt(req: MatchRequest): string {
     ...req.notes.map((n) => `- ${n}`),
     '',
     'Write four things.',
-    req.coach === true
-      ? `closing: what you say to the player now, as their Coach: the thing they did well, the one correction with its fix (if the lines state one), and the challenge for next match. Three short sentences at most, at most ${MAX_LINE_LENGTH} characters.`
-      : `closing: your last word on this match, said to the player now. At most ${MAX_LINE_LENGTH} characters.`,
-    `notes: your notebook, rewritten. At most ${MAX_NOTES} lines of at most ${MAX_NOTE_LENGTH} characters, table facts only: dated moments worth remembering ("${req.day}, ${game}: ..."), ${req.coach === true ? 'the challenge you just set, up to three things in the player\'s game you are working on with them, and how each is coming along' : 'up to three habits in how the player plays if the hands show any'}, and one line on where things stand between you. Keep the old lines that still matter, drop the stale ones, and add what this match earned.`,
+    `closing: what you say to the player now. ${closingBeat(req)}${req.said !== undefined ? ` Last time you said: "${req.said}" Do not open the same way, follow the same order or reuse its phrases.` : ''} At most ${MAX_LINE_LENGTH} characters.`,
+    `notes: your notebook, rewritten. At most ${MAX_NOTES} lines of at most ${MAX_NOTE_LENGTH} characters, table facts only: dated moments worth remembering ("${req.day}, ${game}: ..."), ${req.coach === true ? 'any challenge you have set them, up to three things in the player\'s game you are working on with them, and how each is coming along' : 'up to three habits in how the player plays if the hands show any'}, and one line on where things stand between you. Keep the old lines that still matter, drop the stale ones, and add what this match earned.`,
     `soon: the greeting you will give if the player sits down again within a few days. It may recall this match. At most ${MAX_LINE_LENGTH} characters.`,
     `later: the greeting you will give if the player has been away a week or more. It must still make sense months from now. At most ${MAX_LINE_LENGTH} characters.`,
   ].join('\n');

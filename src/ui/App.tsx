@@ -22,6 +22,8 @@ import { useSettings } from './hooks/useSettings.js';
 import { useTournament } from './hooks/useTournament.js';
 import { useSpeechBus } from './hooks/useSpeechBus.js';
 import { CLAUDE_NAME, seatsClaude, useRegulars } from './hooks/useRegulars.js';
+import { coachName } from './data/coachName.js';
+import { playsDown } from '../bots/form.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { activeHumanSeatOf, decideHandoff, humansAllOut, initialViewerSeat } from './data/handoff.js';
@@ -434,6 +436,14 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     const styles = styledTable && usesBiddingSystems(def) ? tableStyles(tableNames, (seat) => tableSeats[seat] !== 'human', def.partnerships) : undefined;
     return { systems: [bridgeSystem, 'sa'], ...(styles ? { styles } : {}) };
   }, [bridgeSystem, styledTable, def, tableNames, tableSeats]);
+  // A regular in one of its worst games plays a level down (bots/form.ts): not the
+  // player's partner, not their Coach, not the Claude seat, and not where the regulars play even.
+  const offSeats = useMemo(() => {
+    if (!styledTable) return undefined;
+    const coach = coachName();
+    const isBot = (seat: SeatIndex): boolean => tableSeats[seat] !== 'human';
+    return tableNames.map((name, seat) => name !== coach && !(claudeSeated && seat === 1) && playsDown(gameId, tableNames, isBot, def.partnerships, seat as SeatIndex));
+  }, [styledTable, tableNames, tableSeats, claudeSeated, gameId, def]);
   // The seat whose bid card is open (Bridge), or null.
   const [cardSeat, setCardSeat] = useState<SeatIndex | null>(null);
 
@@ -467,6 +477,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
     // table (the seed must replay the same game) nor in a guided hand (its
     // deal was chosen for what the even-tempered bots do with it).
     seatNames: styledTable ? tableNames : undefined,
+    offSeats,
     secondOpinion,
     botSpeed: settings.botSpeed,
     // A board count (Duplicate Bridge (IMPs)) only takes one of its own presets: a
