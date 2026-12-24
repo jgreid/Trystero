@@ -21,6 +21,8 @@
 //     and calls does not change when the other seats' sealed bids do, nor when
 //     their face-down cards do; the card a bot turns down depends on its own
 //     hand alone;
+//   - the Expert's odd bid: one beside the plain number, in some hands and
+//     not most;
 //   - whole matches at three to six seats, every bot level, with no illegal
 //     move (the driver would substitute one silently, so the test applies the
 //     bot's own choice).
@@ -389,6 +391,24 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
         }
       }
     }
+  });
+});
+
+describe('Under the Rose: the Expert bluffs where it is cheap', () => {
+  it('seals the Standard bot’s number or one beside it, and an odd one in some hands but not most', () => {
+    let odd = 0;
+    const deals = 60;
+    for (let i = 0; i < deals; i++) {
+      const s = deal(500 + i);
+      const seat = (s.phase as { bidder: SeatIndex }).bidder;
+      const plain = chooseMoveForPhase(BOTS.tactician!, { state: s, def, seat, rng: mulberry32(i), deterministic: true }) as { bid: number };
+      const sly = chooseMoveForPhase(BOTS.forecaster!, { state: s, def, seat, rng: mulberry32(i * 7 + 1) }) as { bid: number };
+      expect(Math.abs(sly.bid - plain.bid)).toBeLessThanOrEqual(1);
+      if (sly.bid !== plain.bid) odd++;
+    }
+    // About one hand in five (lab/bot-experiments.md, rose-cheap-bluff): never none, never the rule.
+    expect(odd).toBeGreaterThan(deals * 0.05);
+    expect(odd).toBeLessThan(deals * 0.4);
   });
 });
 

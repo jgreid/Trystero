@@ -25,13 +25,15 @@
 //   0 (Novice)      bids its natural number, plays by rule, never calls.
 //   1 (Tactician)   bids its natural number, searches each card, calls when
 //                   it is well past even money.
-//   2 (Forecaster,  seals an odd bid some of the time, searches deeper, hides
-//      Strategist)  its number among cards worth about the same, and calls
-//                   nearer even money.
+//   2 (Forecaster,  seals an odd bid where that costs it little (under a point
+//      Strategist)  on average: about one hand in five), searches deeper,
+//                   hides its number among cards worth about the same, and
+//                   calls nearer even money.
 // The numbers are the paper tests' (lab/under-the-rose.md) and the Arena's.
 
 import type { Card, HandState, SeatIndex } from '../core/types.js';
 import { challengeOpen, isCardBack } from '../core/types.js';
+import { ROSE_MADE } from '../modules/underTheRose.js';
 import { mulberry32 } from '../modules/prng.js';
 import { ROSE_SUITS, cardValues, cloneRose, roseBids, roseCard, roseLegal, rosePlayCard, rosePos, ruleCard, type RoseBelief, type RoseBids, type RosePos } from './rosePlay.js';
 import { ROSE_DEFAULTS, observe, rosePrior, strayBid, topGuess, type RoseOptions } from './roseReader.js';
@@ -43,7 +45,7 @@ export type RoseLevel = 0 | 1 | 2;
 export const ROSE_TABLE_STRAY = 0.4;
 
 interface LevelStyle {
-  /** How often it seals a bid other than its natural one. */
+  /** How often it seals a bid other than its natural one (with `cheap`: how often it does where it may). */
   readonly stray: number;
   /** Play-outs a candidate card. 0: the rule player. */
   readonly samples: number;
@@ -51,12 +53,14 @@ interface LevelStyle {
   readonly margin: number;
   /** How much of its chance it gives up to keep its number hidden. */
   readonly disguise: number;
+  /** It seals an odd bid only where that gives up no more than this many points on average. */
+  readonly cheap?: number;
 }
 
 export const ROSE_STYLES: readonly [LevelStyle, LevelStyle, LevelStyle] = [
   { stray: 0, samples: 0, margin: Infinity, disguise: 0 },
   { stray: 0, samples: 16, margin: 0.15, disguise: 0 },
-  { stray: ROSE_TABLE_STRAY, samples: 24, margin: 0.05, disguise: 0.05 },
+  { stray: 0.7, samples: 24, margin: 0.05, disguise: 0.05, cheap: 1 },
 ];
 
 /** Play-outs a bid when the natural bids are worked out. */
@@ -328,6 +332,12 @@ export function roseBid(ctx: BotContext, level: RoseLevel): number {
   const style = ROSE_STYLES[level];
   const natural = mostOften(seen.map((x) => x.bids.natural[ctx.seat] ?? 0));
   if (style.stray <= 0 || ctx.rng.next() >= style.stray) return natural;
+  if (style.cheap !== undefined) {
+    // An odd bid only where it gives up little: what each number is worth on average, over the guesses.
+    const worthOf = (b: number): number => (b < 0 ? -Infinity : (seen.reduce((sum, x) => sum + (x.bids.rates[ctx.seat]?.[b] ?? 0), 0) / seen.length) * (ROSE_MADE + b));
+    const odd = worthOf(natural + 1) >= worthOf(natural - 1) ? natural + 1 : natural - 1;
+    return worthOf(odd) >= worthOf(natural) - style.cheap ? odd : natural;
+  }
   // The odd bid of a guess that agrees on the natural one.
   const from = seen.find((x) => x.bids.natural[ctx.seat] === natural) ?? seen[0]!;
   return strayBid(from.bids, ctx.seat, ctx.rng.next());
