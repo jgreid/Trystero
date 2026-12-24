@@ -231,15 +231,15 @@ export const GAME_ORDER: readonly GameId[] = [
 ] as const;
 
 /**
- * The home screen's front page (4.7): the twelve games that are finished to the same standard, in the order a
- * new player is likely to know them. The rest are the back room, a tap away on the same screen.
+ * The home screen's front page: nine games, the ones played most at this table, in that order (5.2; 4.7 had
+ * twelve, in the order a new player is likely to know them). The rest are the back room, a tap away on the
+ * same screen, and it stands open for anyone with a record at one of its games.
  */
-export const FRONT_PAGE: readonly GameId[] = ['hearts', 'spades', 'euchre', 'whist', 'ohHell', 'bridge', 'fiveHundred', 'pinochle', 'wizard', 'skat', 'sloppySeconds', 'mutedHorn'];
+export const FRONT_PAGE: readonly GameId[] = ['hearts', 'bridge', 'mutedHorn', 'underTheRose', 'wizard', 'pinochle', 'spades', 'euchre', 'sloppySeconds'];
 
 /** A game offered as a choice inside another's intro, not as a game of its own on the home screen. */
 export const VARIANT_OF: Readonly<Partial<Record<GameId, GameId>>> = { bridgeImps: 'bridge' };
 
-/** Every other game, in the catalog's order. */
 /** The games picked between on one intro: a front-page game with its variants, each under the word for its way of scoring. */
 export const VARIANT_CHOICE: Readonly<Partial<Record<GameId, string>>> = { bridge: 'Total points', bridgeImps: 'Against a field (IMPs)' };
 /** The game and its variants, the game itself first; one entry when it has none. */
@@ -247,6 +247,20 @@ export const variantsOf = (id: GameId): readonly GameId[] => {
   const base = VARIANT_OF[id] ?? id;
   return [base, ...GAME_ORDER.filter((g) => VARIANT_OF[g] === base)];
 };
+/** The way of scoring a game's tile opens on, where that is not the game itself: Bridge opens against a field (5.2). */
+export const OPENS_ON: Readonly<Partial<Record<GameId, GameId>>> = { bridge: 'bridgeImps' };
+/**
+ * The game a tile opens: the tile's own, or for a game with variants the one this player last used. That is
+ * the game at the table when it is one of them, else the only one they have finished a match of, else `OPENS_ON`.
+ */
+export function openingVariant(id: GameId, atTable: GameId | undefined, played: (id: GameId) => boolean): GameId {
+  const family = variantsOf(id);
+  if (family.length === 1) return id;
+  if (atTable !== undefined && family.includes(atTable)) return atTable;
+  const known = family.filter(played);
+  return known.length === 1 ? known[0]! : OPENS_ON[id] ?? id;
+}
+/** Every other game, in the catalog's order. */
 export const BACK_ROOM: readonly GameId[] = GAME_ORDER.filter((id) => !FRONT_PAGE.includes(id) && VARIANT_OF[id] === undefined);
 
 /**

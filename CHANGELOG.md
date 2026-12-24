@@ -9,6 +9,24 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+**Nine games up front, and Bridge opens against a field.** Twelve tiles were a lot to face cold, and the front
+page was in the order a stranger might know the games, not the order this table plays them.
+
+- **The front page is nine games** (`FRONT_PAGE` in `gameCatalog.tsx`), the ones played most here, in that
+  order: Hearts, Bridge, The Muted Horn, Under the Rose, Maxwell's Demon, Pinochle, Spades, Euchre and Sloppy
+  Seconds. Under the Rose comes up from the back room; Oh Hell, Whist, Five Hundred and Skat go behind its
+  door ("The back room · 14 more games"). Nobody loses a game: the door stands open for anyone with a record
+  at a game behind it, and a filter still searches every game.
+- **Bridge's tile opens on scoring against a field (IMPs)**, the scoring the daily board already uses; total
+  points is still one choice away on the same page. A player who has used one keeps it (`openingVariant`):
+  the tile opens on the Bridge at the table when there is one, else on the only scoring they have finished a
+  match of. The tile's "won 2 of 5" now counts matches scored either way.
+- Tests: `tests/ui/home.test.tsx` (the nine and their order, the four behind the door, Bridge's opening
+  scoring and the rule for a returning player). The Playwright specs that start a game of Whist open the back
+  room first (`e2e/backRoom.ts`).
+
 ## 5.1.0 — 2026-12-24
 
 A friend's play of the daily Bridge board beside yours, and Claude at the table behind two switches that are

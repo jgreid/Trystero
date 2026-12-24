@@ -9,7 +9,7 @@
 // no "Learn" button (each game asks on its first deal, NewToGame).
 
 import { useLayoutEffect, useRef, useState } from 'react';
-import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, type GameId } from '../../data/gameCatalog.js';
+import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, variantsOf, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
 import { ownRecord, scoreToSettle } from '../../data/rivals.js';
 
@@ -67,7 +67,8 @@ export function GameLibrary({
 
   const tile = (id: GameId) => {
     const c = GAME_CATALOG[id];
-    const r = ownRecord(id);
+    // A game's record is its variants' together: Bridge's tile counts the matches scored either way.
+    const r = variantsOf(id).map(ownRecord).reduce((sum, v) => ({ wins: sum.wins + v.wins, losses: sum.losses + v.losses, ties: sum.ties + v.ties }));
     const played = r.wins + r.losses + r.ties;
     return (
       <div key={id} role="group" aria-label={c.def.name}>
