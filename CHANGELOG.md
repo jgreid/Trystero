@@ -18,7 +18,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   is made 2.9 times a hand and is right 81 % of the time, and neither a
   dearer wrong call nor one call a table makes it a real guess. A penalty
   suit can be played for (a seat that counts it pays 21 % against 30 %) but
-  is mild and leaves the call as it was.
+  is mild and leaves the call as it was. One card held face down by each
+  player does what was wanted: 1.7 calls a hand, right 65 %.
 
 ## 5.1.0 — 2026-12-24
 

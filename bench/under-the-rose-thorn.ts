@@ -3,7 +3,7 @@
 // not changed by this file; see lab/under-the-rose.md.)
 //
 //   npx tsx bench/under-the-rose-thorn.ts [--deals=600] [--seed=1] [--seats=4] [--cards=7]
-//       [--penalty=5] [--only=built,nocall,thorn,both,onecall] [--skill]
+//       [--penalty=5] [--only=built,nocall,thorn,both,onecall,hidden,hiddenhonest,hiddenthorn] [--worlds=4] [--skill]
 //
 // Four games on the same deals:
 //   built    the game as it ships: sealed bids and the call (the stake passes
@@ -15,7 +15,20 @@
 //            most loses them);
 //   both     the call and the thorn together;
 //   onecall  the game as it ships, but one call a hand for the whole table:
-//            the first leader sure enough takes it, and nobody calls after.
+//            the first leader sure enough takes it, and nobody calls after;
+//   hidden   the game as it ships, but each seat holds one card face down
+//            (drawn at random from its seven) until it plays it;
+//   hiddenhonest  the same with every seat sealing its natural bid;
+//   hiddenthorn   the face-down card, the call and the thorn.
+//
+// Under a face-down card the table no longer knows the deal. The reader keeps
+// `--worlds` guesses at it: in each, every seat's face-down card is a card
+// drawn from those nobody can see. It works out the natural bids and follows
+// each sealed bid in every guess, as it does on the open deal, and what the
+// table believes is the average. A guess is put right when a face-down card
+// is played, and says nothing about a play it could not have allowed. The
+// seats themselves bid and play on the true deal: they are a little better
+// informed than a real player, who would not know the other face-down cards.
 //
 // Every seat is the paper tests' search player (bots/rosePlay.ts): it tries
 // each legal card and plays the hand out with the rule player in every chair.
@@ -39,7 +52,7 @@
 import type { PRNG } from '../src/core/types.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { dealRose, roseScore } from '../src/modules/underTheRose.js';
-import { cloneRose, drawBid, roseBids, roseLegal, rosePlayCard, rosePos, ruleCard, type RoseBelief, type RosePos } from '../src/bots/rosePlay.js';
+import { cloneRose, drawBid, roseBids, roseCard, roseLegal, rosePlayCard, rosePos, ruleCard, type RoseBelief, type RosePos } from '../src/bots/rosePlay.js';
 import { ROSE_DEFAULTS, rosePrior, strayBid, topGuess } from '../src/bots/roseReader.js';
 
 const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -58,6 +71,8 @@ interface Game {
   readonly stray: number;
   /** One call a hand for the whole table, not one a seat. */
   readonly oneCall?: boolean;
+  /** Each seat holds one card face down until it plays it. */
+  readonly hidden?: boolean;
 }
 const GAMES: Readonly<Record<string, Game>> = {
   built: { call: true, thorn: false, stray: 0.4 },
@@ -65,6 +80,9 @@ const GAMES: Readonly<Record<string, Game>> = {
   thorn: { call: false, thorn: true, stray: 0 },
   both: { call: true, thorn: true, stray: 0.4 },
   onecall: { call: true, thorn: false, stray: 0.4, oneCall: true },
+  hidden: { call: true, thorn: false, stray: 0.4, hidden: true },
+  hiddenhonest: { call: true, thorn: false, stray: 0, hidden: true },
+  hiddenthorn: { call: true, thorn: true, stray: 0.4, hidden: true },
 };
 
 /** A position and the thorn cards each seat has taken. `suit` -1: no thorn. */
@@ -146,10 +164,35 @@ interface Hand {
   readonly deadButLive: number;
 }
 
-function playHand(start: RosePos, thornSuit: number, bids: readonly number[], prior: RoseBelief, game: Game, counts: readonly boolean[], rng: PRNG, readRng: PRNG): Hand {
+/** One guess at a deal with face-down cards: the position as guessed, the card standing in for each seat's face-down one (-1 once that is played), and the belief kept in it. */
+interface World {
+  t: Table;
+  stand: number[];
+  belief: RoseBelief;
+}
+const has = (p: RosePos, seat: number, c: number): boolean => (p.hands[seat * 4 + ((c / 13) | 0)]! & (1 << (c % 13))) !== 0;
+const setCard = (p: RosePos, seat: number, c: number, on: boolean): void => {
+  const k = seat * 4 + ((c / 13) | 0);
+  p.hands[k] = on ? p.hands[k]! | (1 << (c % 13)) : p.hands[k]! & ~(1 << (c % 13));
+};
+const average = (beliefs: readonly RoseBelief[]): RoseBelief => beliefs[0]!.map((w, s) => w.map((_, b) => beliefs.reduce((sum, x) => sum + x[s]![b]!, 0) / beliefs.length));
+
+function playHand(
+  start: RosePos,
+  thornSuit: number,
+  bids: readonly number[],
+  prior: RoseBelief,
+  game: Game,
+  counts: readonly boolean[],
+  rng: PRNG,
+  readRng: PRNG,
+  guesses: readonly { readonly pos: RosePos; readonly stand: readonly number[]; readonly prior: RoseBelief }[] = [],
+): Hand {
   const t: Table = { p: cloneRose(start), took: new Array<number>(start.seats).fill(0), suit: game.thorn ? thornSuit : -1 };
   const n = start.seats;
-  let belief = prior;
+  // With face-down cards the table's belief is the average over its guesses at the deal.
+  const worlds: World[] = guesses.map((g) => ({ t: { p: cloneRose(g.pos), took: new Array<number>(start.seats).fill(0), suit: t.suit }, stand: g.stand.slice(), belief: g.prior }));
+  let belief = worlds.length > 0 ? average(worlds.map((w) => w.belief)) : prior;
   const callPoints = new Array<number>(n).fill(0);
   const called = new Array<boolean>(n).fill(false);
   const exposed = new Array<boolean>(n).fill(false);
@@ -184,10 +227,14 @@ function playHand(start: RosePos, thornSuit: number, bids: readonly number[], pr
         callPoints[seat]! += ok ? stake : -stake;
         callPoints[target]! += ok ? -stake : stake;
         if (ok) exposed[target] = true;
-        const was = belief[target]!;
-        const left = 1 - was[guess.bid]!;
-        const now = was.map((w, b) => (ok ? (b === guess.bid ? 1 : 0) : b === guess.bid ? 0 : w / left));
-        belief = belief.map((w, s) => (s === target ? now : w));
+        const fold = (bel: RoseBelief): RoseBelief => {
+          const was = bel[target]!;
+          const left = 1 - was[guess.bid]!;
+          const now = was.map((w, b) => (ok ? (b === guess.bid ? 1 : 0) : b === guess.bid ? 0 : left > 0 ? w / left : 1 / (was.length - 1)));
+          return bel.map((w, s) => (s === target ? now : w));
+        };
+        belief = fold(belief);
+        for (const w of worlds) w.belief = fold(w.belief);
       }
     }
     const legal = roseLegal(t.p, seat);
@@ -206,7 +253,30 @@ function playHand(start: RosePos, thornSuit: number, bids: readonly number[], pr
         if (x > v[at]!) at = i;
       });
       card = legal[at]!;
-      if (game.call) belief = observe(belief, t, card, legal, readRng);
+      if (game.call && worlds.length === 0) belief = observe(belief, t, card, legal, readRng);
+    }
+    if (worlds.length > 0) {
+      for (const w of worlds) {
+        // A face-down card played: the guess is put right (and a seat guessed to hold it takes the stand-in).
+        if (!has(w.t.p, seat, card)) {
+          const x = w.stand[seat]!;
+          for (let o = 0; o < n; o++) {
+            if (o !== seat && has(w.t.p, o, card)) {
+              setCard(w.t.p, o, card, false);
+              setCard(w.t.p, o, x, true);
+              w.stand[o] = x;
+            }
+          }
+          setCard(w.t.p, seat, x, false);
+          setCard(w.t.p, seat, card, true);
+          w.stand[seat] = -1;
+        }
+        const wl = roseLegal(w.t.p, seat);
+        // A play the guess could not have allowed tells it nothing.
+        if (game.call && wl.length > 1 && wl.includes(card)) w.belief = observe(w.belief, w.t, card, wl, readRng);
+        play(w.t, card);
+      }
+      belief = average(worlds.map((w) => w.belief));
     }
     play(t, card);
   }
@@ -258,7 +328,9 @@ const winners = (totals: readonly number[]): string => {
   return totals.map((x, s) => (x === top ? s : -1)).filter((s) => s >= 0).join(',');
 };
 
-function setUp(i: number, game: Game): { pos: RosePos; thornSuit: number; sealed: number[]; prior: RoseBelief } {
+const nWorlds = num('worlds', 4);
+
+function setUp(i: number, game: Game): { pos: RosePos; thornSuit: number; sealed: number[]; prior: RoseBelief; guesses: { pos: RosePos; stand: number[]; prior: RoseBelief }[] } {
   const d = dealRose(seats, cards, mulberry32(seed * 1_000_003 + i));
   const pos = rosePos(d.hands, d.turned.suit, 0);
   const bids = roseBids(pos, 24, mulberry32(seed * 7919 + i), O.eps);
@@ -266,7 +338,28 @@ function setUp(i: number, game: Game): { pos: RosePos; thornSuit: number; sealed
   // The thorn: one of the three suits that is not trump.
   const thornSuit = (pos.trump + 1 + pick.nextInt(3)) % 4;
   const sealed = bids.natural.map((nat, s) => (pick.next() < game.stray ? strayBid(bids, s, pick.next()) : nat));
-  return { pos, thornSuit, sealed, prior: rosePrior(bids, Math.max(0.02, game.stray)) };
+  const guesses: { pos: RosePos; stand: number[]; prior: RoseBelief }[] = [];
+  if (game.hidden) {
+    // Each seat's face-down card, and the cards nobody can see: those and the undealt ones, the turned card apart.
+    const down = d.hands.map((h) => roseCard(h[pick.nextInt(h.length)]!));
+    const seen = new Set(d.hands.flat().map(roseCard));
+    seen.add(roseCard(d.turned));
+    const pool = [...down];
+    for (let c = 0; c < 52; c++) if (!seen.has(c)) pool.push(c);
+    for (let w = 0; w < nWorlds; w++) {
+      const g = cloneRose(pos);
+      const left = pool.slice();
+      const stand = down.map((c, s) => {
+        const x = left.splice(pick.nextInt(left.length), 1)[0]!;
+        setCard(g, s, c, false);
+        return x;
+      });
+      stand.forEach((x, s) => setCard(g, s, x, true));
+      const gb = roseBids(g, 16, mulberry32(seed * 31_337 + i * 13 + w), O.eps);
+      guesses.push({ pos: g, stand, prior: rosePrior(gb, Math.max(0.02, game.stray)) });
+    }
+  }
+  return { pos, thornSuit, sealed, prior: rosePrior(bids, Math.max(0.02, game.stray)), guesses };
 }
 
 const total = (h: Hand): number[] => h.bidPoints.map((b, s) => b + h.callPoints[s]! + h.thornPoints[s]!);
@@ -290,10 +383,10 @@ if (!process.argv.includes('--skill')) {
     let changed = 0;
     let same = 0;
     for (let i = 0; i < deals; i++) {
-      const { pos, thornSuit, sealed, prior } = setUp(i, game);
+      const { pos, thornSuit, sealed, prior, guesses } = setUp(i, game);
       const keys: string[] = [];
       for (let rep = 0; rep < 2; rep++) {
-        const h = playHand(pos, thornSuit, sealed, prior, game, all, mulberry32(seed * 104_729 + i * 31 + rep * 7), mulberry32(seed * 15_485_863 + i * 37 + rep * 11));
+        const h = playHand(pos, thornSuit, sealed, prior, game, all, mulberry32(seed * 104_729 + i * 31 + rep * 7), mulberry32(seed * 15_485_863 + i * 37 + rep * 11), guesses);
         const t = total(h);
         keys.push(winners(t));
         if (rep > 0) continue;

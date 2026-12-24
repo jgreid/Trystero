@@ -300,3 +300,34 @@ Reading: keep the call, do not add the thorn as it stands, and work on the
 bidder's side: the bid needs a way to be harder to read, not the call a
 higher price.
 
+## A card under the rose: one face-down card each (2026-12-24)
+
+The follow-up to the reading above, on the bidder's side: each seat holds one
+card face down, drawn at random from its seven, until it plays it. Same bench
+(`--only=hidden,hiddenhonest,hiddenthorn`), 500 deals a game, each played
+twice. The reader keeps four guesses at the deal (every face-down card stood
+in for by a card nobody can see), follows each sealed bid in all four, and
+the table believes the average.
+
+| Game | Bids made | Calls a hand (at trick) | Calls right | Same winner both times |
+|---|---|---|---|---|
+| As it ships (600 deals) | 62 % [60, 64] | 2.89 (3.5) | 81 % [79, 83] | 44 % [40, 48] |
+| Face-down card, table strays 40 % | 64 % [62, 66] | 1.73 (3.6) | 65 % [62, 68] | 44 % [39, 48] |
+| Face-down card, honest bids | 75 % [73, 77] | 1.71 (3.1) | 69 % [66, 72] | 58 % [54, 62] |
+| Face-down card and thorn, strays 40 % | 63 % [61, 65] | 1.74 (3.6) | 65 % [62, 69] | 40 % [36, 44] |
+
+- **One face-down card turns the call into a guess.** Calls fall from 2.9 to
+  1.7 a hand and are right two times in three, not four in five, and the
+  hand is no more decided by the deal than before.
+- **It hides an honest bid nearly as well as an odd one** (69 % against 65 %),
+  so a player no longer has to seal a bid they will probably miss to stay
+  out of sight: honest tables make 75 % of their bids.
+- **The thorn still adds little.** Beside the face-down card the call is read
+  just as often, and the same seat wins 40 % of replays against 44 %, which
+  the intervals do not separate.
+- Limits, on top of those above: four guesses, averaged without asking which
+  guess the play fits best, is a weaker reader than a careful one, so the
+  true figure for calls right is somewhat higher; the seats bid and play on
+  the true deal; whether straying still pays under a face-down card was not
+  asked; the face-down card is random, not chosen.
+
