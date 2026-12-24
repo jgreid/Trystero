@@ -11,7 +11,10 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Under the Rose: what only play can say.** The game is at the table (the
   back room), with one card of each player's choice face down. The bench
   models that choice as always the strongest card; what players really hide,
-  and whether a caught bluff feels as good as it should, only play can say.
+  and whether a caught bluff feels as good as it should, only play can say:
+  the game is a beta (`src/ui/data/beta.ts`) and asks its players after each
+  hand. Read the answers (`npm run feedback -- --game=underTheRose`) before
+  the next rule change, and change the entry's `rules` name with it.
   The bots' choice is plain (strongest three hands in four) and unmeasured
   against alternatives. The edges between bots that search are fractions of
   a point on hands worth seven (`lab/bot-experiments.md`, `rose-cheap-bluff`):

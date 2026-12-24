@@ -36,6 +36,7 @@ import { handNoun } from '../data/handNoun.js';
 import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
+import { betaOf, betaQuestion } from '../data/beta.js';
 
 // Skat's breakdown (the value's sum, the skat): only that game asks for it.
 // Bridge's contract line and field sheet: only Bridge's, so off the other games' summaries.
@@ -107,6 +108,8 @@ export function HandSummaryModal({
   const fitRef = useFit<HTMLDivElement>(3);
   // The seats at the table: Ninety-Nine's empty chair gets no column.
   const seats = playingSeats(def);
+  // A beta game (data/beta.ts) asks its question of the hand beside the thumbs.
+  const beta = betaOf(gameId);
   // 3.1 redesign "moments": one sentence about the turning point, above the numbers.
   const story = hand ? handStory({ gameId, def: def, hand, viewerSeat, playerNames, match }) : null;
   // The result from the player's chair. A hand's heading is its turning point (the story), so
@@ -274,7 +277,16 @@ export function HandSummaryModal({
 
         {/* The way on stays in reach when a long summary scrolls; the playtest thumbs wait quietly beside it. */}
         <div className="t-sum-go mt-3 flex flex-wrap items-center gap-2 pt-3 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
-          {feedback !== undefined && (
+          {feedback !== undefined && beta !== null && (
+            <FeedbackPrompt
+              key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
+              endpoint={feedback.endpoint}
+              context={{ ...feedback.context, options: { ...feedback.context.options, rules: beta.rules } }}
+              question={gameOver ? 'How was that game?' : 'How was that hand?'}
+              beta={betaQuestion(beta, feedback.context.hand ?? match.handNumber, gameOver)}
+            />
+          )}
+          {feedback !== undefined && beta === null && (
             <FeedbackPrompt
               // A fresh prompt (and entry) per hand, even if the modal stays mounted.
               key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}

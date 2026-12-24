@@ -19,7 +19,8 @@ export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export const FEEDBACK_MODES = ['local', 'remote', 'daily'] as const;
 export type FeedbackMode = (typeof FEEDBACK_MODES)[number];
 
-export type FeedbackVerdict = 'up' | 'down';
+/** 'none': a beta question answered without a thumb (the answer is the feedback). */
+export type FeedbackVerdict = 'up' | 'down' | 'none';
 
 /** The longest note a tester can attach. */
 export const MAX_FEEDBACK_COMMENT = 500;
@@ -28,7 +29,11 @@ export const MAX_FEEDBACK_BODY_BYTES = 4096;
 
 const MAX_SHORT = 64;
 const MAX_OPTIONS = 12;
-const MAX_SEATS = 4;
+/** The largest table (Oh Hell, Maxwell's Demon, Hearts and Under the Rose seat up to six). */
+const MAX_SEATS = 6;
+/** A beta game asks one question a hand (src/ui/data/beta.ts); an entry holds a few at most. */
+const MAX_ANSWERS = 4;
+const ANSWER_KEY_RE = /^[a-z0-9-]{1,32}$/;
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export type FeedbackOptionValue = string | number | boolean;
@@ -41,6 +46,8 @@ export interface FeedbackSubmission {
   readonly game: string;
   readonly mode: FeedbackMode;
   readonly comment?: string;
+  /** A beta game's question answered: the question's id and the answer tapped, in its own words. */
+  readonly answers?: Readonly<Record<string, string>>;
   /** Who sat where: 'human' or a bot strategy id, seat 0 first. Absent at a remote table. */
   readonly seats?: readonly string[];
   /** The settings that shape play: target score, bidding system, server bot count, daily board number… */
@@ -86,7 +93,7 @@ export function parseFeedback(raw: unknown): ParseResult<FeedbackSubmission> {
   const { id, kind, verdict, game, mode } = raw;
   if (typeof id !== 'string' || !ID_RE.test(id)) return { ok: false, error: 'bad id' };
   if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) return { ok: false, error: 'bad kind' };
-  if (verdict !== 'up' && verdict !== 'down') return { ok: false, error: 'bad verdict' };
+  if (verdict !== 'up' && verdict !== 'down' && verdict !== 'none') return { ok: false, error: 'bad verdict' };
   if (!shortString(game) || !/^[A-Za-z0-9_-]+$/.test(game)) return { ok: false, error: 'bad game' };
   if (!FEEDBACK_MODES.includes(mode as FeedbackMode)) return { ok: false, error: 'bad mode' };
   const out: { -readonly [K in keyof FeedbackSubmission]: FeedbackSubmission[K] } = {
@@ -102,6 +109,18 @@ export function parseFeedback(raw: unknown): ParseResult<FeedbackSubmission> {
     const comment = raw.comment.trim();
     if (comment !== '') out.comment = comment;
   }
+  if (raw.answers !== undefined) {
+    if (!isRecord(raw.answers)) return { ok: false, error: 'bad answers' };
+    const entries = Object.entries(raw.answers);
+    if (entries.length > MAX_ANSWERS) return { ok: false, error: 'too many answers' };
+    const answers: Record<string, string> = {};
+    for (const [k, v] of entries) {
+      if (!ANSWER_KEY_RE.test(k) || !shortString(v, 32)) return { ok: false, error: 'bad answer' };
+      answers[k] = v;
+    }
+    if (entries.length > 0) out.answers = answers;
+  }
+  if (verdict === 'none' && out.answers === undefined && out.comment === undefined) return { ok: false, error: 'nothing said' };
   if (raw.seats !== undefined) {
     if (!Array.isArray(raw.seats) || raw.seats.length > MAX_SEATS || !raw.seats.every((s) => shortString(s, 32))) {
       return { ok: false, error: 'bad seats' };
@@ -194,7 +213,7 @@ function tally(entries: readonly FeedbackEntry[]): FeedbackTally {
   let anonymous = 0;
   for (const e of entries) {
     if (e.verdict === 'up') up++;
-    else down++;
+    else if (e.verdict === 'down') down++;
     if (e.comment !== undefined) comments++;
     if (e.tester !== undefined) testers.add(e.tester);
     else anonymous++;
@@ -233,6 +252,7 @@ const CSV_COLUMNS = [
   'kind',
   'verdict',
   'comment',
+  'answers',
   'mode',
   'table',
   'options',
@@ -267,6 +287,9 @@ export function feedbackCsv(entries: readonly FeedbackEntry[]): string {
         e.kind,
         e.verdict,
         e.comment ?? '',
+        Object.entries(e.answers ?? {})
+          .map(([k, v]) => `${k}=${v}`)
+          .join('; '),
         e.mode,
         tableOf(e),
         Object.entries(e.options ?? {})
@@ -303,6 +326,37 @@ export interface DigestOptions {
   readonly since?: number;
   /** Only this game's entries. */
   readonly game?: string;
+  /** A beta question's wording for its id (src/ui/data/beta.ts betaQuestionText); the id when absent. */
+  readonly question?: (game: string, id: string) => string;
+}
+
+export interface AnswerTally {
+  readonly game: string;
+  readonly question: string;
+  /** Each answer and how often it was tapped, most tapped first. */
+  readonly answers: readonly (readonly [answer: string, count: number])[];
+  readonly total: number;
+  /** Distinct testers who answered (entries without a tester id count as one each). */
+  readonly testers: number;
+}
+
+/** The beta questions' answers, counted per game and question, in the order first answered. */
+export function tallyAnswers(entries: readonly FeedbackEntry[]): AnswerTally[] {
+  const rows = new Map<string, { game: string; question: string; counts: Map<string, number>; testers: Set<string>; anonymous: number }>();
+  for (const e of entries) {
+    for (const [question, answer] of Object.entries(e.answers ?? {})) {
+      const key = `${e.game}\n${question}`;
+      let row = rows.get(key);
+      if (!row) rows.set(key, (row = { game: e.game, question, counts: new Map(), testers: new Set(), anonymous: 0 }));
+      row.counts.set(answer, (row.counts.get(answer) ?? 0) + 1);
+      if (e.tester !== undefined) row.testers.add(e.tester);
+      else row.anonymous++;
+    }
+  }
+  return [...rows.values()].map((r) => {
+    const answers = [...r.counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return { game: r.game, question: r.question, answers, total: answers.reduce((n, [, c]) => n + c, 0), testers: r.testers.size + r.anonymous };
+  });
 }
 
 /**
@@ -349,6 +403,17 @@ export function feedbackDigest(all: readonly FeedbackEntry[], options: DigestOpt
     '',
   );
 
+  const asked = tallyAnswers(entries);
+  if (asked.length > 0) {
+    lines.push('## Beta questions', '');
+    for (const q of asked) {
+      const wording = options.question?.(q.game, q.question) ?? q.question;
+      const share = q.answers.map(([a, c]) => `${quoted(a)} ${c} (${Math.round((100 * c) / q.total)}%)`).join(', ');
+      lines.push(`- ${name(q.game)}, "${quoted(wording)}": ${share}. ${q.total} answer${q.total === 1 ? '' : 's'} from ${q.testers} tester${q.testers === 1 ? '' : 's'}.`);
+    }
+    lines.push('');
+  }
+
   const notes = entries.filter((e) => e.comment !== undefined).reverse();
   const section = (title: string, list: readonly FeedbackEntry[]): void => {
     if (list.length === 0) return;
@@ -360,6 +425,7 @@ export function feedbackDigest(all: readonly FeedbackEntry[], options: DigestOpt
         tableOf(e),
         ...(e.scores === undefined ? [] : [`scores ${e.scores.join(' ')}${e.seat === undefined ? '' : ` (seat ${e.seat})`}`]),
         ...Object.entries(e.options ?? {}).map(([k, v]) => `${k}=${String(v)}`),
+        ...Object.entries(e.answers ?? {}).map(([k, v]) => `${k}: ${v}`),
         ...(e.build === undefined ? [] : [e.build]),
         ...(e.name === undefined ? [] : [e.name]),
         day(e.ts),
@@ -370,6 +436,7 @@ export function feedbackDigest(all: readonly FeedbackEntry[], options: DigestOpt
   };
   section('Thumbs down, with a note (newest first)', notes.filter((e) => e.verdict === 'down'));
   section('Thumbs up, with a note (newest first)', notes.filter((e) => e.verdict === 'up'));
+  section('Notes without a thumb (newest first)', notes.filter((e) => e.verdict === 'none'));
   const silent = entries.filter((e) => e.verdict === 'down' && e.comment === undefined).length;
   if (silent > 0) lines.push(`${silent} thumbs down came without a note.`, '');
   return lines.join('\n');

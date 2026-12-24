@@ -87,6 +87,42 @@ describe('FeedbackPrompt', () => {
   });
 });
 
+describe('FeedbackPrompt at a beta game', () => {
+  const question = { id: 'read-or-guess', ask: 'Your call this hand: a read or a guess?', answers: ['A read', 'A guess', 'Didn’t call'] };
+
+  it('an answer sends at once without a thumb; a thumb and a note update the same entry', () => {
+    const { sent, fetchImpl } = recordingFetch();
+    render(<FeedbackPrompt endpoint={ENDPOINT} context={{ ...context, game: 'underTheRose' }} beta={question} fetchImpl={fetchImpl} />);
+    expect(screen.getByRole('group', { name: question.ask })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'A guess' }));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ game: 'underTheRose', verdict: 'none', answers: { 'read-or-guess': 'A guess' } });
+    expect(parseFeedback(sent[0]).ok).toBe(true);
+    expect(screen.getByRole('button', { name: 'A guess' }).getAttribute('aria-pressed')).toBe('true');
+    // The same answer again says nothing new.
+    fireEvent.click(screen.getByRole('button', { name: 'A guess' }));
+    expect(sent).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'I liked it' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'I caught a bluff' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toMatchObject({ id: sent[0]!.id, verdict: 'up', answers: { 'read-or-guess': 'A guess' }, comment: 'I caught a bluff' });
+    expect(parseFeedback(sent[2]).ok).toBe(true);
+  });
+
+  it('a note can follow an answer alone', () => {
+    const { sent, fetchImpl } = recordingFetch();
+    render(<FeedbackPrompt endpoint={ENDPOINT} context={context} beta={question} fetchImpl={fetchImpl} />);
+    fireEvent.click(screen.getByRole('button', { name: 'A read' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'the stake is too small' } });
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    expect(sent[1]).toMatchObject({ verdict: 'none', answers: { 'read-or-guess': 'A read' }, comment: 'the stake is too small' });
+  });
+});
+
 describe('data/feedback', () => {
   it('feedbackEndpoint: a lobby address, or none', () => {
     expect(feedbackEndpoint('https://trystero.example.workers.dev/')).toBe('https://trystero.example.workers.dev/api/feedback');

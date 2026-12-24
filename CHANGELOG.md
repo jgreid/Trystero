@@ -11,6 +11,32 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Beta games, and Under the Rose is the first.** A game listed in
+  `src/ui/data/beta.ts` wears a "beta" tag on its home tile and its intro
+  and, where the build has somewhere to send feedback, asks one question
+  after each hand with two or three answers to tap (Under the Rose: could
+  you tell what the others bid, was your call a read or a guess, did the
+  hidden card matter, how does catching a bid out feel, have you bid oddly
+  to set a trap, is an early call worth its risk; at the end of a match,
+  would you play it again). Why: the bench cannot say whether catching a
+  bluff is fun, only players can, and a thumb does not say why. The question
+  leads the summary's foot in the text's own colour, the thumbs beside it
+  (on a phone it stands in for them), and never holds up Next hand. An
+  answer is sent at once, with the name of the rules in play
+  (`options.rules`), as `answers` on the feedback entry (`src/wire/feedback.ts`;
+  verdict `'none'` when no thumb was tapped, which is not counted as a
+  vote); the `?feedback` page and `npm run feedback` count each question's
+  answers, and the CSV has them. A second game goes into beta by adding an
+  entry, and leaves by deleting it. Fixed on the way: feedback from a table
+  of five or six was refused (seats and scores were capped at four), so
+  Under the Rose, Oh Hell, Maxwell's Demon and Hearts at those sizes sent
+  nothing. The Worker deploys with the app. Tests: `tests/ui/beta.test.tsx`
+  (the registry against the catalog and the wire's limits, the turn of the
+  questions, the tag on the home screen), `tests/ui/feedbackPrompt.test.tsx`
+  (an answer without a thumb, then a thumb and a note on the same entry),
+  `tests/wire/feedback.test.ts` (six seats, the answers' bounds and their
+  count on the digest). `docs/TESTING.md` has the note to send to testers.
+
 - **Under the Rose: one card of your choice face down** (wire v20; the Worker
   deploys with the app). Before the bidding each player looks at their own
   seven cards and turns one face down; only then are the other six of every
