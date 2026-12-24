@@ -77,7 +77,8 @@ export function useSpeechBus({
       }
       if (move.kind === 'passSelect') {
         // Ninety-Nine's discard is a secret bid, not a Hearts pass: no chatter.
-        if (prevHand.phase.kind === 'passing' && prevHand.phase.pass.direction === 'discard') return;
+        // Nor is a card turned face down (Under the Rose).
+        if (prevHand.phase.kind === 'passing' && (prevHand.phase.pass.direction === 'discard' || prevHand.phase.pass.direction === 'hide')) return;
         const line = pickBotSpeech(sid, 'pass');
         if (line) setSpeechFor(seat, line);
         return;

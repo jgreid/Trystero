@@ -9,9 +9,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 ## Rules and variants
 
 - **Under the Rose: what only play can say.** The game is at the table (the
-  back room). The paper tests found calls frequent and usually right, which
-  could feel like a tax on being readable: watch what players say before
-  touching the stake. Not built: "how you were read" after a hand (the
+  back room), with one card of each player's choice face down. The bench
+  models that choice as always the strongest card; what players really hide,
+  and whether a caught bluff feels as good as it should, only play can say.
+  The bots' choice is plain (strongest three hands in four) and unmeasured
+  against alternatives. The edges between bots that search are fractions of
+  a point on hands worth seven (`lab/bot-experiments.md`, `rose-cheap-bluff`):
+  the Expert leads by choosing when to bluff, not by playing the cards
+  better, and nothing tried raised the share of bids made. Not built: "how you were read" after a hand (the
   table's belief about your bid, trick by trick) and a daily hand. On a phone the
   guided hand's first bid stands where the other seats' cards were (the coach
   counts them for you), and the open call picker covers the side seats'
@@ -144,6 +149,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   pair of bots bids in the style its nerve gives (`bots/tableStyles.ts`).
   Next: nerve and aim in the other games, tempo for the Tactician. A stand-in for a player who is away
   plays the even temperament.
+- **A regular's worst games are a level down; its best games are not a level up.** Five of the six kinds of
+  regular play one level below the table's in one or two games (`bots/form.ts`). Nothing makes a regular
+  stronger than the level chosen, so "best at" is only "not worst at" plus what its temperament suits. Two
+  pairings were left off because one of the two steps did not show (the Gambler at Ninety-Nine: the Standard
+  bot is no better than the Beginner there by hand score; the Philosopher at Pitch: the expert is no better than
+  the Standard bot), so the Gambler and the Philosopher have one worst game each. A friends' table does not
+  know who a player's Coach is, so the Coach is spared only at a table alone; and a fill bot whose partner is
+  away plays down until the partner returns (the leftover the Bridge styles have).
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit
   from one without. Both sides of the play are solved

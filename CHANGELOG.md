@@ -25,7 +25,76 @@ page was in the order a stranger might know the games, not the order this table 
   match of. The tile's "won 2 of 5" now counts matches scored either way.
 - Tests: `tests/ui/home.test.tsx` (the nine and their order, the four behind the door, Bridge's opening
   scoring and the rule for a returning player). The Playwright specs that start a game of Whist open the back
-  room first (`e2e/backRoom.ts`).
+  room first (`e2e/backRoom.ts`). The 5.2 note on the home screen says both (`whatsNew.ts`).
+
+- **Under the Rose: one card of your choice face down** (wire v20; the Worker
+  deploys with the app). Before the bidding each player looks at their own
+  seven cards and turns one face down; only then are the other six of every
+  hand laid open. The card stays in the hand and is known to its owner alone
+  until it is played. Why: with every card shown a plain bid was caught by a
+  call two hands in three, a toll on bidding what you hold; a card hidden by
+  the deal ended the toll but made the odd bid a losing one, which leaves no
+  bluff to catch; a card the player chooses keeps bids as makeable as before
+  (63 %), catches a plain bid 39 % and an odd one 30 % of the time, and keeps
+  the player who reads the play 1.2 points a hand ahead of one who only
+  counts cards (16 mixes, 300 deals each: `lab/under-the-rose.md`, "The mix
+  of hidden cards and hidden bids"). Built as a pass of a new direction,
+  `'hide'` (`PassDirection`, `performHide` in the engine): the selection
+  becomes `HandState.faceDown`, and `openHands` is stamped then, not at the
+  deal. Views leave each other seat's face-down card out of `hands` and say
+  only that it is held (`faceDown`; `ownFaceDown` to its owner); a state
+  rebuilt from a view, or masked for a bot (`sealedFor`), holds a card back
+  in its place. The bots turn down their strongest card three hands in four
+  and read the table over four guesses at the cards they cannot see
+  (`roseBot.ts`). On screen: the pass picker asks for the card, each other
+  seat shows a card back beside its six cards, and your own hidden card is
+  marked. Tests: `tests/underTheRoseTable.test.ts` (the step, what each seat
+  and a spectator is sent, the card turned up by its play, no bot level
+  choosing differently when the other seats' hidden cards change), eight
+  `botTrajectory` rows re-recorded on purpose.
+- **Under the Rose: a third paper test, of the call and of a penalty suit**
+  (`bench/under-the-rose-thorn.ts`, numbers in `lab/under-the-rose.md`; bench
+  only, the game at the table is unchanged). Without the call the same seat
+  wins 74 % of replays of a deal, with it 44 %: the call is the game. But it
+  is made 2.9 times a hand and is right 81 % of the time, and neither a
+  dearer wrong call nor one call a table makes it a real guess. A penalty
+  suit can be played for (a seat that counts it pays 21 % against 30 %) but
+  is mild and leaves the call as it was. A fourth, of how many cards to
+  hide and who picks them, measured for the catch, led to the rule above.
+- **Under the Rose: the Expert bluffs where it is cheap.** With a card hidden
+  the old Expert's odd bids (two hands in five, whatever they cost) lost it
+  as much as its calls won: 27.0 % ± 6.2 of 200 matches against three
+  Standard bots, where 25 % is even. It now seals an odd bid only where that
+  gives up under a point of the hand's expected score, about one hand in
+  five: 31.6 % ± 3.2 of 800 matches. That is a lead, and a modest one: among
+  bots that search, the edges at this table are fractions of a point on
+  hands worth seven, and five other ideas (a more careful call, no odd bids,
+  playing to break bids, deeper search, a sharper read) moved nothing
+  (`lab/bot-experiments.md`, `rose-cheap-bluff`). Test: the Expert's bid is
+  the Standard bot's or one beside it, odd in some hands and not most.
+- **The regulars are not equally good at every game.** Jeff asked whether they play equally well whatever the
+  game, and then for a cast that does not: each kind of regular (the six the voices already use, drawn from
+  the name) has a game or two that does not suit it, and there it plays one level below the table's: an Expert
+  seat plays Standard, a Standard seat plays Beginner (`src/bots/form.ts`). The Gambler at Bridge, the Needler
+  at Whist and Bid Whist, the Philosopher at Euchre, the Bookkeeper at Hearts and Black Maria, the Quiet One at
+  Five Hundred and Bid Whist; the Host is steady everywhere. It is fixed by name and game and reads no score
+  or record, so it is not an adjustment to the player; nobody plays above the level chosen; Settings → Bots
+  says once that it happens, not who or which. Spared: a bot that partners a person (your partner always plays
+  the level you pick), the player's Coach, and every table where the regulars play even (a seeded table, a
+  guided hand, the daily boards). The same at a friends' table, where the server's fill bots carry the bot
+  below their own (`LocalClient` `lower`), with no change to the wire. Two pairings from the plan were left
+  off because one of the two steps did not show in the Arena (the Gambler at Ninety-Nine, the Philosopher at
+  Pitch): `lab/bot-experiments.md`, 2026-12-24. Tests: `tests/form.test.ts`, `tests/server/form.test.ts`,
+  `tests/ui/form.test.tsx`.
+- **A regular's closing line is one thought, not a form.** The first real lines read "stilted and formulaic":
+  the Coach was asked for praise, a correction and a challenge in three short sentences every match, and every
+  regular for "short sentences, plain words". Now the code picks what tonight's line is about (`closingBeat` in
+  `src/wire/regulars.ts`: for the Coach only the correction, or only praise, or the night as a whole, and a
+  correction only when the hand lines state something to mend; for the others one hand, the record, the finish
+  or a habit), a different subject as the matches go by, and the model is asked for the way a person talks
+  across a card table. The line said last time is kept with the notebook (in the browser) and sent back so the
+  next does not open or run the same way. The Worker must deploy with the app. Unheard from a real model as
+  yet. Tests: `tests/wire/regulars.test.ts`, `tests/ui/regularsTalk.test.ts`.
 
 ## 5.1.0 — 2026-12-24
 

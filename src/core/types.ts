@@ -185,9 +185,12 @@ export interface BlindBidState {
 /**
  * Where a pass goes. `'discard'` (Ninety-Nine) sends nobody anything: the
  * selected cards leave the hand face down and their suits encode the seat's
- * bid (`PassingProtocol.bidOf`).
+ * bid (`PassingProtocol.bidOf`). `'hide'` (Under the Rose) sends nobody
+ * anything either: the selected card stays in the hand, face down to the
+ * other seats until it is played (`HandState.faceDown`), and a hand played
+ * face up is opened only once every seat has chosen.
  */
-export type PassDirection = 'left' | 'right' | 'across' | 'none' | 'discard';
+export type PassDirection = 'left' | 'right' | 'across' | 'none' | 'discard' | 'hide';
 
 /**
  * Ninety-Nine's premium bids, made with the discard: `declare` turns the
@@ -884,6 +887,16 @@ export interface HandState {
    */
   readonly openHands?: true;
   /**
+   * The one card each seat holds face down in a hand otherwise played face
+   * up (a pass of direction `'hide'`): its id, or null once the seat has
+   * played it (or holds no card). Set when every seat has chosen its card,
+   * before the bidding. Only its owner may know which card
+   * it is: the projection leaves it out of the cards it shows of that seat,
+   * and a state rebuilt from a view, or masked for a bot (`sealedFor`),
+   * holds a card back in its place (`faceDownBack`) and that back's id here.
+   */
+  readonly faceDown?: SeatTuple<string | null>;
+  /**
    * The challenges made this hand, in order (`GameDef.challenge`). Public:
    * each was said aloud and answered in front of the table.
    */
@@ -1363,6 +1376,11 @@ export interface AuctionProtocol {
  * `describeBid` and has no system. Read this rather than `def.auction`: the
  * auction alone does not make a game Bridge.
  */
+/** The card back that stands in for `seat`'s face-down card wherever its owner's secret must be kept (`HandState.faceDown`). */
+export const faceDownBack = (seat: SeatIndex): Card => ({ suit: 'jester', rank: 0, id: `__placeholder-facedown-${seat}` });
+/** Is this card a stand-in for one the viewer may not see? */
+export const isCardBack = (card: Card): boolean => card.id.startsWith('__placeholder');
+
 /** The id of the bot a table of this game seats by default (`BotHints.recommended`). */
 export const recommendedBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.recommended ?? 'tactician';
 /** The id of the bot the guided hand's coach asks (`BotHints.coach`, else the recommended bot). */

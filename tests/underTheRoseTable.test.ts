@@ -1,9 +1,13 @@
 // Under the Rose at the table (src/games/underTheRose.ts) and the three engine
 // seams it brought: sealed bids (`BiddingProtocol.sealed`), open hands
-// (`GameDef.openHands`) and the call (`GameDef.challenge`, the `challenge`
-// move). What these tests hold:
-//   - the deal: seven each at every table size, every bid stamped sealed,
-//     every hand marked open;
+// (`GameDef.openHands`), the card turned face down (a pass of direction
+// `'hide'`, `HandState.faceDown`) and the call (`GameDef.challenge`, the
+// `challenge` move). What these tests hold:
+//   - the deal: seven each at every table size, every bid stamped sealed, no
+//     hand open until every seat has turned a card down, every hand open after;
+//   - the face-down card: nobody but its owner is sent it or told which it
+//     is, a spectator least of all, until it is played; a state rebuilt from
+//     a view, or masked for a bot, holds a card back in its place;
 //   - what a seat is told: its own bid and nobody else's, on the hand and in
 //     the bidding phase's own copy, for players and for spectators; every
 //     hand; every call; all bids once the hand is scored; and a state rebuilt
@@ -14,7 +18,11 @@
 //   - the call's result: right breaks the seal, and the stake passes between
 //     the two seats (it sums to nothing over the table);
 //   - no peeking: a bot is handed `sealedFor`, and what each level bids, plays
-//     and calls does not change when the other seats' sealed bids do;
+//     and calls does not change when the other seats' sealed bids do, nor when
+//     their face-down cards do; the card a bot turns down depends on its own
+//     hand alone;
+//   - the Expert's odd bid: one beside the plain number, in some hands and
+//     not most;
 //   - whole matches at three to six seats, every bot level, with no illegal
 //     move (the driver would substitute one silently, so the test applies the
 //     bot's own choice).
@@ -23,8 +31,9 @@ import { describe, expect, it } from 'vitest';
 import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { chooseMoveForPhase, sealedFor } from '../src/core/botMove.js';
-import type { GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
-import { challengeOpen, struckBid } from '../src/core/types.js';
+import type { Card, GameDef, HandState, Move, SeatIndex } from '../src/core/types.js';
+import { challengeOpen, faceDownBack, isCardBack, struckBid } from '../src/core/types.js';
+import { buildDeck } from '../src/modules/deck.js';
 import { underTheRose } from '../src/games/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { BOTS } from '../src/bots/index.js';
@@ -34,7 +43,44 @@ import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
 import { parseClientMessage } from '../src/wire/schema.js';
 
 const def = underTheRose;
-const deal = (seed = 1, d: GameDef = def): HandState => dealHand(d, makeMatch(d), mulberry32(seed));
+/** The hand as dealt: every seat has yet to turn a card face down. */
+const dealt = (seed = 1, d: GameDef = def): HandState => dealHand(d, makeMatch(d), mulberry32(seed));
+
+/** Every seat turns a card down: `pick(seat)` in its hand, by default its first. */
+function hideAll(s: HandState, d: GameDef = def, pick: (seat: SeatIndex) => number = () => 0): HandState {
+  s.hands.forEach((h, i) => {
+    const seat = i as SeatIndex;
+    if (h.length > 0) s = applyMove(d, s, { kind: 'passSelect', seat, cards: [h[pick(seat)]!] });
+  });
+  return s;
+}
+
+/** The hand at its first bid: dealt, and a card turned down by every seat. */
+const deal = (seed = 1, d: GameDef = def): HandState => hideAll(dealt(seed, d), d);
+
+/** A card that is in no hand and is not the turned one. */
+function spare(s: HandState, not: readonly string[] = []): Card {
+  const used = new Set([...s.hands.flat().map((c) => c.id), ...s.completedTricks.flatMap((t) => t.plays.map((p) => p.card.id)), s.trump.flippedCard?.id, ...not]);
+  if (s.phase.kind === 'playing') s.phase.trick.plays.forEach((p) => used.add(p.card.id));
+  return buildDeck(def.deck).find((c) => !used.has(c.id))!;
+}
+
+/** The same table with every seat but `seat` holding another card face down. */
+function otherCards(s: HandState, seat: SeatIndex): HandState {
+  const taken: string[] = [];
+  const swaps = s.hands.map((_, i) => {
+    const id = i === seat ? null : s.faceDown?.[i as SeatIndex] ?? null;
+    if (id === null) return null;
+    const card = spare(s, taken);
+    taken.push(card.id);
+    return { id, card };
+  });
+  return {
+    ...s,
+    hands: s.hands.map((h, i) => h.map((c) => (swaps[i] && c.id === swaps[i].id ? swaps[i].card : c))) as unknown as HandState['hands'],
+    faceDown: s.faceDown!.map((id, i) => swaps[i]?.card.id ?? id) as unknown as NonNullable<HandState['faceDown']>,
+  };
+}
 
 /** Every seat bids `bids[seat]`, in turn. */
 function bidAll(s: HandState, bids: readonly number[], d: GameDef = def): HandState {
@@ -62,17 +108,37 @@ const leader = (s: HandState): SeatIndex => {
 const other = (s: HandState, not: SeatIndex, also?: SeatIndex): SeatIndex => ([0, 1, 2, 3] as const).find((x) => x !== not && x !== also)!;
 
 describe('Under the Rose: the deal', () => {
-  it('deals seven each at three to six seats, seals every bid and opens every hand', () => {
+  it('deals seven each at three to six seats, seals every bid and opens the hands once every seat has turned a card down', () => {
     for (const n of [3, 4, 5, 6] as const) {
       const d = def.forSeats!(n);
-      const s = deal(n, d);
-      const held = s.hands.filter((h) => h.length > 0);
+      const first = dealt(n, d);
+      const held = first.hands.filter((h) => h.length > 0);
       expect(held.length).toBe(n);
       expect(held.every((h) => h.length === 7)).toBe(true);
+      expect(first.hiddenBids?.filter(Boolean).length).toBe(n);
+      expect(first.trump).not.toBeNull();
+      // A seat chooses on its own cards: no hand is open yet, to the table or on the wire.
+      expect(first.phase).toMatchObject({ kind: 'passing', pass: { direction: 'hide' } });
+      expect(first.openHands).toBeUndefined();
+      expect(projectHandFor(first, 0).hands).toBeUndefined();
+      expect(projectForSpectator(first).hands).toBeUndefined();
+      const s = hideAll(first, d, (seat) => seat % 7);
+      expect(s.phase.kind).toBe('bidding');
       expect(s.openHands).toBe(true);
-      expect(s.hiddenBids?.filter(Boolean).length).toBe(n);
-      expect(s.trump).not.toBeNull();
+      expect(s.hands.every((h) => h.length === 0 || h.length === 7)).toBe(true);
+      expect(s.faceDown).toEqual(first.hands.map((h, seat) => (h.length > 0 ? h[seat % 7]!.id : null)));
     }
+  });
+
+  it('takes one card of the seat’s own, once', () => {
+    const s = dealt(3);
+    expect(() => applyMove(def, s, { kind: 'passSelect', seat: 0, cards: [s.hands[1][0]!] })).toThrow();
+    expect(() => applyMove(def, s, { kind: 'passSelect', seat: 0, cards: s.hands[0].slice(0, 2) })).toThrow();
+    const once = applyMove(def, s, { kind: 'passSelect', seat: 0, cards: [s.hands[0][2]!] });
+    expect(() => applyMove(def, once, { kind: 'passSelect', seat: 0, cards: [s.hands[0][3]!] })).toThrow();
+    // The choice made is nobody else's to see.
+    expect(JSON.stringify(projectHandFor(once, 1).phase)).not.toContain(s.hands[0][2]!.id);
+    expect(JSON.stringify(projectForSpectator(once).phase)).not.toContain(s.hands[0][2]!.id);
   });
 });
 
@@ -94,11 +160,39 @@ describe('Under the Rose: what a seat is told', () => {
     }
   });
 
-  it('shows every hand to every seat and to a spectator', () => {
+  it('shows every hand but its face-down card to every seat and to a spectator', () => {
     const s = bidAll(deal(3), [1, 2, 3, 0]);
-    for (const v of [projectHandFor(s, 0), projectHandFor(s, 2), projectForSpectator(s)]) {
-      expect(v.hands?.map((h) => h.map((c) => c.id))).toEqual(s.hands.map((h) => h.map((c) => c.id)));
+    const down = s.faceDown!;
+    for (const seat of [0, 2, null] as const) {
+      const v = seat === null ? projectForSpectator(s) : projectHandFor(s, seat);
+      // Six cards of each other seat; the viewer's own seven.
+      expect(v.hands?.map((h) => h.map((c) => c.id))).toEqual(s.hands.map((h, i) => h.filter((c) => i === seat || c.id !== down[i]).map((c) => c.id)));
+      expect(v.faceDown).toEqual([true, true, true, true]);
+      const wire = JSON.stringify(v);
+      down.forEach((id, i) => expect(wire.includes(`"${id!}"`)).toBe(i === seat));
+      expect((v as { ownFaceDown?: string }).ownFaceDown).toBe(seat === null ? undefined : down[seat]);
     }
+  });
+
+  it('shows a face-down card to everyone from the play that turns it up', () => {
+    let s = bidAll(deal(3), [1, 2, 3, 0]);
+    let guard = 0;
+    while (s.phase.kind === 'playing' && guard++ < 28) {
+      const seat = leader(s);
+      const held = s.faceDown![seat];
+      const legal = def.legalMoves(s, seat);
+      // The face-down card whenever it may be played.
+      const card = legal.find((c) => c.id === held) ?? legal[0]!;
+      s = applyMove(def, s, { kind: 'play', seat, card });
+      if (card.id === held) {
+        expect(s.faceDown![seat]).toBeNull();
+        const v = projectForSpectator(s);
+        expect(v.faceDown![seat]).toBe(false);
+        expect(JSON.stringify(v)).toContain(`"${held}"`);
+      }
+    }
+    expect(s.phase.kind).toBe('scoring');
+    expect(s.faceDown).toEqual([null, null, null, null]);
   });
 
   it('keeps the seals through the play and shows every bid when the hand is scored', () => {
@@ -121,7 +215,11 @@ describe('Under the Rose: what a seat is told', () => {
     const seat = other(s, by, target);
     const back = reconstructStateFromPlayerView(projectHandFor(s, seat));
     expect(back.openHands).toBe(true);
-    expect(back.hands.map((h) => h.map((c) => c.id))).toEqual(s.hands.map((h) => h.map((c) => c.id)));
+    // The viewer's own cards, and every other seat's with a card back where its face-down card is.
+    const masked = (h: readonly Card[], i: number): string[] => h.map((c) => (i !== seat && c.id === s.faceDown![i] ? faceDownBack(i as SeatIndex).id : c.id)).sort();
+    expect(back.hands.map((h) => h.map((c) => c.id).sort())).toEqual(s.hands.map(masked));
+    expect(back.faceDown).toEqual(s.faceDown!.map((id, i) => (id === null || i === seat ? id : faceDownBack(i as SeatIndex).id)));
+    expect(back.hands.flat().filter(isCardBack).length).toBe(s.faceDown!.filter((id, i) => id !== null && i !== seat).length);
     expect(back.challenges).toEqual(s.challenges);
     expect(back.bids.map((b, i) => (i === seat ? b : null))).toEqual(back.bids);
     expect(struckBid(back, target, 7)).toBe(true);
@@ -230,6 +328,51 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
     expect((sealedFor(bidding, next).phase as { bids: readonly unknown[] }).bids.every((b) => b === null)).toBe(true);
   });
 
+  it('sealedFor hands a bot a card back for every other seat’s face-down card', () => {
+    const s = playTricks(bidAll(deal(12), [1, 2, 3, 0]), 2);
+    const seen = sealedFor(s, 1);
+    expect(seen.hands[1]).toEqual(s.hands[1]);
+    expect(seen.faceDown![1]).toBe(s.faceDown![1]);
+    s.faceDown!.forEach((id, i) => {
+      if (i === 1 || id === null) return;
+      expect(JSON.stringify(seen)).not.toContain(`"${id}"`);
+      expect(seen.hands[i]!.filter(isCardBack).length).toBe(1);
+      expect(seen.hands[i]!.length).toBe(s.hands[i]!.length);
+    });
+  });
+
+  it('every level bids, plays and calls the same whatever the other seats hold face down', () => {
+    for (const id of ['novice', 'tactician', 'forecaster'] as const) {
+      const bot = BOTS[id]!;
+      for (let seed = 1; seed <= 4; seed++) {
+        let a = deal(seed);
+        let guard = 0;
+        while (a.phase.kind !== 'scoring' && guard++ < 60) {
+          const { seat } = actorOf(a);
+          const pick = (x: HandState): Move | null => chooseMoveForPhase(bot, { state: x, def, seat, rng: mulberry32(seed * 100 + guard), deterministic: true });
+          expect(pick(otherCards(a, seat))).toEqual(pick(a));
+          a = a.phase.kind === 'bidding' ? applyMove(def, a, { kind: 'bid', seat, bid: 2 }) : applyMove(def, a, { kind: 'play', seat, card: def.legalMoves(a, seat)[0]! });
+        }
+      }
+    }
+  });
+
+  it('a bot turns down a card of its own, chosen on its own hand alone', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = dealt(seed);
+      for (const seat of [0, 1, 2, 3] as const) {
+        const move = chooseMoveForPhase(BOTS.tactician!, { state: s, def, seat, rng: mulberry32(seed), deterministic: true });
+        expect(move).toMatchObject({ kind: 'passSelect', seat });
+        const cards = (move as { cards: readonly Card[] }).cards;
+        expect(cards.length).toBe(1);
+        expect(s.hands[seat].some((c) => c.id === cards[0]!.id)).toBe(true);
+        // The other seats' cards dealt round one place: the choice stands.
+        const turned = { ...s, hands: s.hands.map((h, i) => (i === seat ? h : s.hands[(i + 1) % 4 === seat ? (i + 2) % 4 : (i + 1) % 4]!)) as unknown as HandState['hands'] };
+        expect(chooseMoveForPhase(BOTS.tactician!, { state: turned, def, seat, rng: mulberry32(seed), deterministic: true })).toEqual(move);
+      }
+    }
+  });
+
   it('every level chooses the same move whatever the other seats have sealed', () => {
     for (const id of ['novice', 'tactician', 'forecaster'] as const) {
       const bot = BOTS[id]!;
@@ -248,6 +391,24 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
         }
       }
     }
+  });
+});
+
+describe('Under the Rose: the Expert bluffs where it is cheap', () => {
+  it('seals the Standard bot’s number or one beside it, and an odd one in some hands but not most', () => {
+    let odd = 0;
+    const deals = 60;
+    for (let i = 0; i < deals; i++) {
+      const s = deal(500 + i);
+      const seat = (s.phase as { bidder: SeatIndex }).bidder;
+      const plain = chooseMoveForPhase(BOTS.tactician!, { state: s, def, seat, rng: mulberry32(i), deterministic: true }) as { bid: number };
+      const sly = chooseMoveForPhase(BOTS.forecaster!, { state: s, def, seat, rng: mulberry32(i * 7 + 1) }) as { bid: number };
+      expect(Math.abs(sly.bid - plain.bid)).toBeLessThanOrEqual(1);
+      if (sly.bid !== plain.bid) odd++;
+    }
+    // About one hand in five (lab/bot-experiments.md, rose-cheap-bluff): never none, never the rule.
+    expect(odd).toBeGreaterThan(deals * 0.05);
+    expect(odd).toBeLessThan(deals * 0.4);
   });
 });
 

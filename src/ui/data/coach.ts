@@ -270,8 +270,8 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       const trumps = hand.hands[seat].filter((c) => c.suit === hand.trump.suit).length;
       const why = hand.openHands
         ? move.bid === 0
-          ? 'The coach has looked at every hand: no card of yours is sure to win a trick.'
-          : `The coach has looked at every hand: it counts ${move.bid} ${move.bid === 1 ? 'trick' : 'tricks'} for you.`
+          ? 'The coach has read the open cards: no card of yours is sure to win a trick.'
+          : `The coach has read the open cards: it counts ${move.bid} ${move.bid === 1 ? 'trick' : 'tricks'} for you.`
         : move.bid === 0
           ? strong.length > 0
             ? `Even ${cardList(strong)} may not win here: the coach promises nothing.`
@@ -300,6 +300,9 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
     case 'challenge':
       return { act: `Call their bid: ${move.bid}`, why: 'Their play so far fits that number best.', kind: 'challenge' };
     case 'passSelect': {
+      if (hand.phase.kind === 'passing' && hand.phase.pass.direction === 'hide') {
+        return { act: `Turn ${cardList(move.cards)} face down`, why: 'The others guess your bid from the cards they can see. Keep one that changes the count out of sight.', kind: 'pass' };
+      }
       const discard = hand.phase.kind === 'passing' && hand.phase.pass.direction === 'discard';
       // In a game of penalty cards the lesson says to pass the high ones: a pass that does is the plain case.
       const plain = aim !== 'avoid' || move.cards.every((c) => c.rank >= 10 || penaltyOf(def, hand, c) > 1);

@@ -36,7 +36,7 @@ characters and the muted post horn is the logo.
 | Ninety-Nine | 3 | Your discard is your bid. |
 | Skat | 3 | One against two, and the bidding is a dare. |
 | The Muted Horn | 3 to 5, all on one side | Co-operative: orders the whole table meets or fails together, and one postcard each to say it with. A campaign of 49 lots in seven circuits. |
-| Under the Rose | 3–6 | Every hand face up, every bid sealed: read a bid from the play and call it for a stake. Our own. |
+| Under the Rose | 3–6 | Every hand face up but for one card, every bid sealed: read a bid from the play and call it for a stake. Our own. |
 | Contract Bridge | 4, partners | The auction, the dummy, the contract. |
 | Duplicate Bridge (IMPs) | 4, partners | Every board scored in IMPs against a field of nine bot tables. |
 | Sloppy Seconds | 4 | The second-highest score wins. |
@@ -193,7 +193,8 @@ src/
 │   ├── mutedHorn.ts    — The Muted Horn: co-operative (`GameDef.coop`), 40 cards with four Horns as trumps,
 │   │                     a briefing of claims and postcards, a sitting of lots (`mutedHornLots.ts`: the 49
 │   │                     lots of seven circuits and each one's postcard rule); house rules: Beginner, Expert
-│   ├── underTheRose.ts — Under the Rose: every hand open (`GameDef.openHands`), every bid sealed
+│   ├── underTheRose.ts — Under the Rose: every hand open (`GameDef.openHands`) but for one card each
+│   │                     (`GameDef.faceDown`), every bid sealed
 │   │                     (`BiddingProtocol.sealed`), and the call (`GameDef.challenge`, the `challenge` move)
 │   ├── pinochle.ts     — Pinochle: bid from 250, name trumps, exchange four cards with partner, show meld
 │                         (`GameDef.meld`), follow / head / trump; house rules: no passing, only trumps
@@ -235,6 +236,7 @@ src/
 │   ├── misereSolver.ts  — the exact misère solver (can the defenders force a trick on the declarer?)
 │   ├── temperament.ts   — a regular's temperament, drawn from its name (nerve, aim, tempo); found out by playing, shown nowhere
 │   ├── regulars.ts      — the pool of names the bots are drawn from, and the regular a server's bot id draws
+│   ├── form.ts          — a regular's worst games: the six kinds of regular, the games each plays one level down, who is spared
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bidWhistBot.ts   — Bid Whist: the bid from a fitted books model (bench/bid-whist-calibrate.ts), the
 │   │                      suit or direction to name, and the six discards
@@ -243,7 +245,7 @@ src/
 │   ├── mutedHornSolver.ts — The Muted Horn with every hand open: is any clearing line left? The search bots ask
 │   │                      it of each deal they imagine; bench/muted-horn-ceiling.ts asks it of whole deals
 │   ├── roseBot.ts       — Under the Rose at the table: the bid, the card and the call at three levels, from a
-│   │                      public belief about every sealed bid (nothing a spectator could not see)
+│   │                      belief about every sealed bid, kept over a few guesses at the cards held face down
 │   ├── rosePlay.ts, roseReader.ts — its fast player and bid reader, which the paper tests
 │   │                      (bench/under-the-rose.ts, bench/under-the-rose-price.ts) and roseBot.ts share
 │   ├── pinochleBot.ts   — Pinochle: the bid from a fitted model of meld plus trick points
@@ -389,6 +391,7 @@ npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted
 npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and its ceiling: deals with a clearing line, hands open
 npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose: can a sealed bid be read? (lab/under-the-rose.md)
 npx tsx bench/under-the-rose-price.ts --deals=200 --rule=seat1   # ... and what should a call cost?
+npx tsx bench/under-the-rose-thorn.ts --deals=200                # ... and does the call earn its keep, against a penalty suit?
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000

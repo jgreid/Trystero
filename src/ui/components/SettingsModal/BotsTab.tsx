@@ -96,6 +96,9 @@ export function BotsTab({
           </Row>
         );
       })}
+      <p className="text-sm" style={{ color: 'var(--t-text-muted)' }}>
+        Each regular has games it is weaker at. Your partner always plays the level you pick.
+      </p>
       <Row label="Bot speed">
         <div className="flex items-center gap-2">
           {(['fast', 'normal', 'slow'] as const).map((s) => (

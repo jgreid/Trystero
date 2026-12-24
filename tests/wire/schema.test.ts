@@ -225,7 +225,7 @@ describe('zod schema: wire v8 take-backs', () => {
     const seating = { full: true, fill: false };
     const state = parseServerMessage({ kind: 'state', stateVersion: 0, match, view: null, seating });
     expect(state.ok && state.value.kind === 'state' && state.value.seating).toEqual(seating);
-    const welcome = parseServerMessage({ kind: 'welcome', wireVersion: 19, seat: 2, playerId: 'p1', stateVersion: 0, resumed: true, match, view: null, seating });
+    const welcome = parseServerMessage({ kind: 'welcome', wireVersion: 20, seat: 2, playerId: 'p1', stateVersion: 0, resumed: true, match, view: null, seating });
     expect(welcome.ok && welcome.value.kind === 'welcome' && welcome.value.seating).toEqual(seating);
     expect(parseServerMessage({ kind: 'state', stateVersion: 0, match, view: null, seating: { full: 'yes', fill: false } }).ok).toBe(false);
     expect(parseServerMessage({ kind: 'error', code: 'seating-closed', message: 'x' }).ok).toBe(true);
