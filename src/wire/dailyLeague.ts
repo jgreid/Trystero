@@ -22,6 +22,12 @@
 // you have posted today's result, the board answers with names only — who
 // has played, not what they scored — and the weekly table leaves today out.
 //
+// The play: a Bridge result may carry how the hand was bid and played
+// (`play`, src/wire/handRecord.ts: the calls, then the cards, a few hundred
+// characters). The board hands it back on today's rows, which only someone who
+// has played today is sent, so a friend's line can be opened beside one's own
+// (the post-mortem). It is kept as long as the result is.
+//
 // Trust: the scores are computed in the browser (the field of bot tables is
 // played there). A friends board is among people who know each other, so the
 // store bounds every field instead of re-playing the deal.
@@ -41,6 +47,7 @@ const TESTER_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 import { DAY_MS, addDays, dayNumber, weekStart } from './dayKeys.js';
+import { PLAY_RE } from './handRecord.js';
 
 export { addDays, dayNumber, weekStart };
 
@@ -95,6 +102,8 @@ export interface LeagueResult {
   readonly result: string | null;
   /** The player's streak after this day (shown on the weekly table). */
   readonly streak: number;
+  /** How the board was bid and played (handRecord.ts). Absent from a browser before 5.1 and on a daily hand. */
+  readonly play?: string;
   /**
    * A daily hand (absent: the Bridge board). Then `imps` is the day's figure,
    * `beaten` plus half of `tied` (worked out here, never taken from the
@@ -166,9 +175,11 @@ export function parseLeagueResult(raw: unknown): ParseResult<LeagueResult> {
   if (!intIn(nsScore, -8000, 8000)) return { ok: false, error: 'bad nsScore' };
   if (!shortOrNull(contract, 16) || !shortOrNull(result, 4)) return { ok: false, error: 'bad contract' };
   if ((contract === null) !== (result === null)) return { ok: false, error: 'bad contract' };
+  const { play } = raw;
+  if (play !== undefined && (typeof play !== 'string' || !PLAY_RE.test(play))) return { ok: false, error: 'bad play' };
   return {
     ok: true,
-    value: { tester, name, day, number, imps: Math.round(imps * 10) / 10, against, nsScore, contract, result, streak },
+    value: { tester, name, day, number, imps: Math.round(imps * 10) / 10, against, nsScore, contract, result, streak, ...(play !== undefined ? { play } : {}) },
   };
 }
 
@@ -192,6 +203,8 @@ export interface TodayRow {
   readonly beaten?: number;
   readonly tied?: number;
   readonly tables?: number;
+  /** How this player bid and played the board (handRecord.ts), when their browser sent it. */
+  readonly play?: string;
   readonly you?: true;
 }
 
@@ -284,6 +297,7 @@ export function standings(
             contract: e.contract,
             result: e.result,
             ...(e.game !== undefined ? { beaten: e.beaten ?? 0, tied: e.tied ?? 0, tables: e.tables ?? 0 } : {}),
+            ...(e.play !== undefined ? { play: e.play } : {}),
             ...you(e.tester),
           }))
           .sort((a, b) => b.imps - a.imps || b.nsScore - a.nsScore)

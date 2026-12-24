@@ -288,7 +288,9 @@ src/
 │   │                      the per-game summary and CSV, shared by the UI and the Worker
 │   ├── regulars.ts      — Claude at the table (not the game protocol): the two requests a browser may send, their
 │   │                      validation, the cast's roles, the prompts and the prices; claudeSeat.ts is its two constants
-│   └── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way
+│   ├── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way
+│   └── handRecord.ts    — a hand's calls and cards as one short string, kept with a Bridge board's result so a
+│                          friend's play can be opened beside one's own
 ├── server/              — Reference server + transports
 │   ├── index.ts           — barrel (Node-only: re-exports the ws transports)
 │   ├── InProcessServer.ts — canonical reducer: validate, apply, project, broadcast; snapshot/restore

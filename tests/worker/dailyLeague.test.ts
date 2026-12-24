@@ -6,7 +6,10 @@
 // out), the weekly table, pruning old days, origin and rate limits, and the
 // shared validators in src/wire/dailyLeague.ts; and a daily hand (Hearts,
 // Spades) on the same board: a table of its own, the figure worked out by the
-// Worker, its own first-of-the-day rule, streak and waiting list.
+// Worker, its own first-of-the-day rule, streak and waiting list. And the play
+// of a Bridge board (how it was bid and played): kept with the result, handed
+// back on today's rows to someone who has played, never before, and refused
+// when it is not a record.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { LEAGUE_LIMIT, leagueLimiter, type Env } from '../../worker/src/app.js';
@@ -264,6 +267,38 @@ describe('standings', () => {
       ['Alice', 0.5, 3, 4],
     ]);
     expect(s.waiting).toEqual(['Cy']);
+  });
+
+  it('hands back how a board was played only to someone who has played it', async () => {
+    const { env } = setup();
+    const code = await start(env);
+    const bobs = '1NPP3NPPP|4SKS2S7S';
+    expect((await postResult(env, code, { tester: 't-bob-000001', name: 'Bob', imps: 5, play: bobs })).status).toBe(204);
+    // Alice has not played: Bob's name, and nothing of his cards.
+    const before = await board(env, code);
+    expect(before.today).toBeNull();
+    expect(JSON.stringify(before)).not.toContain('4SKS');
+    // She plays (from a browser that keeps no record): his play comes with his row, hers has none.
+    expect((await postResult(env, code, { imps: 1 })).status).toBe(204);
+    const after = await board(env, code);
+    expect(after.today!.map((r) => [r.name, r.play])).toEqual([
+      ['Bob', bobs],
+      ['Alice', undefined],
+    ]);
+    // Someone who is not on the board at all is told no more than Alice was.
+    expect(JSON.stringify(await board(env, code, 't-nobody-0001'))).not.toContain('4SKS');
+  });
+
+  it('refuses a play that is not a record, and keeps a daily hand’s row without one', async () => {
+    const { env } = setup();
+    const code = await start(env);
+    for (const play of ['PPPP', 'P|AS<b>', 7, `${'P'.repeat(81)}|`, null]) {
+      const res = await postResult(env, code, { play });
+      expect(res.status, String(play)).toBe(400);
+      expect(await res.text()).toBe('bad play');
+    }
+    const hand = parseLeagueResult(result({ game: 'hearts', beaten: 5, tied: 1, tables: 8, nsScore: 4, play: 'PPPP|' }));
+    expect(hand.ok && 'play' in hand.value).toBe(false);
   });
 
   it('keeps a member’s latest streak when an older day is backfilled, and takes a new name', async () => {

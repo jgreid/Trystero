@@ -27,8 +27,10 @@ you turn on one of the two Claude switches below. Both are off until you do.
   (`PURGE_AFTER_MS` in `worker/src/MatchRoom.ts`).
 - **A daily friends board.** The name you gave, your result for the day and
   your streak are kept so the board can show them to the people who have its
-  code. Results older than 35 days are dropped (`KEEP_DAYS` in
-  `src/wire/dailyLeague.ts`).
+  code. On the Bridge board the calls and cards you played go with the result,
+  so a friend who has played the same deal can open your play beside theirs;
+  nobody is sent them before playing it. Results older than 35 days are
+  dropped, the plays with them (`KEEP_DAYS` in `src/wire/dailyLeague.ts`).
 - **"How was that hand?"** If you tap a thumb or write a note, it is stored
   with the game, the table's settings and the score, a random id this browser
   made up so two notes from one person can be read together, and the table

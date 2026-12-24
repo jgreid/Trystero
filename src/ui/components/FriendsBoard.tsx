@@ -63,6 +63,8 @@ export interface FriendsBoardProps<R = DailyResult> {
   readonly defaultName: string;
   /** The invite was answered (joined or declined): take it off the address. */
   readonly onInviteDone: () => void;
+  /** Open a friend's play of today's deal beside the reader's own (`you`: the reader's row). Absent: rows are not opened. */
+  readonly onCompare?: (theirs: TodayRow, you: TodayRow | undefined) => void;
 }
 
 type Loaded = LeagueStandings | 'gone' | null | undefined;
@@ -92,7 +94,7 @@ const members = (s: LeagueStandings): string[] =>
   [...new Set([...s.played, ...s.waiting, ...s.week.map((r) => r.name)])].sort((a, b) => a.localeCompare(b));
 
 export function FriendsBoard<R = DailyResult>(props: FriendsBoardProps<R>) {
-  const { base, today, results, streak, invite, version, mode, defaultName, onInviteDone, source, words = BRIDGE_WORDS } = props;
+  const { base, today, results, streak, invite, version, mode, defaultName, onInviteDone, source, words = BRIDGE_WORDS, onCompare } = props;
   const game = source?.game;
   const [boards, setBoards] = useState<JoinedBoard[]>(joinedBoards);
   const [name, setName] = useState(() => boardName(defaultName));
@@ -172,6 +174,7 @@ export function FriendsBoard<R = DailyResult>(props: FriendsBoardProps<R>) {
           s={loaded[b.code]}
           words={words}
           {...(game !== undefined ? { game } : {})}
+          {...(onCompare !== undefined ? { onCompare } : {})}
           onLeave={() => setBoards(forgetBoard(b.code))}
         />
       ))}
@@ -194,7 +197,9 @@ export function FriendsBoard<R = DailyResult>(props: FriendsBoardProps<R>) {
   );
 }
 
-function BoardView({ board, s, words, game, onLeave }: { readonly board: JoinedBoard; readonly s: Loaded; readonly words: BoardWords; readonly game?: LeagueGame; readonly onLeave: () => void }) {
+type OnCompare = NonNullable<FriendsBoardProps['onCompare']>;
+
+function BoardView({ board, s, words, game, onLeave, onCompare }: { readonly board: JoinedBoard; readonly s: Loaded; readonly words: BoardWords; readonly game?: LeagueGame; readonly onLeave: () => void; readonly onCompare?: OnCompare }) {
   const title = s !== undefined && s !== null && s !== 'gone' ? s.name : board.name;
   return (
     <section className="mb-3" aria-label={`Friends board: ${title}`}>
@@ -212,13 +217,16 @@ function BoardView({ board, s, words, game, onLeave }: { readonly board: JoinedB
       {s === undefined && <p className="mt-1 text-sm" style={dim}>Loading the board…</p>}
       {s === null && <p className="mt-1 text-sm" style={dim}>Couldn't reach the board just now. It will catch up next time.</p>}
       {s === 'gone' && <p className="mt-1 text-sm" style={dim}>This board isn't there any more.</p>}
-      {s !== undefined && s !== null && s !== 'gone' && <Standings s={s} words={words} />}
+      {s !== undefined && s !== null && s !== 'gone' && <Standings s={s} words={words} {...(onCompare !== undefined ? { onCompare } : {})} />}
     </section>
   );
 }
 
-function Standings({ s, words }: { readonly s: LeagueStandings; readonly words: BoardWords }) {
+function Standings({ s, words, onCompare }: { readonly s: LeagueStandings; readonly words: BoardWords; readonly onCompare?: OnCompare }) {
   const solo = s.played.length <= 1 && s.week.length <= 1 && s.waiting.length === 0;
+  // A friend's row opens once their browser has sent how they played the board.
+  const opens = (r: TodayRow): boolean => onCompare !== undefined && r.play !== undefined && !r.you;
+  const you = s.today?.find((r) => r.you);
   return (
     <>
       {s.today !== null ? (
@@ -229,7 +237,21 @@ function Standings({ s, words }: { readonly s: LeagueStandings; readonly words: 
           <tbody>
             {s.today.map((r, i) => (
               <tr key={`${r.name}-${i}`} style={r.you ? { color: 'var(--t-gold-bright)' } : undefined}>
-                <td className="pr-2">{r.name}</td>
+                <td className="pr-2">
+                  {opens(r) ? (
+                    <button
+                      type="button"
+                      onClick={() => onCompare?.(r, you)}
+                      aria-label={`Compare your play with ${r.name}’s`}
+                      className="t-hover-text min-h-9 text-left underline"
+                      style={{ color: 'var(--t-gold)' }}
+                    >
+                      {r.name}
+                    </button>
+                  ) : (
+                    r.name
+                  )}
+                </td>
                 <td className="pr-2" style={r.you ? undefined : dim}>
                   {words.today(r)[0]}
                 </td>
@@ -241,6 +263,11 @@ function Standings({ s, words }: { readonly s: LeagueStandings; readonly words: 
       ) : (
         <p className="mt-1 text-sm" style={dim}>
           {s.played.length === 0 ? 'Nobody has played today yet.' : `${nameList(s.played)} played today.`}
+        </p>
+      )}
+      {s.today?.some(opens) && (
+        <p className="mt-1 text-xs" style={fade}>
+          Choose a name to set their play of the board beside yours.
         </p>
       )}
       {/* On a Monday the week is today: one table is enough. */}

@@ -116,6 +116,8 @@ const BUDGETS: readonly Budget[] = [
   { pattern: /^DailyRoute-.*\.js$/, maxKbGz: 1.5, description: 'The door to the daily pages (lazy)' },
   // ~2.6 KB gz when it was added (2026-12-07); loaded only with a lobby Worker.
   { pattern: /^FriendsBoard-.*\.js$/, maxKbGz: 4, description: 'Daily friends boards (lazy)' },
+  // 5.1: a friend's play of the daily board beside yours, fetched when a name on the board is first chosen (1.75).
+  { pattern: /^HandCompare-.*\.js$/, maxKbGz: 2.5, description: 'Daily board post-mortem (lazy)' },
   { pattern: /^ReplayViewer-.*\.js$/, maxKbGz: 4, description: 'Replay viewer (lazy)' },
   { pattern: /^TournamentSummary-.*\.js$/, maxKbGz: 4, description: 'Tournament summary (lazy)' },
   // The Strategist's Bridge card play (PIMC + the double-dummy solver + the

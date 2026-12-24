@@ -11,6 +11,33 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+**The post-mortem: a friend's play of the daily Bridge board, beside yours.** The first thing built from the
+community proposal (a parlor for groups of friends): the same deal gives friends something specific to argue
+about only if they can see how each other played it. The Worker's friends boards keep one more field and must
+deploy with the app. No wire change to the game protocol.
+
+- **Choose a friend's name on the board.** Once you have played today's board, each friend's name on a friends
+  board is a button, and it opens one dialog (`components/HandCompare.tsx`, a lazy chunk): what the board was
+  worth between the two of you in whole IMPs, as at a teams match ("You gained 13 IMPs on Riva"); where the two
+  tables parted, in a sentence each ("Trick 1: you led ♥4 where Riva led ♠Q", "You bid 3NT where Riva passed");
+  the auction (once when both tables bid alike, else each table's); and both tables' tricks side by side, a row
+  a trick, the card led underlined, the winner boxed, and the call and card where the tables part ringed at
+  both. Thirteen tricks at two tables stand on one screen of a 1280 by 800 laptop; a phone reads them one table
+  after the other.
+- **What is kept, and who is sent it.** A Bridge result now carries how the board was bid and played (`play`:
+  the calls, then the cards, about 125 characters; `src/wire/handRecord.ts`), in this browser's stored result
+  (so Settings → Save carries it) and on the board. The board hands a play back only on today's rows, which it
+  has always withheld from anyone who has not played the day's board, so nothing here can spoil a deal. The
+  Worker checks the record's shape and stores it; it never plays it. The browser plays it back through the
+  engine against the day's deal (`replayRecord`, every call and card through `validateMove`) and refuses one
+  that does not fit. Plays are dropped with their results after 35 days.
+- **Older results and older apps.** A result stored before this has no play: that friend's name stays plain,
+  and when it is your own that is missing, their table is shown alone and the dialog says why. The daily hands
+  of Hearts and Spades do not keep a play yet.
+- `docs/PRIVACY.md` and Settings → Save's note say the board is sent how you played; `docs/RUNBOOK.md` has the
+  deploy note. Tests: `tests/wire/handRecord.test.ts`, `tests/ui/handCompare.test.tsx`, and new cases in
+  `tests/worker/dailyLeague.test.ts`, `tests/ui/friendsBoard.test.tsx` and `e2e/daily.spec.ts`.
+
 Claude at the table, behind two switches that are off. The Worker gains two routes and a Durable Object
 (migration `v4`) and must deploy with the app; neither route answers until the deployment is given an
 Anthropic API key. No wire change.

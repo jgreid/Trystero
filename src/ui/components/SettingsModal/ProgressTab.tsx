@@ -243,7 +243,7 @@ export function ProgressTab({ reload = () => window.location.reload() }: { reado
       {/* The short privacy note (4.8); docs/PRIVACY.md is the whole of it. */}
       <Row label="Privacy">
         <p className={`m-0 ${NOTE}`} style={noteStyle}>
-          No account, no ads, no tracking. Your progress lives in this browser. A friends’ table, a daily board, a note you choose to send and a Claude
+          No account, no ads, no tracking. Your progress lives in this browser. A friends’ table, a daily friends board (your result and how you played it), a note you choose to send and a Claude
           switch you turn on send what they need. Nothing else about your play leaves this browser.{' '}
           <a href={`${REPO_URL}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer" style={{ color: 'var(--t-gold-bright)', textDecoration: 'underline' }}>
             The whole note

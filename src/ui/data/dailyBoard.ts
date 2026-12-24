@@ -139,6 +139,8 @@ export interface DailyResult {
   readonly parImps?: number;
   /** The field's tables, N-S results (only when scored against the field). */
   readonly field?: readonly FieldRow[];
+  /** How the board was bid and played (wire/handRecord.ts), kept since 5.1 so a friend's play can be set beside it. */
+  readonly play?: string;
 }
 
 /** The result in the field's words ("1NT by W, 10 tricks"), so the player's line and the other tables' read alike. */

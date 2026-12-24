@@ -1,0 +1,27 @@
+/* The post-mortem (components/HandCompare.tsx): a friend's play of the daily board beside yours.
+   A phone reads it top to bottom: the auctions, then each table's tricks. A wide window sets the
+   auctions in a column of their own beside the two tables' tricks, so thirteen tricks, both
+   tables and the words above them stand on one screen of a laptop (1280 by 800). */
+.t-cmp { display: grid; gap: 14px 32px; margin-top: 12px; }
+.t-cmp table { width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.t-cmp th { font-weight: 400; text-align: center; }
+.t-cmp td { text-align: center; }
+.t-cmp caption { text-align: left; }
+.t-cmp-n { width: 1.6em; }
+.t-cmp td > span { padding: 0 4px; }
+.t-cmp-part { outline: 2px solid var(--t-gold-bright); outline-offset: 1px; border-radius: 2px; }
+.t-cmp-won { border: 1px solid var(--t-gold); border-radius: 2px; }
+.t-cmp-led { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 640px) {
+  .t-cmp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .t-cmp-auctions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+  .t-cmp-auctions > :only-child { grid-column: 1; }
+  .t-cmp-foot { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .t-cmp { grid-template-columns: minmax(0, 0.8fr) repeat(2, minmax(0, 1fr)); }
+  .t-cmp-auctions { grid-column: 1; grid-row: 1; display: block; }
+  .t-cmp > section { grid-row: 1 / span 2; }
+  .t-cmp-foot { grid-column: 1; grid-row: 2; align-self: end; }
+  .t-cmp-auctions > * + * { margin-top: 14px; }
+}
