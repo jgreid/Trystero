@@ -930,6 +930,12 @@ export interface ChallengeProtocol {
   readonly stake: (state: HandState) => number;
   /** How many challenges one seat may make in a hand. */
   readonly perSeat: number;
+  /**
+   * What a challenge wins and loses, in stakes, when it is not one for one
+   * (a test rule: bench/under-the-rose-rules.ts). The def's scoring pays it;
+   * a bot reads it to know how sure it must be.
+   */
+  readonly odds?: { readonly right: number; readonly wrong: number };
 }
 
 /** Has `target`'s bid already been named wrongly as `bid` this hand? */

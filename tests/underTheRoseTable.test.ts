@@ -35,6 +35,7 @@ import type { Card, GameDef, HandState, Move, SeatIndex } from '../src/core/type
 import { challengeOpen, faceDownBack, isCardBack, struckBid } from '../src/core/types.js';
 import { buildDeck } from '../src/modules/deck.js';
 import { underTheRose } from '../src/games/index.js';
+import { underTheRoseWith } from '../src/games/underTheRose.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { BOTS } from '../src/bots/index.js';
 import { actorOf } from '../src/sim/runner.js';
@@ -409,6 +410,54 @@ describe('Under the Rose: the Expert bluffs where it is cheap', () => {
     // About one hand in five (lab/bot-experiments.md, rose-cheap-bluff): never none, never the rule.
     expect(odd).toBeGreaterThan(deals * 0.05);
     expect(odd).toBeLessThan(deals * 0.4);
+  });
+});
+
+describe('Under the Rose: test rules (the bench alone)', () => {
+  it('plays the same game with other numbers, and tells a bot the odds it calls at', () => {
+    const d = underTheRoseWith({ wrong: 2, hand: 9, made: 5, aTrick: 2, firstCall: 3, calls: 2, stake: () => 3 });
+    expect(d.handSize({ seatCount: 4 } as never)).toBe(9);
+    expect(d.bidding?.payoff(3, 3)).toBe(11);
+    expect(d.bidding?.payoff(2, 3)).toBe(0);
+    expect(d.challenge?.perSeat).toBe(2);
+    expect(d.challenge?.odds).toEqual({ right: 1, wrong: 2 });
+    let s = bidAll(deal(6, d), [1, 2, 3, 0], d);
+    s = playTricks(s, 1, d);
+    expect(challengeOpen(d, s, leader(s))).toBeNull();
+    s = playTricks(s, 2, d);
+    const by = leader(s);
+    expect(challengeOpen(d, s, by)?.stake).toBe(3);
+    const target = other(s, by);
+    const truth = s.bids[target] as number;
+    s = applyMove(d, s, { kind: 'challenge', seat: by, target, bid: (truth + 1) % 8 });
+    s = playTricks(s, 9, d);
+    if (s.phase.kind !== 'scoring') throw new Error('hand did not finish');
+    const rows = s.phase.result.breakdown as readonly { calling: number; called: number }[];
+    expect(rows[by]!.calling).toBe(-6);
+    expect(rows[target]!.called).toBe(6);
+    // The game at the table carries no odds: one stake either way.
+    expect(def.challenge?.odds).toBeUndefined();
+    expect(underTheRoseWith({}).challenge?.odds).toBeUndefined();
+  });
+
+  it('a bot waits to be surer when a wrong call costs more', () => {
+    // Over the same hands, the Standard bot calls no more often at one to three against than at evens.
+    const count = (d: GameDef): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        let s = dealHand(d, makeMatch(d), mulberry32(seed));
+        const rng = mulberry32(seed);
+        while (s.phase.kind !== 'scoring') {
+          const { seat } = actorOf(s);
+          s = applyMove(d, s, chooseMoveForPhase(BOTS.tactician, { state: s, def: d, seat, rng })!);
+        }
+        n += s.challenges?.length ?? 0;
+      }
+      return n;
+    };
+    const evens = count(underTheRoseWith({}));
+    expect(evens).toBeGreaterThan(0);
+    expect(count(underTheRoseWith({ wrong: 3 }))).toBeLessThan(evens);
   });
 });
 
