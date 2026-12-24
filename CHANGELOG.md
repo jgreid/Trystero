@@ -11,6 +11,29 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Rule experiments** (`npm run experiment -- <spec>`, `src/sim/experiment.ts`,
+  `bin/experiment.ts`): one shared way to ask whether a rule change changes
+  the game, in place of a bench file per question. A spec
+  (`bench/experiments/`) names the hunch, the variants (each a whole
+  `GameDef`), the tables, the things to count in a finished hand and what the
+  hunch hopes to see. Variants play the same deals with the same random
+  streams and are compared deal by deal on two seeds, across every core; a
+  rate is the ratio of the sums with a ratio's interval. Why the rest: bots
+  tuned for the shipped rules can make a rule look like something it is not
+  (a doubled stake at Under the Rose was called exactly as the shipped one),
+  so the report says on what share of deals the bots played a variant card
+  for card as before, lets the habits a spec offers settle under each rule
+  (a lone seat tries each against the table, the Arena's pairing; the table
+  takes up what gains; regret is reported; two starts on request) and counts
+  again at the settled table, and ends each variant as supported,
+  contradicted or "the bots cannot say: try it with people". A table is
+  settled only among the habits offered, and the report says that too.
+  `--log` appends to `lab/rule-experiments.md`. Two specs: Euchre's
+  "dealer's partner can't order up" and Black Maria's moon.
+  Tests: `tests/experiment.test.ts` (exact zero for an unchanged variant,
+  the Euchre edge on both seeds, results independent of how work is cut,
+  ratio counts, settling from one start and from two, the two-seed rule).
+
 - **Under the Rose: one card of your choice face down** (wire v20; the Worker
   deploys with the app). Before the bidding each player looks at their own
   seven cards and turns one face down; only then are the other six of every

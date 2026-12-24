@@ -15,8 +15,9 @@ Where things are written down (keep it to these; a fact lives in one place):
   else); `docs/RUNBOOK.md` — operating a deployment; `docs/QUICKSTART_WINDOWS.md`.
 - `docs/PRIVACY.md` — what the app keeps and what reaches a server, for players;
   Settings → Save carries its short form. Change both when what is stored or sent changes.
-- `lab/` — Playtest Lab baselines and `lab/bot-experiments.md`, the append-only
-  log of bot ideas tried, kept and reverted.
+- `lab/` — Playtest Lab baselines, `lab/bot-experiments.md`, the append-only
+  log of bot ideas tried, kept and reverted, and `lab/rule-experiments.md`,
+  the same for rule ideas (`npm run experiment -- <spec> --log "note"`).
 - `docs/DESIGN_ETHOS.md` — what the table must say and the rules for laying
   it out (Tufte, Bauhaus, Pynchon); the table looks (Settings → Visual).
 - `docs/N_SEAT_PLAN.md` — the plan for seats that drop out and N-seat tables: shipped
@@ -62,6 +63,9 @@ npm run arena -- hearts --candidate=forecaster --baseline=tactician
                            # Bot Arena: duplicate A/B, keep / revert / no-difference (exit 1 = revert);
                            # --baseline-ref=main A/Bs a bot against itself at another commit;
                            # --log "note" appends to lab/bot-experiments.md (append-only)
+npm run experiment -- euchre-dealers-partner
+                           # rule experiment (a spec in bench/experiments/): variants on the same deals,
+                           # two seeds, did the bots notice, habits settled, a verdict; --quick, --log "note"
 npm run play -- new hearts  # text seat: play one seat in plain text, one decision per command
                            # (`npm run play -- 3`, `-- qs`, `-- next`); --bots=strategist --explain
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json
@@ -146,7 +150,9 @@ B6 ran the wrong AI for weeks and invalidated every number taken under it).
   `lab/bot-experiments.md`, kept or reverted. Check the log first: an idea
   recorded there as failed is not retried without a new reason.
 - Rule or game change: `npm run lab -- <game>` before and after (or two
-  `GameDef`s through `runLab` + `compareReports`); a metric that moves on
+  `GameDef`s through `runLab` + `compareReports`); for "which rule is
+  better?", a spec under `bench/experiments/` and `npm run experiment`, not
+  a new bench file, and `--log` it to `lab/rule-experiments.md`; a metric that moves on
   purpose re-records `lab/baselines` with `--write-baseline` and says why.
 - To see a game as a player does: `npm run play -- new <game>` and play a few
   hands; the Lab measures, the text seat shows what the numbers feel like.

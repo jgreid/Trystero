@@ -75,7 +75,9 @@ rules in Settings, and the Rules tab gives the game's history and sources.
   cards from the same chair; your friends board keeps a table for each.
 - **Tools for designing games:** the [Playtest Lab](#playtest-lab) measures
   skill, luck, seat advantage and how many decisions matter; the
-  [Bot Arena](#bot-arena) says whether a bot change helped; the
+  [Bot Arena](#bot-arena) says whether a bot change helped; a
+  [rule experiment](#rule-experiments) says whether a rule change did, and
+  whether the answer is the rule's or the bots'; the
   [text seat](#text-seat) plays any game from a terminal.
 
 ## Quick start
@@ -98,7 +100,7 @@ to run it locally. On Windows, start with
 - [`docs/TESTING.md`](./docs/TESTING.md): the tester kit. [`docs/RUNBOOK.md`](./docs/RUNBOOK.md): operating a deployment.
 - [`docs/PRIVACY.md`](./docs/PRIVACY.md): what the app keeps and what reaches a server, in plain words.
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`CLAUDE.md`](./CLAUDE.md): how to work in the repository and the conventions that matter.
-- [`lab/`](./lab/): Playtest Lab baselines and the log of bot experiments, kept and reverted.
+- [`lab/`](./lab/): Playtest Lab baselines and the logs of bot and rule experiments, kept and reverted.
 - [`docs/history/`](./docs/history/): finished plans and audits, for why something is the way it is.
 - "The Stage 1 artifact" in comments is the single-file React prototype (five games) the project grew from. It left the tree in 3.5.0: `git show v3.4.0:artifact/trystero.jsx`.
 
@@ -160,6 +162,8 @@ src/
 │                         dead and consequential decisions, match shape) + report comparison
 │   ├── arena.ts        — the Bot Arena: duplicate-format A/B of a candidate bot vs a baseline,
 │                         sequential stop, keep / revert / no-difference verdict
+│   ├── experiment.ts   — the rule experiment: variants of a GameDef on the same deals, per-game counts,
+│                         two seeds, "did the bots notice", habits settled under each rule, a verdict
 │   └── textSeat.ts     — the text seat: one seat of any game in plain text (the wire's player view),
 │                         one decision per call, bot narration and the Strategist's search shares
 ├── games/              — one declarative GameDef per game (40–170 lines each)
@@ -484,6 +488,42 @@ temporary `git worktree`), so `--candidate=tactician --baseline-ref=main` is
 the A/B for a change to the Tactician. `--log "<note>"` appends the verdict to
 `lab/bot-experiments.md`, the append-only log of bot ideas tried, kept and
 reverted, so a dead end is never retried blind.
+
+## Rule experiments
+
+`npm run experiment -- <spec>` answers "does this rule change the game?"
+(`src/sim/experiment.ts`, `bin/experiment.ts`). A spec
+(`bench/experiments/*.ts`) is a hunch in a sentence, the variants (each a
+whole `GameDef`; the first is the game as shipped), the tables that play them,
+the things to count in a finished hand, and what the hunch hopes to see. Every
+variant is played on the **same deals** with the same random streams and
+compared deal by deal, on **two seeds**: a difference counts only when the
+pooled interval clears three standard errors and both seeds point the same
+way. It runs on every core.
+
+Bots tuned for the shipped rules can make a rule look like something it is
+not, so the report carries three checks on its own answer:
+
+- **Did the bots notice?** The share of deals a table played card for card as
+  under the shipped rules. At 98 % or more the row is the rule's arithmetic on
+  unchanged play, and the report says so.
+- **Were the bots settled?** A spec can offer the habits a seat might change
+  (`settle.styles`: a bluffing rate, a nerve, a threshold). Under each rule a
+  lone seat tries each habit against a table of the current one, on the same
+  deals and chair with and without the change; while one gains, the table
+  takes it up. The counts are taken again at the settled table, with the
+  regret left there, and a finding that changes once the bots settle is
+  listed as depending on the bots. `settle.starts` begins the search from two
+  habits and says whether they met.
+- **A verdict.** Against the hopes stated beforehand, each variant ends as
+  *the bots support it*, *the bots speak against it* or *the bots cannot say:
+  try it with people*.
+
+What it cannot see: a table is settled only among the habits it was offered,
+and a rule that rewards a play no bot here knows (hiding a card to mislead,
+say) is misjudged however many deals are played. The report names the players
+behind every row for that reason. `--log "<note>"` appends the report to
+`lab/rule-experiments.md`, the append-only log of rule ideas tried.
 
 ## Text seat
 
