@@ -251,3 +251,134 @@ cards, follow suit), and a third change the player's own score.
 What no bench can say is whether being called feels fair. Calls are frequent
 and usually right; that is the thing to watch at the table.
 
+## Does the call earn its keep? And a penalty suit (2026-12-24)
+
+Jeff asked whether the bid guessing earns its keep, whether the game is too
+simple, and whether a random penalty suit would help ("the player who takes
+the most cards of that suit loses points"). `bench/under-the-rose-thorn.ts`
+plays the same deals as five games with the paper tests' search player in
+every chair. Nothing at the table changed. 600 deals a game, each played
+twice with different random numbers; four seats; ± and brackets are 95 %.
+The thorn is one of the three suits that is not trump; most cards of it taken
+costs 5 (every seat tied for most pays).
+
+| Game | Bids made | Spread of scores in a hand | Calls a hand (at trick) | Calls right | The extra rule changed the hand's winner | Same winner both times |
+|---|---|---|---|---|---|---|
+| As it ships | 62 % [60, 64] | 15.0 ± 0.5 | 2.89 (3.5) | 81 % [79, 83] | 51 % [47, 55] | 44 % [40, 48] |
+| No call | 76 % [75, 78] | 9.1 ± 0.4 | none | | | 74 % [70, 77] |
+| Thorn, no call | 75 % [73, 77] | 10.3 ± 0.5 | none | | 54 % [49, 57] | 61 % [57, 65] |
+| Call and thorn | 62 % [60, 64] | 15.8 ± 0.5 | 2.90 | 80 % [78, 82] | 58 % [54, 62] | 40 % [36, 43] |
+| One call a table | 62 % [60, 64] | 15.4 ± 0.4 | 1.00 (2.0) | 76 % [72, 79] | 55 % [51, 59] | 44 % [40, 47] |
+
+- **Without the call the deal plays the hand.** Three bids in four are made
+  and the same seat wins three replays in four. The call is what makes the
+  game a contest: with it the same seat wins 44 % of replays.
+- **But the call is a collection more than a guess.** It is made 2.9 times a
+  hand of a possible 4 and is right four times in five. Making a wrong call
+  dearer does not change its nature (`bench/under-the-rose-price.ts`, 800
+  deals, table straying 40 %): at two stakes for a wrong call 2.3 calls a
+  hand, right 86 % [84, 87]; at three, 2.0 a hand, right 89 % [87, 90].
+  One call for the whole table is taken at the first chance every hand (the
+  lead to trick 2, right 76 %), which turns the first trick into the prize.
+  The bid is simply too easy to read, and too early.
+- **The thorn is a real rule but a mild one.** `--skill`, 1,200 deals: a seat
+  that counts the penalty pays it 21 % [19, 23] of the time against 30 %
+  [29, 32] for seats that do not, and makes its bid just as often (76 %
+  both), for 7.75 ± 0.30 a hand against 7.38 ± 0.18. The seat that pays was
+  dealt the most thorn cards only 33 % [31, 36] of the time, so it is played
+  for, not dealt. It gives a seat whose bid is lost something to do, but
+  that is only 7 % of choices. It does not stand in for the call (same
+  winner 61 % of replays against 44 %), and beside the call it changes
+  nothing about the call (still right 80 %). At a penalty of 10 (400
+  deals): thorn alone, spread 14.4 ± 0.6 and the same winner 61 %.
+- Limits: the rule player inside the play-outs knows nothing of the thorn, so
+  these seats avoid it less well than a tuned bot would; callers use one
+  fixed threshold; no human has been measured, and a human reads a bid far
+  less surely than this reader does.
+
+Reading: keep the call, do not add the thorn as it stands, and work on the
+bidder's side: the bid needs a way to be harder to read, not the call a
+higher price.
+
+## A card under the rose: one face-down card each (2026-12-24)
+
+The follow-up to the reading above, on the bidder's side: each seat holds one
+card face down, drawn at random from its seven, until it plays it. Same bench
+(`--only=hidden,hiddenhonest,hiddenthorn`), 500 deals a game, each played
+twice. The reader keeps four guesses at the deal (every face-down card stood
+in for by a card nobody can see), follows each sealed bid in all four, and
+the table believes the average.
+
+| Game | Bids made | Calls a hand (at trick) | Calls right | Same winner both times |
+|---|---|---|---|---|
+| As it ships (600 deals) | 62 % [60, 64] | 2.89 (3.5) | 81 % [79, 83] | 44 % [40, 48] |
+| Face-down card, table strays 40 % | 64 % [62, 66] | 1.73 (3.6) | 65 % [62, 68] | 44 % [39, 48] |
+| Face-down card, honest bids | 75 % [73, 77] | 1.71 (3.1) | 69 % [66, 72] | 58 % [54, 62] |
+| Face-down card and thorn, strays 40 % | 63 % [61, 65] | 1.74 (3.6) | 65 % [62, 69] | 40 % [36, 44] |
+
+- **One face-down card turns the call into a guess.** Calls fall from 2.9 to
+  1.7 a hand and are right two times in three, not four in five, and the
+  hand is no more decided by the deal than before.
+- **It hides an honest bid nearly as well as an odd one** (69 % against 65 %),
+  so a player no longer has to seal a bid they will probably miss to stay
+  out of sight: honest tables make 75 % of their bids.
+- **The thorn still adds little.** Beside the face-down card the call is read
+  just as often, and the same seat wins 40 % of replays against 44 %, which
+  the intervals do not separate.
+- Limits, on top of those above: four guesses, averaged without asking which
+  guess the play fits best, is a weaker reader than a careful one, so the
+  true figure for calls right is somewhat higher; the seats bid and play on
+  the true deal; whether straying still pays under a face-down card was not
+  asked; the face-down card is random, not chosen.
+
+
+## The mix of hidden cards and hidden bids (2026-12-24)
+
+Jeff's question: is a mixture of hidden cards and hidden bids the key, and
+his answer to what the fun is: catching someone's bluff. So the measure is
+the catch, not how seldom a call is right. Same bench, mixes by name
+(`--only=h1,h2c,h1a,…`: `h<cards face down>` then `c` chosen by the seat,
+`r` a wrong call turns up one of the caller's cards, `t` a right call turns
+up the cards of the seat caught, `a` each seat says low (0 or 1) or high,
+`n` natural bids only), with `--counter`: one seat in turn calls from the
+cards alone (the belief before any play), the rest read the play. From here
+the seats bid and play on what they can see (each guess at the deal with
+their own cards put right), which the table above did not. 300 deals a mix,
+each played twice; the table strays 40 % of the time.
+
+| Mix | Bids made | Calls a hand | Calls right | Plain bid caught | Odd bid caught | Hand score, odd / plain | From calls a hand: reader / counter |
+|---|---|---|---|---|---|---|---|
+| As it ships | 63 % [60, 66] | 3.00 | 76 % [73, 78] | 68 % [64, 71] | 41 % [36, 45] | 8.14 ± 0.64 / 6.83 ± 0.49 | +0.35 ± 0.34 / −1.05 ± 0.59 |
+| 1 card, dealt (`h1`) | 58 % [55, 61] | 1.73 | 67 % [63, 71] | 32 % [29, 36] | 23 % [20, 27] | 6.10 ± 0.67 / 7.06 ± 0.46 | +0.21 ± 0.27 / −0.63 ± 0.40 |
+| 1 card, chosen (`h1c`) | 63 % [60, 66] | 1.91 | 74 % [70, 78] | 39 % [36, 43] | 30 % [26, 34] | 7.58 ± 0.62 / 7.20 ± 0.48 | +0.31 ± 0.28 / −0.92 ± 0.42 |
+| 2 cards, dealt (`h2`) | 52 % [49, 55] | 1.35 | 61 % [57, 66] | 23 % [20, 26] | 16 % [13, 20] | 5.43 ± 0.61 / 6.29 ± 0.45 | +0.09 ± 0.23 / −0.26 ± 0.35 |
+| 2 cards, chosen (`h2c`) | 54 % [51, 57] | 1.47 | 65 % [61, 69] | 27 % [24, 30] | 19 % [15, 23] | 5.82 ± 0.66 / 6.43 ± 0.45 | +0.13 ± 0.25 / −0.40 ± 0.37 |
+| 3 cards, dealt (`h3`) | 50 % [47, 52] | 1.11 | 58 % [52, 63] | 17 % [14, 19] | 15 % [12, 19] | 5.18 ± 0.62 / 6.00 ± 0.46 | +0.11 ± 0.22 / −0.34 ± 0.32 |
+| 1 card, low or high said (`h1a`) | 57 % [54, 59] | 2.58 | 77 % [74, 79] | 54 % [50, 58] | 41 % [37, 46] | 6.44 ± 0.68 / 6.65 ± 0.49 | +0.25 ± 0.31 / −0.75 ± 0.50 |
+| 2 cards, low or high said (`h2a`) | 52 % [49, 54] | 2.52 | 73 % [70, 76] | 49 % [45, 52] | 41 % [37, 46] | 5.71 ± 0.68 / 6.06 ± 0.50 | +0.12 ± 0.30 / −0.35 ± 0.53 |
+| No card, low or high said (`h0a`) | 65 % [62, 68] | 3.01 | 83 % [81, 86] | 70 % [66, 73] | 52 % [47, 56] | 7.47 ± 0.64 / 7.67 ± 0.49 | +0.10 ± 0.29 / −0.31 ± 0.50 |
+
+- **As it ships, the plain bid is taxed and the bluff pays.** A plain bid is
+  caught two hands in three; an odd one two in five, and it scores more.
+- **A dealt face-down card ends the tax and the bluff with it.** Plain bids
+  are caught one hand in three, but an odd bid now scores a point less than
+  a plain one, so an informed table would stop sealing them: nothing left
+  to catch. The reader's lead over the card counter falls from 1.4 to 0.8.
+- **More cards face down is worse on every count**: bids made fall to a
+  half, one bluff in six is caught, and reading the play is worth a third
+  of a point a hand over counting cards.
+- **A card the seat chooses** (here always its strongest, and the table
+  knows the habit) keeps bids as makeable as today, catches a plain bid 39 %
+  and an odd one 30 % of the time, leaves the odd bid paying about what the
+  plain one does, and keeps the reader 1.2 a hand ahead of the counter.
+- **Low or high said aloud** catches the most bluffs but brings the tax on
+  plain bids half-way back, with half as many calls again.
+- **Cards turned up by a call** (`h1r`, `h1t`, `h1rt`, `h2t`) left every
+  figure where it was: these callers do not weigh what a card shown costs.
+- Limits: a seat that chooses hides its strongest card every time, where a
+  player would vary it (the variation is the bluff, and is not modelled);
+  the stray rate is fixed at 40 %, not solved for each mix; callers use one
+  threshold; four guesses at the deal; 300 deals, so differences under about
+  six points of a rate or 0.8 of a hand score are not separated.
+
+Reading: one card each, chosen by its owner before the bidding.

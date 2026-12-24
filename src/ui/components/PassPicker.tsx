@@ -92,6 +92,8 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
     setSelected([]);
   };
   const discarding = direction === 'discard' && def.passing?.bidOf !== undefined;
+  // Under the Rose: the card stays in the hand, face down to the others.
+  const hiding = direction === 'hide';
   const bid = discarding ? def.passing!.bidOf!(chosen) : null;
   const trump = state.trump.suit;
 
@@ -117,7 +119,9 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
           letterSpacing: '0.08em',
         }}
       >
-        {discarding
+        {hiding
+          ? `Turn one card face down · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
+          : discarding
           ? `Bid: lay ${passSize} aside · ${trump ? `${SUIT_SYM[trump]} trump` : 'no trump'}`
           : <>{/* Ledger's north arrow: the needle points at the seat the cards go to (looks.css). */}<span className="t-north hidden" data-d={direction} aria-hidden="true" />Pass {passSize} {direction === 'none' ? '(hold this hand)' : `→ ${directionLabel(direction)} (${receiverName})`}</>}
       </div>
@@ -154,14 +158,14 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
             letterSpacing: '0.08em',
           }}
         >
-          {seat0Committed ? 'Waiting…' : discarding ? 'Bid' : 'Commit'}
+          {seat0Committed ? 'Waiting…' : hiding ? 'Turn it down' : discarding ? 'Bid' : 'Commit'}
         </button>
       </div>
   );
   return (
     <div
       role="group"
-      aria-label={discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
+      aria-label={hiding ? 'Turn one card face down' : discarding ? `Bid with ${passSize} cards` : `Pass ${passSize} cards`}
       data-laid={(laid && felt === null) || undefined}
       data-staged={felt !== null || undefined}
       className="t-pass flex flex-col items-center gap-3 rounded-xl border px-1 py-3 sm:px-4"
@@ -206,7 +210,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
                 picked={isSelected}
                 // The choice made, the rest stand back: which three go is plain at a glance.
                 dimmed={!laid && !isSelected && selected.length === passSize}
-                verb={discarding ? 'Bid with' : 'Pass'}
+                verb={hiding ? 'Turn down' : discarding ? 'Bid with' : 'Pass'}
                 onClick={toggle}
               />
             ),
@@ -214,7 +218,7 @@ export function PassPicker({ def, state, onCommit, receiverName, viewerSeat = 0 
         })}
       </div>
       {felt === null && go}
-      {felt !== null && createPortal(<div role="group" aria-label={discarding ? 'Cards you bid with' : 'Cards to pass'} data-laid className="t-pass t-pass-stage">{top}{go}</div>, felt)}
+      {felt !== null && createPortal(<div role="group" aria-label={hiding ? 'The card you turn down' : discarding ? 'Cards you bid with' : 'Cards to pass'} data-laid className="t-pass t-pass-stage">{top}{go}</div>, felt)}
     </div>
   );
 }
@@ -252,6 +256,8 @@ function directionLabel(d: PassDirection): string {
       return 'hold';
     case 'discard':
       return 'bid';
+    case 'hide':
+      return 'face down';
   }
 }
 

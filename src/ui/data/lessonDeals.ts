@@ -35,7 +35,7 @@ export const LESSON_DEALS: Readonly<Record<GameId, { readonly deal: number; read
   rook: { deal: 55959660 },
   skat: { deal: 2580915106 },
   mutedHorn: { deal: 1 },
-  underTheRose: { deal: 2725247265 },
+  underTheRose: { deal: 40465628 },
 };
 
 /** `settings` with a lesson started for `game`: the table at the Beginner level, the coach on for the lesson's hands. */

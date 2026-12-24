@@ -55,6 +55,8 @@ export interface PlayingCardProps {
   /** The guided hand: the card the coach would play. Ruled thick and raised a little, short of a picked card. */
   readonly suggested?: boolean;
   readonly dimmed?: boolean;
+  /** A card of the player's own that the others cannot see (Under the Rose): a band across its foot says so. */
+  readonly secret?: boolean;
   readonly size?: CardSize;
   /**
    * What a tap does, for the accessible name ("Play 7♣"). A picker that only
@@ -73,6 +75,7 @@ export function PlayingCard({
   pressed,
   suggested = false,
   dimmed = false,
+  secret = false,
   size = 'md',
   verb = 'Play',
 }: PlayingCardProps) {
@@ -215,9 +218,10 @@ export function PlayingCard({
       // A card that may not be played is set back; on a light table (New York, Paris by day) a stylesheet greys its face
       // and keeps the ink (looks.css, parlor.css), since at this strength it vanished into the paper.
       data-dimmed={dimmed || undefined}
+      data-secret={secret || undefined}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? (isHorn ? `${verb} Horn ${cornerLabel}` : `${verb} ${name ?? `${cornerLabel}${centerSym}`}`) : undefined}
+      aria-label={interactive ? (isHorn ? `${verb} Horn ${cornerLabel}` : `${verb} ${name ?? `${cornerLabel}${centerSym}`}${secret ? ', face down to the others' : ''}`) : undefined}
       aria-disabled={disabled || undefined}
       aria-pressed={interactive && (pressed ?? picked) !== undefined ? (pressed ?? picked) : undefined}
       onClick={handleClick}

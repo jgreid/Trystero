@@ -23,7 +23,7 @@
 // instead of freezing the table.
 
 import type { BiddingAgreements, Call, Card, GameDef, HandState, Move, Premium, PRNG, SeatIndex, TrumpCall } from './types.js';
-import { auctionPairs, challengeOpen, fallbackBid, mapSeats, maySignal, teamOf } from './types.js';
+import { auctionPairs, challengeOpen, faceDownBack, fallbackBid, mapSeats, maySignal, teamOf } from './types.js';
 import { applyMove } from './engine.js';
 import { protocolLegalCalls } from '../modules/auction.js';
 import { fallbackTrumpCall } from '../modules/trumpSelection.js';
@@ -65,16 +65,25 @@ export interface MoveChooser {
  * copy. Drivers that hold the whole hand (the local table, the Lab, the text
  * seat) hand a bot this, so no bot can read a sealed bid even by mistake; a
  * state rebuilt from a wire view is blank there already. The same hand back
- * when no bid is sealed.
+ * when no bid is sealed. A hand with face-down cards (`HandState.faceDown`)
+ * is masked the same way: every other seat's is a card back.
  */
 export function sealedFor(state: HandState, seat: SeatIndex): HandState {
   const hidden = state.hiddenBids;
-  if (!hidden) return state;
-  const mask = (bids: HandState['bids']): HandState['bids'] => mapSeats(bids, (b, s) => (s !== seat && hidden[s] ? null : b));
+  const down = state.faceDown;
+  if (!hidden && !down) return state;
+  const mask = (bids: HandState['bids']): HandState['bids'] => mapSeats(bids, (b, s) => (s !== seat && hidden?.[s] ? null : b));
   return {
     ...state,
-    bids: mask(state.bids),
-    ...(state.phase.kind === 'bidding' ? { phase: { ...state.phase, bids: mask(state.phase.bids) } } : {}),
+    ...(hidden ? { bids: mask(state.bids) } : {}),
+    ...(hidden && state.phase.kind === 'bidding' ? { phase: { ...state.phase, bids: mask(state.phase.bids) } } : {}),
+    // Another seat's face-down card is a card back, in its hand and by name.
+    ...(down
+      ? {
+          hands: mapSeats(state.hands, (h, s) => (s === seat || down[s] === null ? h : h.map((c) => (c.id === down[s] ? faceDownBack(s) : c)))),
+          faceDown: mapSeats(down, (id, s) => (s === seat || id === null ? id : faceDownBack(s).id)),
+        }
+      : {}),
   };
 }
 
@@ -130,7 +139,7 @@ export function randomLegalCall({ state, def, seat, rng }: MoveContext): Call {
  */
 export function chooseMoveForPhase(bot: MoveChooser, given: MoveContext): Move | null {
   // Sealed bids stay sealed from the bots, whoever drives them.
-  const ctx: MoveContext = given.state.hiddenBids ? { ...given, state: sealedFor(given.state, given.seat) } : given;
+  const ctx: MoveContext = given.state.hiddenBids || given.state.faceDown ? { ...given, state: sealedFor(given.state, given.seat) } : given;
   const { state, def, seat } = ctx;
   switch (state.phase.kind) {
     case 'bidding': {

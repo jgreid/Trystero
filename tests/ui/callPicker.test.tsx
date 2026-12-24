@@ -15,6 +15,11 @@ const NAMES = ['You', 'Oedipa', 'Mucho', 'Metzger'];
 /** A hand with one trick played: the seat returned is on lead to the second. */
 function atSecondTrick(seed: number): { hand: HandState; leader: SeatIndex } {
   let s = dealHand(def, makeMatch(def), mulberry32(seed));
+  // Each seat turns its first card face down.
+  while (s.phase.kind === 'passing') {
+    const seat = s.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
+    s = applyMove(def, s, { kind: 'passSelect', seat, cards: [s.hands[seat][0]!] });
+  }
   while (s.phase.kind === 'bidding') s = applyMove(def, s, { kind: 'bid', seat: s.phase.bidder, bid: 1 });
   while (s.phase.kind === 'playing' && s.completedTricks.length < 1) {
     const seat = s.phase.currentPlayer;
