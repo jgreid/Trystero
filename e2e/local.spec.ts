@@ -13,6 +13,7 @@
 // 1.4 s trick hold), which is what the per-test timeouts are sized for.
 
 import { expect, test, type Page } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 type Seat = 'human' | 'random' | 'novice' | 'tactician';
 
@@ -46,9 +47,8 @@ async function startLocal(page: Page, setup: LocalSetup = {}): Promise<void> {
 
   const welcome = page.getByRole('dialog');
   await expect(welcome).toBeVisible({ timeout: 10_000 });
-  // A game off the front page is behind the back room's door (4.7); the door is shut on a fresh profile.
-  const door = welcome.getByRole('button', { name: /^The back room ·/ });
-  if (setup.tile && (await door.count()) > 0) await door.click();
+  // A game off the front page (Whist, since 5.2) is behind the back room's door; the door is shut on a fresh profile.
+  await openBackRoom(page);
   await welcome.getByRole('button', { name: setup.tile ?? /whist/i }).first().click();
   // Bots play under the splash, so the CTA may already read "Restart Whist".
   await page.getByRole('button', { name: /^(begin|restart\b.*)$/i }).click();

@@ -3,7 +3,8 @@
 // is the orchestrator (which stage is showing, propagation of callbacks).
 
 import { lazy, Suspense, useEffect, useState } from 'react';
-import type { GameId } from '../data/gameCatalog.js';
+import { openingVariant, type GameId } from '../data/gameCatalog.js';
+import { ownRecord } from '../data/rivals.js';
 import type { StagePlace } from '../data/persistence.js';
 import { PickerStage } from './WelcomeModal/PickerStage.js';
 import type { FriendCount } from './WelcomeModal/PlayOnline.js';
@@ -132,7 +133,8 @@ export function WelcomeModal({
   return (
     <PickerStage
       onSelect={(id) => {
-        setSelected(id);
+        // Bridge opens on the scoring this player last used, and against a field for someone new to it.
+        setSelected(openingVariant(id, currentGameId, (g) => { const r = ownRecord(g); return r.wins + r.losses + r.ties > 0; }));
         setStage('intro');
       }}
       {...(onClose ? { onClose } : {})}

@@ -10,6 +10,7 @@
 // begins with an empty origin store.
 
 import { expect, test } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 test('selected game id persists across reload', async ({ page }) => {
   await page.goto('/');
@@ -44,6 +45,7 @@ test('selected game id persists across reload', async ({ page }) => {
 test('localStorage carries the trystero:v1 key after starting a match', async ({ page }) => {
   await page.goto('/');
 
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
@@ -68,6 +70,7 @@ test('localStorage carries the trystero:v1 key after starting a match', async ({
 // never seen the site (a second context: a new phone).
 test('progress saved as a file comes back in a browser that has never seen the site', async ({ page, browser }) => {
   await page.goto('/');
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   await expect(page.getByLabel(/Your hand: \d+ cards?/)).toBeVisible({ timeout: 10_000 });
