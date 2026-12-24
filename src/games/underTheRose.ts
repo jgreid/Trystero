@@ -53,8 +53,10 @@ export interface RoseRules {
   /** Stakes a right call wins from the seat called, and a wrong one loses to it. */
   readonly right: number;
   readonly wrong: number;
+  /** Points more for a bid that is made and was never named right: a secret kept to the end. */
+  readonly kept: number;
 }
-export const ROSE_RULES: RoseRules = { hand: ROSE_HAND, made: ROSE_MADE, aTrick: 1, firstCall: 2, calls: 1, stake: (left) => left, right: 1, wrong: 1 };
+export const ROSE_RULES: RoseRules = { hand: ROSE_HAND, made: ROSE_MADE, aTrick: 1, firstCall: 2, calls: 1, stake: (left) => left, right: 1, wrong: 1, kept: 0 };
 
 const biddingAt = (n: number, r: RoseRules): BiddingProtocol => ({
   firstBidder: ({ dealer }) => (((dealer + 1) % n) as SeatIndex),
@@ -85,11 +87,13 @@ const scoringAt =
     const tricks = state.hands.map(() => 0);
     for (const t of state.completedTricks) tricks[t.winner]!++;
     const { calling, called } = rosePoints(state, r);
-    const score = (bid: number, took: number): number => (r === ROSE_RULES ? roseScore(bid, took) : bid === took ? r.made + r.aTrick * took : 0);
+    const caught = (s: number): boolean => (state.challenges ?? []).some((c) => c.target === s && c.right);
+    const score = (bid: number, took: number, s: number): number =>
+      r === ROSE_RULES ? roseScore(bid, took) : bid === took ? r.made + r.aTrick * took + (caught(s) ? 0 : r.kept) : 0;
     const N = state.hands.length;
     const scores = fillSeats(N, (s) => {
       const bid = state.bids[s];
-      return seats.includes(s) && bid !== null ? score(bid, tricks[s]!) + calling[s]! + called[s]! : 0;
+      return seats.includes(s) && bid !== null ? score(bid, tricks[s]!, s) + calling[s]! + called[s]! : 0;
     });
     const breakdown = fillSeats(N, (s): Record<string, unknown> => {
       const bid = state.bids[s];
@@ -98,7 +102,7 @@ const scoringAt =
         bid,
         tricks: tricks[s]!,
         made: bid === tricks[s],
-        bidPoints: score(bid, tricks[s]!),
+        bidPoints: score(bid, tricks[s]!, s),
         calling: calling[s]!,
         called: called[s]!,
       };

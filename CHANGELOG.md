@@ -11,6 +11,33 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Under the Rose: the Expert bluffs a hand in three.** It seals an odd bid
+  wherever that gives up under three points of the hand's expected score
+  (was one): about one hand in three, where it was one in five. Why: the
+  simulations below put the rate where bluffing stops paying near 40 % of
+  bids, and at the old rate a bluff was caught about once a match, so there
+  was little for a player to catch. Against three Standard bots on the same
+  deals the new habit scores +0.06 ± 0.13 points a hand over the old (3,360
+  hands), so its strength is unchanged (`lab/bot-experiments.md`,
+  `rose-bluff-a-third`). The Lab baselines' one Expert row was recorded
+  under the old habit and is inside that interval. Tests:
+  `tests/underTheRoseTable.test.ts` ("the Expert bluffs where it is cheap").
+- **Under the Rose: test rules played by the real game** (nothing a player
+  can reach changes). `bench/under-the-rose-rules.ts` plays the game under a
+  named test rule with the engine and the bots of the table: what a call
+  wins and loses, the stake's size, calls a seat, the first lead a call may
+  come at, what a made bid pays, a bonus for a bid never caught, the hand's
+  size. `underTheRoseWith(rules)` (`src/games/underTheRose.ts`) builds the
+  game with other numbers; `ChallengeProtocol.odds` says what a challenge
+  wins and loses when it is not one for one, and the Rose bots read it, and
+  what a made bid pays, from the def. Why: Jeff asked for more detailed
+  simulations under different rules while the game is out as a beta. What
+  they found is in `lab/under-the-rose.md`, "Test rules, played by the real
+  game": the bluff settles near 40 % of bids as shipped, a right call that
+  wins two stakes makes the most of the catch, and a costlier wrong call
+  ends it. Tests: `tests/underTheRoseTable.test.ts` (a test-rule game stakes
+  and scores as told, the shipped game carries no odds, a bot calls less
+  when a wrong call costs more).
 - **Under the Rose: one card of your choice face down** (wire v20; the Worker
   deploys with the app). Before the bidding each player looks at their own
   seven cards and turns one face down; only then are the other six of every

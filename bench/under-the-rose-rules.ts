@@ -5,8 +5,8 @@
 // with different test rules"; what is being looked for is a game where the
 // bluff and the catch decide more.)
 //
-//   npx tsx bench/under-the-rose-rules.ts --rule=<name> [--table=experts|ladder|probe]
-//       [--hands=840] [--seed=1] [--seats=4] [--cheap=1] [--stray=0.7] [--margin=0.05] [--json]
+//   npx tsx bench/under-the-rose-rules.ts --rule=<name> [--table=experts|ladder|habit|probe] [--q=0.4]
+//       [--hands=840] [--seed=1] [--seats=4] [--cheap=1] [--stray=0.7] [--margin=0.05] [--others=habit|standard] [--json]
 //
 // Rules, by name (`--rule=a+b` puts two together):
 //   built      the game as it ships
@@ -18,15 +18,26 @@
 //   made15     15 and a point a trick               trick2    10 and two points a trick
 //   trick3     5 and three points a trick           cards9    nine cards each
 //   cards10    ten cards each                       cards5    five cards each
+//   kept3      a made bid never named right scores 3 more (kept5: 5 more)
 //
 // Tables:
 //   experts    four Experts: every seat bluffs where it is cheap and hides its
 //              number, so this is where the bluff and the catch are counted;
 //   ladder     one Expert and three Standard bots: what the Expert's habits
 //              are worth, a hand and over matches of seven hands;
+//   habit      four Experts that seal an odd bid `--q` of the time whatever they
+//              hold, read by a table that knows the rate. Since the hand does
+//              not choose the bluff, what an odd bid scores less what a plain
+//              one does is what bluffing is worth at that rate; the rate where
+//              that is nothing is where the table would settle;
 //   probe      one seat with the habits given by --cheap, --stray and --margin
-//              among three Experts: which habit pays best under a rule.
-// Chairs turn one place every hand, so no player keeps a seat. A bid is "odd"
+//              among three Experts (`--others=habit`: among three seats of
+//              the habit table; `--others=standard`: among three Standard
+//              bots): which habit pays best under a rule.
+// Chairs turn one place every hand, so no player keeps a seat. Every run of a
+// seed is dealt the same hands, whatever the rule or the habits, so the first
+// player's lead can be compared hand by hand between two runs (`leads` in --json).
+// A bid is "odd"
 // when it is not the bid the seat's own reading of the table calls natural.
 // Intervals are 95 %: Wilson for a share, 1.96 standard errors for a mean.
 import '../src/bots/allBotKits.js';
@@ -35,7 +46,7 @@ import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine
 import { chooseMoveForPhase } from '../src/core/botMove.js';
 import { BOTS } from '../src/bots/index.js';
 import type { BotContext, BotStrategy } from '../src/bots/types.js';
-import { ROSE_STYLES, roseBid, roseChallenge, roseNatural, rosePlay, type LevelStyle } from '../src/bots/roseBot.js';
+import { ROSE_STYLES, roseBid, roseChallenge, roseNatural, rosePlay, roseTable, type LevelStyle } from '../src/bots/roseBot.js';
 import { underTheRoseWith, type RoseRules } from '../src/games/underTheRose.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { actorOf } from '../src/sim/runner.js';
@@ -64,6 +75,8 @@ const RULES: Readonly<Record<string, Partial<RoseRules>>> = {
   made15: { made: 15 },
   trick2: { aTrick: 2 },
   trick3: { made: 5, aTrick: 3 },
+  kept3: { kept: 3 },
+  kept5: { kept: 5 },
   cards5: { hand: 5 },
   cards9: { hand: 9 },
   cards10: { hand: 10 },
@@ -95,15 +108,23 @@ const styled = (id: string, base: BotStrategy, level: 0 | 1 | 2, style: LevelSty
   },
   chooseChallenge: (ctx) => roseChallenge(ctx, level, style),
 });
-const expert = styled('expert', BOTS.forecaster, 2, ROSE_STYLES[2]);
-const standard = styled('standard', BOTS.tactician, 1, ROSE_STYLES[1]);
+const expert = styled('expert', BOTS.forecaster!, 2, ROSE_STYLES[2]);
+const standard = styled('standard', BOTS.tactician!, 1, ROSE_STYLES[1]);
 const probeStyle: LevelStyle = { ...ROSE_STYLES[2], cheap: num('cheap', 1), stray: num('stray', 0.7), margin: num('margin', 0.05) };
-const probe = styled('probe', BOTS.forecaster, 2, probeStyle);
+const probe = styled('probe', BOTS.forecaster!, 2, probeStyle);
+// A table of one habit: every seat seals an odd bid `--q` of the time, whatever it holds, and every reader knows that rate.
+const q = num('q', 0.4);
+const { cheap: _selective, ...plainExpert } = ROSE_STYLES[2];
+const habitual = styled('habit', BOTS.forecaster!, 2, { ...plainExpert, stray: q });
+const others = arg('others') === 'habit' ? habitual : arg('others') === 'standard' ? standard : expert; // whom a probe sits among
+if (table === 'habit' || arg('others') === 'habit') roseTable.stray = q;
 const players: readonly BotStrategy[] =
-  table === 'ladder'
+  table === 'habit'
+    ? Array.from({ length: seats }, () => habitual)
+    : table === 'ladder'
     ? [expert, ...Array.from({ length: seats - 1 }, () => standard)]
     : table === 'probe'
-      ? [probe, ...Array.from({ length: seats - 1 }, () => expert)]
+      ? [probe, ...Array.from({ length: seats - 1 }, () => others)]
       : Array.from({ length: seats }, () => expert);
 
 // ─── The count ──────────────────────────────────────────────────────────────
@@ -132,6 +153,10 @@ const wilson = (k: number, n: number): [number, number, number] => {
 
 /** Bids by kind: plain (the natural bid) and odd. */
 const kinds = { plain: { n: 0, made: 0, caught: 0, named: 0, points: tally() }, odd: { n: 0, made: 0, caught: 0, named: 0, points: tally() } };
+/** Calls on an odd bid: `fooled` named the natural bid the seat did not seal; `caught` named the odd one. */
+const bluffs = { called: 0, fooled: 0, caught: 0 };
+/** Calls by the trick they were made at the lead to: `at[trick]`. */
+const at: { n: number; right: number }[] = [];
 let calls = 0;
 let right = 0;
 let early = 0; // right calls with more than half the hand still to play
@@ -148,12 +173,14 @@ let matches = 0;
 let firstWins = 0;
 let decided = 0; // hands whose winner the calls changed
 
-const rng = mulberry32(seed);
+const leads: number[] = []; // the first player's lead, hand by hand: runs of one seed share their deals, so two can be paired
 let match = makeMatch(def, { targetScore: 1_000_000 });
 const started = Date.now();
 for (let h = 0; h < hands; h++) {
   const who = (seat: number): number => (seat + h) % seats; // the player in a chair this hand
-  let hand = dealHand(def, match, rng);
+  // A hand's deal and its bots' random numbers depend on the seed and the hand alone: the same deals under every rule and habit.
+  const rng = mulberry32(seed * 1_000_003 + h * 2 + 1);
+  let hand = dealHand(def, match, mulberry32(seed * 1_000_003 + h * 2));
   while (hand.phase.kind !== 'scoring') {
     const { seat } = actorOf(hand);
     const move = chooseMoveForPhase(players[who(seat)]!, { state: hand, def, seat, rng });
@@ -161,11 +188,19 @@ for (let h = 0; h < hands; h++) {
     hand = applyMove(def, hand, move);
   }
   const scores = hand.phase.result.handScores;
-  const rows = hand.phase.result.breakdown as readonly { bid: number; made: boolean; bidPoints: number; calling: number; called: number }[];
+  const rows = hand.phase.result.breakdown as unknown as readonly { bid: number; made: boolean; bidPoints: number; calling: number; called: number }[];
   const list = hand.challenges ?? [];
   const size = def.handSize({ seatCount: seats } as never);
   for (const c of list) {
     calls++;
+    const when = (at[c.trick] ??= { n: 0, right: 0 });
+    when.n++;
+    if (c.right) when.right++;
+    if (rows[c.target]!.bid !== noted[c.target]) {
+      bluffs.called++;
+      if (c.right) bluffs.caught++;
+      else if (c.bid === noted[c.target]) bluffs.fooled++;
+    }
     const by = who(c.by) === 0 ? firstCalls : restCalls;
     by.n++;
     if (c.right) {
@@ -197,6 +232,7 @@ for (let h = 0; h < hands; h++) {
   let others = 0;
   for (let s = 0; s < seats; s++) if (s !== firstSeat) others += scores[s]!;
   add(first, scores[firstSeat]! - others / (seats - 1));
+  leads.push(Math.round(100 * (scores[firstSeat]! - others / (seats - 1))) / 100);
   // Did the calls change who won the hand?
   const top = (xs: readonly number[]): number => xs.indexOf(Math.max(...xs));
   if (top(scores as readonly number[]) !== top(rows.map((r) => r.bidPoints))) decided++;
@@ -224,6 +260,7 @@ const out = {
   hands,
   seed,
   seats,
+  ...(table === 'habit' ? { q } : {}),
   ...(table === 'probe' ? { probe: { cheap: probeStyle.cheap, stray: probeStyle.stray, margin: probeStyle.margin } } : {}),
   callsAHand: calls / hands,
   callsRight: wilson(right, calls),
@@ -234,7 +271,11 @@ const out = {
   oddShare: wilson(kinds.odd.n, kinds.odd.n + kinds.plain.n),
   plain: { n: kinds.plain.n, made: wilson(kinds.plain.made, kinds.plain.n), caught: wilson(kinds.plain.caught, kinds.plain.n), points: [mean(kinds.plain.points), half(kinds.plain.points)] },
   odd: { n: kinds.odd.n, made: wilson(kinds.odd.made, kinds.odd.n), caught: wilson(kinds.odd.caught, kinds.odd.n), points: [mean(kinds.odd.points), half(kinds.odd.points)] },
+  bluffs,
+  callsAt: at.map((x, trick) => ({ trick, ...x })).filter((x) => x.n > 0),
+  wrongCallsTaken: { plain: (kinds.plain.named - kinds.plain.caught) / Math.max(1, kinds.plain.n), odd: (kinds.odd.named - kinds.odd.caught) / Math.max(1, kinds.odd.n) },
   first: { lead: [mean(first), half(first)], points: [mean(firstPoints), half(firstPoints)], rest: [mean(restPoints), half(restPoints)], matches, wins: wilson(firstWins, matches), calls: firstCalls, odd: firstBids },
+  leads,
   seconds: Math.round((Date.now() - started) / 1000),
 };
 if (process.argv.includes('--json')) console.log(JSON.stringify(out));
@@ -243,6 +284,8 @@ else {
   console.log(`  calls a hand ${out.callsAHand.toFixed(2)}, right ${share(right, calls)}; right calls with over half the hand to play: ${out.earlyCatchesAHand.toFixed(2)} a hand; a right call's stake ${out.stakeOfRightCall.toFixed(1)}`);
   console.log(`  points the calls move a hand ${pm(moved)}; the calls changed the hand's winner ${share(decided, hands)}`);
   console.log(`  odd bids ${share(kinds.odd.n, kinds.odd.n + kinds.plain.n)}`);
+  console.log(`  calls on an odd bid ${bluffs.called}: caught ${bluffs.caught}, fooled into naming the plain number ${bluffs.fooled}`);
+  console.log(`  calls by trick: ${out.callsAt.map((x) => `${x.trick}: ${x.n} (${pct(x.right / x.n)})`).join(', ')}`);
   for (const [name, k] of Object.entries(kinds)) console.log(`  ${name.padEnd(5)} made ${share(k.made, k.n)}; caught ${share(k.caught, k.n)}; points a hand ${pm(k.points)}`);
   console.log(`  the first player (${players[0]!.id}): ${pm(firstPoints)} a hand, the others ${pm(restPoints)}; lead ${pm(first)}; wins ${share(Math.round(firstWins), matches)} matches of ${MATCH} hands (even is ${pct(1 / seats)})`);
   console.log(`  its calls ${firstCalls.n} (right ${pct(firstCalls.right / Math.max(1, firstCalls.n))}), its odd bids ${pct(firstBids.odd / Math.max(1, firstBids.n))}`);

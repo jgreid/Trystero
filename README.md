@@ -392,6 +392,7 @@ npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and 
 npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose: can a sealed bid be read? (lab/under-the-rose.md)
 npx tsx bench/under-the-rose-price.ts --deals=200 --rule=seat1   # ... and what should a call cost?
 npx tsx bench/under-the-rose-thorn.ts --deals=200                # ... and does the call earn its keep, against a penalty suit?
+npx tsx bench/under-the-rose-rules.ts --rule=right2 --table=habit --q=0.5   # ... test rules, played by the real engine and bots
                                            # one bot against another in whole MATCHES won (the Arena compares hand scores,
                                            # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000

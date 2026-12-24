@@ -407,9 +407,9 @@ describe('Under the Rose: the Expert bluffs where it is cheap', () => {
       expect(Math.abs(sly.bid - plain.bid)).toBeLessThanOrEqual(1);
       if (sly.bid !== plain.bid) odd++;
     }
-    // About one hand in five (lab/bot-experiments.md, rose-cheap-bluff): never none, never the rule.
-    expect(odd).toBeGreaterThan(deals * 0.05);
-    expect(odd).toBeLessThan(deals * 0.4);
+    // About one hand in three (lab/bot-experiments.md, rose-bluff-a-third): often enough to be worth catching, never the rule.
+    expect(odd).toBeGreaterThan(deals * 0.15);
+    expect(odd).toBeLessThan(deals * 0.55);
   });
 });
 
@@ -432,7 +432,7 @@ describe('Under the Rose: test rules (the bench alone)', () => {
     s = applyMove(d, s, { kind: 'challenge', seat: by, target, bid: (truth + 1) % 8 });
     s = playTricks(s, 9, d);
     if (s.phase.kind !== 'scoring') throw new Error('hand did not finish');
-    const rows = s.phase.result.breakdown as readonly { calling: number; called: number }[];
+    const rows = s.phase.result.breakdown as unknown as readonly { calling: number; called: number }[];
     expect(rows[by]!.calling).toBe(-6);
     expect(rows[target]!.called).toBe(6);
     // The game at the table carries no odds: one stake either way.
@@ -449,7 +449,7 @@ describe('Under the Rose: test rules (the bench alone)', () => {
         const rng = mulberry32(seed);
         while (s.phase.kind !== 'scoring') {
           const { seat } = actorOf(s);
-          s = applyMove(d, s, chooseMoveForPhase(BOTS.tactician, { state: s, def: d, seat, rng })!);
+          s = applyMove(d, s, chooseMoveForPhase(BOTS.tactician!, { state: s, def: d, seat, rng })!);
         }
         n += s.challenges?.length ?? 0;
       }

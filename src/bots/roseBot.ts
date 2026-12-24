@@ -25,8 +25,8 @@
 //   0 (Novice)      bids its natural number, plays by rule, never calls.
 //   1 (Tactician)   bids its natural number, searches each card, calls when
 //                   it is well past even money.
-//   2 (Forecaster,  seals an odd bid where that costs it little (under a point
-//      Strategist)  on average: about one hand in five), searches deeper,
+//   2 (Forecaster,  seals an odd bid where that costs it little (under three
+//      Strategist)  points on average: about one hand in three), searches deeper,
 //                   hides its number among cards worth about the same, and
 //                   calls nearer even money.
 // The numbers are the paper tests' (lab/under-the-rose.md) and the Arena's.
@@ -43,6 +43,8 @@ export type RoseLevel = 0 | 1 | 2;
 
 /** How often the table is taken to seal something other than its natural bid: where the second paper test settled. */
 export const ROSE_TABLE_STRAY = 0.4;
+/** The habit a reader takes the table to have. A bench that seats a table of another habit says so here (bench/under-the-rose-rules.ts); nothing else moves it. */
+export const roseTable = { stray: ROSE_TABLE_STRAY };
 
 export interface LevelStyle {
   /** How often it seals a bid other than its natural one (with `cheap`: how often it does where it may). */
@@ -60,7 +62,7 @@ export interface LevelStyle {
 export const ROSE_STYLES: readonly [LevelStyle, LevelStyle, LevelStyle] = [
   { stray: 0, samples: 0, margin: Infinity, disguise: 0 },
   { stray: 0, samples: 16, margin: 0.15, disguise: 0 },
-  { stray: 0.7, samples: 24, margin: 0.05, disguise: 0.05, cheap: 1 },
+  { stray: 0.7, samples: 24, margin: 0.05, disguise: 0.05, cheap: 3 },
 ];
 
 /** Play-outs a bid when the natural bids are worked out. */
@@ -161,7 +163,7 @@ function readingOf({ state, def, seat }: Pick<BotContext, 'state' | 'def' | 'sea
   if (!hidden) {
     const start = rosePos(known, trump, leader);
     const bids = roseBids(start, BID_SAMPLES, mulberry32(seed), READ.eps);
-    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand: backs.map(() => -1) });
+    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, roseTable.stray) }], stand: backs.map(() => -1) });
   } else {
     const seen = new Set<number>(cards.flat());
     const turned = state.trump.flippedCard;
@@ -189,7 +191,7 @@ function readingOf({ state, def, seat }: Pick<BotContext, 'state' | 'def' | 'sea
       });
       const start = rosePos(dealt, trump, leader);
       const bids = roseBids(start, GUESS_BID_SAMPLES, rng, READ.eps);
-      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand });
+      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, roseTable.stray) }], stand });
     }
   }
   const r: Reading = { worlds, seed, known: cards.map((h) => new Set(h)) };
