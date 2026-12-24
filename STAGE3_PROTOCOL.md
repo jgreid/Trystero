@@ -952,7 +952,8 @@ Each run fast-gates (typecheck — engine, UI, e2e, worker — lint, build, bund
 already passed CI), builds the UI with that environment's `VITE_LOBBY_URL`
 baked in — so "Create match" works without anyone typing a server
 address — deploys the Worker with `--var ALLOWED_ORIGINS:<APP_ORIGIN>`,
-deploys `dist/` to Pages, and polls `/healthz`. Staging is its own Worker with
+deploys `dist/` to Pages, and polls `/healthz` (at that address or the Worker's
+`workers.dev` one) until it answers with the commit just deployed. Staging is its own Worker with
 its own Durable Object namespace (`[env.staging]` in `wrangler.toml`), so
 test rooms never touch production ones. PR CI builds both Worker
 environments with `wrangler deploy --dry-run`.
@@ -985,8 +986,8 @@ npm ci
 npx wrangler login                      # one-time
 # Pass the vars the workflow passes: without ALLOWED_ORIGINS the Worker
 # refuses every origin, and /healthz reads dev / unknown.
-npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:5.0.1 --var GIT_SHA:<sha>
-npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:5.0.1 --var GIT_SHA:<sha>
+npx wrangler deploy --var ALLOWED_ORIGINS:https://<project>.pages.dev --var APP_VERSION:5.1.0 --var GIT_SHA:<sha>
+npx wrangler deploy --env staging --var ALLOWED_ORIGINS:https://staging.<project>.pages.dev --var APP_VERSION:5.1.0 --var GIT_SHA:<sha>
 ```
 
 The one-time account setup, in order, is `docs/RUNBOOK.md` "Before the first

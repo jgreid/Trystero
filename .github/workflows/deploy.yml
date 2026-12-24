@@ -118,10 +118,15 @@ jobs:
           # `--env=""` is the top-level (production) Worker, said explicitly.
           if [ "$TARGET" = production ]; then env_flag='--env='; else env_flag="--env staging"; fi
           version=$(node -p "require('../package.json').version")
+          set -o pipefail
           npx wrangler deploy $env_flag \
             --var "ALLOWED_ORIGINS:$APP_ORIGIN" \
             --var "APP_VERSION:$version" \
-            --var "GIT_SHA:${GITHUB_SHA::7}"
+            --var "GIT_SHA:${GITHUB_SHA::7}" | tee deploy.log
+          # The Worker's own workers.dev address, as wrangler prints it, for the
+          # smoke check: a custom domain's zone may refuse a runner (403).
+          workers_dev=$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          echo "WORKERS_DEV_URL=$workers_dev" >> "$GITHUB_ENV"
 
       - name: Deploy the UI to Pages
         env:
@@ -133,13 +138,25 @@ jobs:
             --branch "$branch" \
             --commit-hash "$GITHUB_SHA"
 
+      # Passes when the Worker answers with this commit at either of its
+      # addresses. VITE_LOBBY_URL may be a custom domain whose zone turns a
+      # runner's curl away with 403 (bot protection) though players reach it,
+      # which failed the 5.0.0 and 5.0.1 deploys after both had landed.
       - name: Smoke-check the deployed Worker
         env:
           VITE_LOBBY_URL: ${{ vars.VITE_LOBBY_URL }}
         run: |
+          sha="${GITHUB_SHA::7}"
           for i in 1 2 3 4 5; do
-            if curl -fsS "${VITE_LOBBY_URL%/}/healthz"; then exit 0; fi
+            for base in "${VITE_LOBBY_URL%/}" "$WORKERS_DEV_URL"; do
+              [ -n "$base" ] || continue
+              if body=$(curl -fsS "$base/healthz"); then
+                echo "$base/healthz: $body"
+                if echo "$body" | grep -q "\"sha\":\"$sha\""; then exit 0; fi
+                echo "not this commit ($sha) yet"
+              fi
+            done
             sleep $((i * 3))
           done
-          echo "::error::${VITE_LOBBY_URL%/}/healthz did not answer after the deploy"
+          echo "::error::no /healthz answered with $sha after the deploy (tried ${VITE_LOBBY_URL%/} and ${WORKERS_DEV_URL:-no workers.dev address})"
           exit 1
