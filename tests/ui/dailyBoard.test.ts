@@ -72,13 +72,18 @@ describe('scoring against par', () => {
     expect(parContractText('nonsense')).toBe('nonsense');
   });
 
-  it('shares the score and the IMPs but never a card', () => {
+  it('shares the IMPs and the tricks as squares, and nothing a friend could bid or play from', () => {
     const r: DailyResult = {
       key: '2026-12-05', number: 1, contract: '4♥ by S', result: '+1',
       nsScore: 450, parNs: 420, parContracts: ['4H-NS'], imps: 1,
     };
     const line = shareLine(r, 'https://example.test/?daily');
-    expect(line).toBe('Trystero daily bridge #1: 4♥ by S +1, +450 vs par +420, +1 IMP (edged par). https://example.test/?daily');
-    expect(shareLine({ ...r, contract: null, result: null, nsScore: 0, parNs: 0, imps: 0 }, 'u')).toContain('passed out');
+    // A result stored before 5.2 has no trick row: the text is a line shorter.
+    expect(line).toBe('Trystero bridge #1: +1 IMP vs par (edged par)\nSame deal: https://example.test/?daily');
+    const field = shareLine({ ...r, imps: 3.2, scoredAgainst: 'field', parImps: 1, field: [], tricks: '1101111011101' }, 'u');
+    expect(field).toBe('Trystero bridge #1: +3.2 IMPs vs the field (beat the field)\n🟩🟩⬜🟩🟩🟩🟩⬜🟩🟩🟩⬜🟩 10 tricks\nSame deal: u');
+    // The contract, its declarer and the score would tell the next player what to bid.
+    expect(field).not.toMatch(/[♠♥♦♣]|NT|by [NESW]|450|420/);
+    expect(shareLine({ ...r, contract: null, result: null, nsScore: 0, parNs: 0, imps: 0 }, 'u')).not.toContain('passed out');
   });
 });

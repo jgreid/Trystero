@@ -102,10 +102,10 @@ describe('the result in words', () => {
   it('shares the lot and the tries, no card, and a streak of two days or more', () => {
     const streak = { current: 3, best: 3, rests: 0, playedToday: true, total: 3, rested: [] };
     const line = dispatchShareLine(result({ delivered: 2 }), 'https://x.test/?daily=horn', streak);
-    expect(line).toBe('Trystero daily dispatch #1, lot 4 “The lunch counter”: ✗✉· delivered at the second try. 🔥 3 days in a row. https://x.test/?daily=horn');
+    expect(line).toBe('Trystero dispatch #1, lot 4 “The lunch counter”: ✗✉· delivered at the second try. 🔥 3 days in a row.\nSame deal: https://x.test/?daily=horn');
     expect(line).not.toMatch(/[♠♥♦♣]|Horn [IV]/);
     expect(dispatchShareLine(result({ delivered: null, ordersMet: 2 }), 'u', { ...streak, current: 1 })).toBe(
-      'Trystero daily dispatch #1, lot 4 “The lunch counter”: ✗✗✗ returned to sender, 2 of 3 orders met. u',
+      'Trystero dispatch #1, lot 4 “The lunch counter”: ✗✗✗ returned to sender, 2 of 3 orders met.\nSame deal: u',
     );
   });
 });

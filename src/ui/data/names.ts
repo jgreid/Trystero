@@ -5,6 +5,15 @@ import { PYNCHON_NAMES } from '../../bots/regulars.js';
 
 export { PYNCHON_NAMES };
 
+/**
+ * The regular who sits on the player's left at every daily table (Jeff,
+ * 2026-12-24: the shared villain is the Needler). One name, the same for
+ * everyone and every day, so friends who play the day's deal have all lost to
+ * the same person. The name is one whose dials make it a needler
+ * (`roleOf`, wire/regulars.ts; a test holds it to that).
+ */
+export const DAILY_VILLAIN = 'Vibe';
+
 
 /**
  * Pick 4 distinct names. Pass a seeded PRNG if you want determinism;
@@ -19,6 +28,21 @@ export function pickRandomBotNames(rng: () => number = Math.random): readonly [s
     picked.push(name!);
   }
   return [picked[0]!, picked[1]!, picked[2]!, picked[3]!] as const;
+}
+
+/**
+ * A daily table's names, from the day's deal: the same three regulars for
+ * everyone who plays it. With `villain`, the seat on the player's left is
+ * always `DAILY_VILLAIN` (an opponent at every game dealt daily); a table of
+ * partners (The Muted Horn) seats none.
+ */
+export function dailyNames(seed: number, villain = true): readonly [string, string, string, string] {
+  const rng = mulberry32(seed);
+  const drawn = pickRandomBotNames(() => rng.next());
+  if (!villain) return ['You', drawn[1], drawn[2], drawn[3]];
+  // The draw's first name is spare (the player's own chair): it stands in where the day drew the villain elsewhere.
+  const other = (name: string): string => (name === DAILY_VILLAIN ? drawn[0] : name);
+  return ['You', DAILY_VILLAIN, other(drawn[2]), other(drawn[3])];
 }
 
 /**

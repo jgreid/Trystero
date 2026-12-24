@@ -109,8 +109,14 @@ describe('the words', () => {
   it('shares a line with the result and no card in it', () => {
     const streak = computeStreak({ [addDays(DAY, -1)]: 1, [DAY]: 1 }, DAY);
     const line = handShareLine(hearts, result({ tied: 1, beaten: 4 }), 'https://x.test/?daily=hearts', streak);
-    expect(line).toBe('Trystero daily hearts #1: took 6 points, beat 4 of 8 tables, level with 1. 🔥 2 days in a row. https://x.test/?daily=hearts');
-    expect(handShareLine(spades, result({ score: 71, bid: 7, took: 8 }), 'u')).toBe('Trystero daily spades #1: bid 7 and took 8: +71, beat 5 of 8 tables. u');
+    expect(line).toBe('Trystero hearts #1: beat 4 of 8 tables, level with 1\ntook 6 points\n🔥 2 days in a row.\nSame deal: https://x.test/?daily=hearts');
+    // The tricks as squares: red took hearts, black the queen of spades; green the side's tricks at Spades.
+    expect(handShareLine(hearts, result({ score: 15, tricks: '0010000200010' }), 'u')).toBe(
+      'Trystero hearts #1: beat 5 of 8 tables\n⬜⬜🟥⬜⬜⬜⬜⬛⬜⬜⬜🟥⬜ took 15 points\nSame deal: u',
+    );
+    expect(handShareLine(spades, result({ score: 71, bid: 7, took: 8, tricks: '1101100110110' }), 'u')).toBe(
+      'Trystero spades #1: beat 5 of 8 tables\n🟩🟩⬜🟩🟩⬜⬜🟩🟩⬜🟩🟩⬜ bid 7 and took 8: +71\nSame deal: u',
+    );
     expect(line).not.toMatch(/[♠♥♦♣]/);
   });
 });

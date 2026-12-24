@@ -11,6 +11,24 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A daily result worth texting, and one regular at every daily table.** Two things for friends who play the
+  same deal. (1) The text the share button copies was one long line, and the Bridge board's named the
+  contract and the score, which tells the next player what to bid. It is now a few short lines with no
+  contract, declarer, score or card in them: the standing (IMPs against the field; tables beaten), the tricks
+  as a row of squares (Bridge and Spades: green your side's, white theirs; Hearts: white a trick that cost
+  nothing, red one with hearts, black the queen's) and a link, "Same deal:", that names the day by its number
+  (`?daily&n=19`). Opened on a later day the link deals that day's hand, unscored and unstored, under a
+  banner that says which day it is and links to today's; a number that is today's or not a day yet is
+  today's deal as ever, so nobody plays tomorrow's hand early. The squares are stored with the result
+  (`tricks`, in this browser only; nothing new reaches a server), so results from before have none.
+  (2) The names at a daily table were already the same for everyone (drawn from the day's deal); now the
+  seat on your left at Bridge, Hearts and Spades is the same regular every day, Vibe, a needler by
+  temperament (Jeff: the shared villain is the Needler; the name is a first choice and one constant,
+  `DAILY_VILLAIN`). In name only so far: daily seats all play the same even game so the field stays a fair
+  comparison. The Muted Horn's dispatch seats partners and has no villain. `src/ui/data/dailyLink.ts`,
+  `dailyNames` in `names.ts`. Tests: `tests/ui/dailyLink.test.ts` (new), the share-line cases in
+  `dailyBoard`, `dailyHand`, `dailyStreak` and `hornDaily`, and `e2e/daily.spec.ts` (a friend's link).
+
 - **The regulars are not equally good at every game.** Jeff asked whether they play equally well whatever the
   game, and then for a cast that does not: each kind of regular (the six the voices already use, drawn from
   the name) has a game or two that does not suit it, and there it plays one level below the table's: an Expert
