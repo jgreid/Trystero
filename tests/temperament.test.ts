@@ -103,6 +103,8 @@ describe('a server\'s fill bots play with their names\' temperaments', () => {
     const seen = new Map<number, Temperament | undefined>();
     const spy = {
       ...tacticianBot,
+      // Its own id: no level stands below it, so no regular plays down here (bots/form.ts has its own tests).
+      id: 'spy',
       chooseCard: (ctx: Parameters<typeof tacticianBot.chooseCard>[0]) => {
         seen.set(ctx.seat, ctx.temperament);
         return tacticianBot.chooseCard(ctx);
@@ -153,6 +155,8 @@ describe('a server\'s fill bots play with their names\' temperaments', () => {
     const seen = new Map<number, Temperament | undefined>();
     const spy = {
       ...tacticianBot,
+      // Its own id: no level stands below it, so no regular plays down here (bots/form.ts has its own tests).
+      id: 'spy',
       chooseCard: (ctx: Parameters<typeof tacticianBot.chooseCard>[0]) => {
         seen.set(ctx.seat, ctx.temperament);
         return tacticianBot.chooseCard(ctx);

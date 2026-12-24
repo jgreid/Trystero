@@ -236,6 +236,7 @@ src/
 │   ├── misereSolver.ts  — the exact misère solver (can the defenders force a trick on the declarer?)
 │   ├── temperament.ts   — a regular's temperament, drawn from its name (nerve, aim, tempo); found out by playing, shown nowhere
 │   ├── regulars.ts      — the pool of names the bots are drawn from, and the regular a server's bot id draws
+│   ├── form.ts          — a regular's worst games: the six kinds of regular, the games each plays one level down, who is spared
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
 │   ├── bidWhistBot.ts   — Bid Whist: the bid from a fitted books model (bench/bid-whist-calibrate.ts), the
 │   │                      suit or direction to name, and the six discards

@@ -45,6 +45,29 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   suit can be played for (a seat that counts it pays 21 % against 30 %) but
   is mild and leaves the call as it was. A fourth, of how many cards to
   hide and who picks them, measured for the catch, led to the rule above.
+- **The regulars are not equally good at every game.** Jeff asked whether they play equally well whatever the
+  game, and then for a cast that does not: each kind of regular (the six the voices already use, drawn from
+  the name) has a game or two that does not suit it, and there it plays one level below the table's: an Expert
+  seat plays Standard, a Standard seat plays Beginner (`src/bots/form.ts`). The Gambler at Bridge, the Needler
+  at Whist and Bid Whist, the Philosopher at Euchre, the Bookkeeper at Hearts and Black Maria, the Quiet One at
+  Five Hundred and Bid Whist; the Host is steady everywhere. It is fixed by name and game and reads no score
+  or record, so it is not an adjustment to the player; nobody plays above the level chosen; Settings → Bots
+  says once that it happens, not who or which. Spared: a bot that partners a person (your partner always plays
+  the level you pick), the player's Coach, and every table where the regulars play even (a seeded table, a
+  guided hand, the daily boards). The same at a friends' table, where the server's fill bots carry the bot
+  below their own (`LocalClient` `lower`), with no change to the wire. Two pairings from the plan were left
+  off because one of the two steps did not show in the Arena (the Gambler at Ninety-Nine, the Philosopher at
+  Pitch): `lab/bot-experiments.md`, 2026-12-24. Tests: `tests/form.test.ts`, `tests/server/form.test.ts`,
+  `tests/ui/form.test.tsx`.
+- **A regular's closing line is one thought, not a form.** The first real lines read "stilted and formulaic":
+  the Coach was asked for praise, a correction and a challenge in three short sentences every match, and every
+  regular for "short sentences, plain words". Now the code picks what tonight's line is about (`closingBeat` in
+  `src/wire/regulars.ts`: for the Coach only the correction, or only praise, or the night as a whole, and a
+  correction only when the hand lines state something to mend; for the others one hand, the record, the finish
+  or a habit), a different subject as the matches go by, and the model is asked for the way a person talks
+  across a card table. The line said last time is kept with the notebook (in the browser) and sent back so the
+  next does not open or run the same way. The Worker must deploy with the app. Unheard from a real model as
+  yet. Tests: `tests/wire/regulars.test.ts`, `tests/ui/regularsTalk.test.ts`.
 
 ## 5.1.0 — 2026-12-24
 
