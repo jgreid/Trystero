@@ -64,6 +64,8 @@ const BID_SAMPLES = 40;
 /** The same in each guess at a deal with face-down cards. */
 const GUESS_BID_SAMPLES = 16;
 const READ: RoseOptions = ROSE_DEFAULTS;
+/** In each guess at a deal with face-down cards: the play-outs behind a reading are shared out among the guesses. */
+const READ_GUESS: RoseOptions = { ...ROSE_DEFAULTS, readSamples: Math.ceil(ROSE_DEFAULTS.readSamples / 3) };
 
 // ─── The reading of a hand, kept between decisions ──────────────────────────
 
@@ -80,11 +82,15 @@ interface World {
   readonly start: RosePos;
   readonly bids: RoseBids;
   steps: Step[];
+  /** The card standing in for each seat's face-down one in this guess, or -1 where there is none (any more). */
+  readonly stand: number[];
 }
 
 interface Reading {
   readonly worlds: World[];
   readonly seed: number;
+  /** Each seat's cards as they were known when the reading was made. */
+  readonly known: readonly ReadonlySet<number>[];
 }
 
 const readings = new Map<string, Reading>();
@@ -123,35 +129,37 @@ function shownVoid(state: HandState, n: number): Set<string>[] {
  * every card is in view there is one world, the deal. Where another seat still
  * holds a card face down (a card back in `state.hands`), there are `WORLDS`
  * guesses, each with a card nobody has seen in that place: one the seat could
- * hold, given the suits it has failed to follow. A face-down card already
- * played is simply known, and the plays before it are read again in its light.
+ * hold, given the suits it has failed to follow. When a seat plays its
+ * face-down card every guess is put right and what was read before stands: a
+ * reading is kept for the hand, by the reader's own cards.
  */
-function readingOf({ state, def }: Pick<BotContext, 'state' | 'def'>): Reading {
+function readingOf({ state, def, seat }: Pick<BotContext, 'state' | 'def' | 'seat'>): Reading {
   const n = def.seatCount ?? 4;
   const plays = playsOf(state);
   const known: Card[][] = Array.from({ length: n }, (_, s) => (state.hands[s] ?? []).filter((c) => !isCardBack(c)));
   const backs = Array.from({ length: n }, (_, s) => (state.hands[s] ?? []).some(isCardBack));
   for (const p of plays) known[p.seat]?.push(p.card);
+  const cards = known.map((h) => h.map(roseCard));
   const trump = state.trump.suit;
   if (trump === null) throw new Error('roseBot: no trump suit');
   const leader = plays[0]?.seat ?? def.firstLeader({ hands: state.hands, dealer: state.dealer, contract: null });
-  const key = `${trump}|${leader}|${known.map((h, s) => `${h.map(roseCard).sort((a, b) => a - b).join(',')}${backs[s] ? '+' : ''}`).join('|')}`;
-  let r = readings.get(key);
-  if (r) {
+  const key = `${trump}|${leader}|${seat}|${(cards[seat] ?? []).slice().sort((a, b) => a - b).join(',')}`;
+  const kept = readings.get(key);
+  if (kept && sameHand(kept, cards, backs)) {
     // Most recently used last.
     readings.delete(key);
-    readings.set(key, r);
-    return r;
+    readings.set(key, kept);
+    return kept;
   }
-  const seed = hashText(key);
+  const seed = hashText(`${key}|${cards.map((h, s) => `${h.slice().sort((a, b) => a - b).join(',')}${backs[s] ? '+' : ''}`).join('|')}`);
   const hidden = backs.some(Boolean);
   const worlds: World[] = [];
   if (!hidden) {
     const start = rosePos(known, trump, leader);
     const bids = roseBids(start, BID_SAMPLES, mulberry32(seed), READ.eps);
-    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }] });
+    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand: backs.map(() => -1) });
   } else {
-    const seen = new Set<number>(known.flat().map(roseCard));
+    const seen = new Set<number>(cards.flat());
     const turned = state.trump.flippedCard;
     if (turned && !isCardBack(turned)) seen.add(roseCard(turned));
     const unseen: number[] = [];
@@ -161,6 +169,7 @@ function readingOf({ state, def }: Pick<BotContext, 'state' | 'def'>): Reading {
     for (let w = 0; w < WORLDS; w++) {
       const rng = mulberry32((seed + Math.imul(w + 1, 40503)) >>> 0);
       const left = unseen.slice();
+      const stand = backs.map(() => -1);
       const dealt = known.map((h, s) => {
         if (!backs[s]) return h;
         const could = left.filter((c) => !voids[s]!.has(ROSE_SUITS[(c / 13) | 0]!));
@@ -171,17 +180,73 @@ function readingOf({ state, def }: Pick<BotContext, 'state' | 'def'>): Reading {
         const from = fits.length > 0 ? fits : left;
         const c = from[rng.nextInt(from.length)]!;
         left.splice(left.indexOf(c), 1);
+        stand[s] = c;
         return [...h, { suit: ROSE_SUITS[(c / 13) | 0]!, rank: ((c % 13) + 2) as Card['rank'], id: `rose-guess-${c}` }];
       });
       const start = rosePos(dealt, trump, leader);
       const bids = roseBids(start, GUESS_BID_SAMPLES, rng, READ.eps);
-      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }] });
+      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand });
     }
   }
-  r = { worlds, seed };
+  const r: Reading = { worlds, seed, known: cards.map((h) => new Set(h)) };
+  readings.delete(key);
   readings.set(key, r);
   if (readings.size > KEEP) readings.delete(readings.keys().next().value!);
   return r;
+}
+
+const setCard = (p: RosePos, seat: number, c: number, on: boolean): void => {
+  const k = seat * 4 + ((c / 13) | 0);
+  p.hands[k] = on ? (p.hands[k] ?? 0) | (1 << (c % 13)) : (p.hands[k] ?? 0) & ~(1 << (c % 13));
+};
+
+/**
+ * Is a kept reading still this hand's? Every card it knew is still known, and
+ * a seat knows at most one card more: the face-down card it has since played,
+ * which each guess is then put right by (a seat guessed to hold that card
+ * takes the stand-in). A hand taken back to before such a play is read anew,
+ * so nothing learnt from the play outlives it.
+ */
+function sameHand(r: Reading, cards: readonly (readonly number[])[], backs: readonly boolean[]): boolean {
+  const shown: number[] = [];
+  for (let s = 0; s < cards.length; s++) {
+    const was = r.known[s];
+    const now = cards[s]!;
+    if (!was || now.length < was.size || now.length > was.size + 1) return false;
+    let extra = -1;
+    let old = 0;
+    for (const c of now) {
+      if (was.has(c)) old++;
+      else extra = c;
+    }
+    if (old !== was.size) return false;
+    const guessed = r.worlds[0]!.stand[s]! >= 0;
+    // A card back the reading has no guess for, or a guess for a card already seen when it was made.
+    if (backs[s] ? !guessed || extra >= 0 : now.length !== was.size && !guessed) return false;
+    if (!backs[s] && guessed && extra < 0) return false;
+    shown.push(extra);
+  }
+  shown.forEach((c, s) => {
+    if (c < 0) return;
+    for (const w of r.worlds) {
+      const x = w.stand[s]!;
+      if (x < 0) continue;
+      if (x !== c) {
+        for (let o = 0; o < cards.length; o++) {
+          if (o !== s && w.stand[o] === c) {
+            setCard(w.start, o, c, false);
+            setCard(w.start, o, x, true);
+            w.stand[o] = x;
+          }
+        }
+        setCard(w.start, s, x, false);
+        setCard(w.start, s, c, true);
+      }
+      w.stand[s] = -1;
+    }
+    (r.known[s] as Set<number>).add(c);
+  });
+  return true;
 }
 
 /** Fold a challenge into a belief: a right one opens the seal, a wrong one strikes its number. */
@@ -217,7 +282,7 @@ interface Seen {
 }
 
 /** The position now in every guess, what each believes of every seat's bid, and the table's belief: their average. */
-function tableOf(ctx: Pick<BotContext, 'state' | 'def'>): { reading: Reading; seen: Seen[]; pos: RosePos; belief: RoseBelief } {
+function tableOf(ctx: Pick<BotContext, 'state' | 'def' | 'seat'>): { reading: Reading; seen: Seen[]; pos: RosePos; belief: RoseBelief } {
   const { state } = ctx;
   const reading = readingOf(ctx);
   const plays = playsOf(state);
@@ -237,7 +302,7 @@ function tableOf(ctx: Pick<BotContext, 'state' | 'def'>): { reading: Reading; se
       } else {
         let belief = step.belief;
         for (let i = step.folded; i < due; i++) belief = fold(belief, challenges[i]!);
-        belief = observe(belief, pos, card, READ, mulberry32((reading.seed ^ Math.imul(k + 1 + at * 97, 2654435761)) >>> 0));
+        belief = observe(belief, pos, card, reading.worlds.length > 1 ? READ_GUESS : READ, mulberry32((reading.seed ^ Math.imul(k + 1 + at * 97, 2654435761)) >>> 0));
         step = { card, folded: due, belief };
         world.steps.length = k + 1;
         world.steps.push(step);
@@ -328,12 +393,12 @@ export function roseChallenge(ctx: BotContext, level: RoseLevel): { readonly tar
 }
 
 /** What the table believes of each seat's bid now: for a view that shows the reading (and the tests). */
-export function roseBelief(ctx: Pick<BotContext, 'state' | 'def'>): RoseBelief {
+export function roseBelief(ctx: Pick<BotContext, 'state' | 'def' | 'seat'>): RoseBelief {
   return tableOf(ctx).belief;
 }
 
 /** Every seat's natural bid, from the open cards. */
-export function roseNatural(ctx: Pick<BotContext, 'state' | 'def'>): readonly number[] {
+export function roseNatural(ctx: Pick<BotContext, 'state' | 'def' | 'seat'>): readonly number[] {
   const worlds = readingOf(ctx).worlds;
   return worlds[0]!.bids.natural.map((_, s) => mostOften(worlds.map((w) => w.bids.natural[s] ?? 0)));
 }
