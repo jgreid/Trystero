@@ -36,7 +36,7 @@ import { handNoun } from '../data/handNoun.js';
 import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
-import { betaOf } from '../data/beta.js';
+import { betaOf, betaRules } from '../data/beta.js';
 
 // Skat's breakdown (the value's sum, the skat): only that game asks for it.
 // Bridge's contract line and field sheet: only Bridge's, so off the other games' summaries.
@@ -285,7 +285,7 @@ export function HandSummaryModal({
                 key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
                 program={beta}
                 endpoint={feedback.endpoint}
-                context={{ ...feedback.context, options: { ...feedback.context.options, rules: beta.rules } }}
+                context={{ ...feedback.context, options: { ...feedback.context.options, rules: betaRules(beta, hand?.houseRules ?? match.houseRules) } }}
                 gameOver={gameOver}
               />
             </Suspense>

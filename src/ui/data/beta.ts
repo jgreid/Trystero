@@ -66,6 +66,17 @@ export const BETA: Readonly<Record<string, BetaProgram>> = {
 
 export const betaOf = (gameId: string): BetaProgram | null => BETA[gameId] ?? null;
 
+/**
+ * The rules an answer was given under: the program's name for the game as it
+ * ships, then every house rule switched on at this table ("face-down-1" or
+ * "face-down-1+rightCallDouble"), so an answer at a table trying a variant is
+ * read against that variant. Kept within the wire's 64 characters.
+ */
+export function betaRules(program: BetaProgram, houseRules?: Readonly<Record<string, boolean>>): string {
+  const on = Object.keys(houseRules ?? {}).filter((id) => houseRules?.[id] === true).sort();
+  return [program.rules, ...on].join('+').slice(0, 64);
+}
+
 /** The question for this summary: the match's own when it is over, else the next in the list after `asked` answers. */
 export function betaQuestion(program: BetaProgram, asked: number, matchOver: boolean): BetaQuestion {
   if (matchOver) return program.match;

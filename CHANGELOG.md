@@ -26,7 +26,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   leads the summary's foot in the text's own colour, the thumbs beside it
   (on a phone it stands in for them), and never holds up Next hand. An
   answer is sent at once, with the name of the rules in play
-  (`options.rules`), as `answers` on the feedback entry (`src/wire/feedback.ts`;
+  (`options.rules`: the shipped game's, plus each house rule switched on
+  at that table), as `answers` on the feedback entry (`src/wire/feedback.ts`;
   verdict `'none'` when no thumb was tapped, which is not counted as a
   vote); the `?feedback` page and `npm run feedback` count each question's
   answers, and the CSV has them. A second game goes into beta by adding an

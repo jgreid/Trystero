@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { betaAnswered, betaAsked } from '../../src/ui/data/betaAsked.js';
-import { BETA, betaOf, betaQuestion, betaQuestionText } from '../../src/ui/data/beta.js';
+import { BETA, betaOf, betaQuestion, betaQuestionText, betaRules } from '../../src/ui/data/beta.js';
 import { GAME_CATALOG } from '../../src/ui/data/gameCatalog.js';
 import { GameLibrary } from '../../src/ui/components/WelcomeModal/GameLibrary.js';
 import { parseFeedback } from '../../src/wire/feedback.js';
@@ -43,6 +43,14 @@ describe('the beta registry', () => {
     expect(asked).toEqual(program.hand.map((q) => q.id));
     expect(betaQuestion(program, program.hand.length, false)).toBe(program.hand[0]);
     expect(betaQuestion(program, 3, true)).toBe(program.match);
+  });
+
+  it('names the rules an answer was given under: the shipped game, plus each house rule on at the table', () => {
+    const program = betaOf('underTheRose')!;
+    expect(betaRules(program)).toBe(program.rules);
+    expect(betaRules(program, { rightCallDouble: false })).toBe(program.rules);
+    expect(betaRules(program, { zebra: true, rightCallDouble: true, off: false })).toBe(`${program.rules}+rightCallDouble+zebra`);
+    expect(betaRules(program, { ['x'.repeat(80)]: true }).length).toBe(64);
   });
 
   it('a question is asked until it is answered: the place in the list is kept in the browser', () => {
