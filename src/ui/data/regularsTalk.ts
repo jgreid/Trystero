@@ -26,6 +26,7 @@ import {
   isClaudeSeatGame,
   isRegularGame,
   parseMatchReply,
+  MAX_LINE_LENGTH,
   plainLine,
   type MatchReply,
   type MatchRequest,
@@ -48,6 +49,8 @@ export interface RegularMemory {
   readonly later?: string;
   /** The local day of the last match this regular spoke about (YYYY-MM-DD). */
   readonly last?: string;
+  /** Its closing line that day, sent back so the next one is not the same line again. */
+  readonly said?: string;
 }
 
 interface Stored {
@@ -95,6 +98,7 @@ function memoryOf(s: Stored, name: string): RegularMemory {
     ...(typeof m.soon === 'string' ? { soon: m.soon } : {}),
     ...(typeof m.later === 'string' ? { later: m.later } : {}),
     ...(typeof m.last === 'string' ? { last: m.last } : {}),
+    ...(typeof m.said === 'string' && plainLine(m.said, MAX_LINE_LENGTH) === m.said ? { said: m.said } : {}),
   };
 }
 
@@ -135,7 +139,7 @@ export function daysBetween(from: string, to: string): number | null {
 
 /** Keep a regular's reply: its notebook and the greetings for next time. */
 export function keepReply(name: string, reply: MatchReply, day: string): void {
-  put(name, { notes: reply.notes, soon: reply.soon, later: reply.later, last: day });
+  put(name, { notes: reply.notes, soon: reply.soon, later: reply.later, last: day, said: reply.closing });
 }
 
 /**
@@ -156,7 +160,7 @@ export function takeGreeting(names: readonly (string | null)[], today: string = 
   const { seat, name, m } = best as { seat: number; name: string; m: RegularMemory };
   const away = m.last !== undefined ? daysBetween(m.last, today) : null;
   const text = plainLine(away !== null && away <= SOON_DAYS ? m.soon : m.later, 400);
-  put(name, { notes: m.notes, ...(m.last !== undefined ? { last: m.last } : {}) });
+  put(name, { notes: m.notes, ...(m.last !== undefined ? { last: m.last } : {}), ...(m.said !== undefined ? { said: m.said } : {}) });
   return text === null ? null : { seat, text };
 }
 
@@ -450,6 +454,7 @@ export function matchRequest(a: MatchAsk): { readonly seat: SeatIndex; readonly 
       hands: [...a.hands.slice(-(MAX_HAND_LINES - 1)), ...(summary === null ? [] : [summary])],
       notes: memory.notes,
       ...(who.coach ? { coach: true as const } : {}),
+      ...(memory.said !== undefined ? { said: memory.said } : {}),
     },
   };
 }

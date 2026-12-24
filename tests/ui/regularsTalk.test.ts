@@ -216,6 +216,9 @@ describe('the request for a finished match', () => {
     expect(asked.request.regular).toBe(A);
     expect(asked.request.notes).toEqual(REPLY.notes);
     expect(asked.request.daysSince).toBe(3);
+    // The line said last time goes back with the request, so the next is not the same line.
+    expect(asked.request.said).toBe(REPLY.closing);
+    expect(parseMatchRequest(asked.request).ok).toBe(true);
     expect(matchRequest({ def: GAMES.euchre, gameId: 'euchre', playerNames: NAMES, seats: SEATS, scores: [10, 4, 10, 4], winners: [0, 2], hands: ['Hand 1.'], record: () => ({ wins: 1, losses: 0, ties: 0 }) })).toBeNull();
   });
 });

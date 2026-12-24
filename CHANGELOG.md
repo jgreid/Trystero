@@ -9,6 +9,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **A regular's closing line is one thought, not a form.** The first real lines read "stilted and formulaic":
+  the Coach was asked for praise, a correction and a challenge in three short sentences every match, and every
+  regular for "short sentences, plain words". Now the code picks what tonight's line is about (`closingBeat` in
+  `src/wire/regulars.ts`: for the Coach only the correction, or only praise, or the night as a whole, and a
+  correction only when the hand lines state something to mend; for the others one hand, the record, the finish
+  or a habit), a different subject as the matches go by, and the model is asked for the way a person talks
+  across a card table. The line said last time is kept with the notebook (in the browser) and sent back so the
+  next does not open or run the same way. The Worker must deploy with the app. Unheard from a real model as
+  yet. Tests: `tests/wire/regulars.test.ts`, `tests/ui/regularsTalk.test.ts`.
+
 ## 5.1.0 — 2026-12-24
 
 A friend's play of the daily Bridge board beside yours, and Claude at the table behind two switches that are
