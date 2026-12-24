@@ -9,7 +9,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.1.0 — 2026-12-24
+
+A friend's play of the daily Bridge board beside yours, and Claude at the table behind two switches that are
+off. The Worker must deploy with the app (the `v5.1.0` tag does both, and applies Durable Object migration
+`v4`). No wire change to the game protocol.
 
 **The post-mortem: a friend's play of the daily Bridge board, beside yours.** The first thing built from the
 community proposal (a parlor for groups of friends): the same deal gives friends something specific to argue
@@ -79,6 +83,13 @@ Anthropic API key. No wire change.
 - Settings → Save's privacy note and `docs/PRIVACY.md` say what the two switches send; `docs/RUNBOOK.md` has
   the setup. Tests: `tests/wire/regulars.test.ts`, `tests/worker/regulars.test.ts`,
   `tests/ui/regularsTalk.test.ts`, `tests/ui/seatCard.test.tsx`, `tests/voiceTest.test.ts`.
+
+**A production deploy that landed no longer reads as failed.** The deploy's last step asked the Worker's
+`/healthz` at `VITE_LOBBY_URL` only. Since production moved to its own domain, that zone turns a GitHub
+runner's `curl` away with 403 though players reach it, so the 5.0.0 and 5.0.1 deploys ran red after the
+Worker and the app were both live. The step (`.github/workflows/deploy.yml`) now also asks the Worker's
+`workers.dev` address, read from what `wrangler deploy` printed, and passes only when an answer carries the
+commit just deployed, so a stale Worker fails it where any answer used to pass.
 
 ## 5.0.1 — 2026-12-22
 
