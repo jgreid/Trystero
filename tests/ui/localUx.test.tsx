@@ -154,7 +154,7 @@ describe('Play online on the intro stage (E2)', () => {
   it('says why when the lobby refuses, and is absent without a lobby', async () => {
     const onPlayOnline = vi.fn(async () => Promise.reject(new Error('create-match failed (429): slow down')));
     const { unmount } = render(<WelcomeModal onBegin={() => {}} onPlayOnline={onPlayOnline} />);
-    fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /spades/i })[0]!);
     await screen.findByRole('dialog', { name: /intro$/ });
     fireEvent.click(screen.getByRole('button', { name: 'Play with friends' }));
     await act(async () => {
@@ -165,7 +165,7 @@ describe('Play online on the intro stage (E2)', () => {
     unmount();
     render(<WelcomeModal onBegin={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: /whist/i })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: /spades/i })[0]!);
     await screen.findByRole('dialog', { name: /intro$/ });
     expect(screen.queryByRole('button', { name: 'Play with friends' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Begin' })).toBeTruthy();

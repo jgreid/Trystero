@@ -11,6 +11,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+**Nine games up front, and Bridge opens against a field.** Twelve tiles were a lot to face cold, and the front
+page was in the order a stranger might know the games, not the order this table plays them.
+
+- **The front page is nine games** (`FRONT_PAGE` in `gameCatalog.tsx`), the ones played most here, in that
+  order: Hearts, Bridge, The Muted Horn, Under the Rose, Maxwell's Demon, Pinochle, Spades, Euchre and Sloppy
+  Seconds. Under the Rose comes up from the back room; Oh Hell, Whist, Five Hundred and Skat go behind its
+  door ("The back room · 14 more games"). Nobody loses a game: the door stands open for anyone with a record
+  at a game behind it, and a filter still searches every game.
+- **Bridge's tile opens on scoring against a field (IMPs)**, the scoring the daily board already uses; total
+  points is still one choice away on the same page. A player who has used one keeps it (`openingVariant`):
+  the tile opens on the Bridge at the table when there is one, else on the only scoring they have finished a
+  match of. The tile's "won 2 of 5" now counts matches scored either way.
+- Tests: `tests/ui/home.test.tsx` (the nine and their order, the four behind the door, Bridge's opening
+  scoring and the rule for a returning player). The Playwright specs that start a game of Whist open the back
+  room first (`e2e/backRoom.ts`). The 5.2 note on the home screen says both (`whatsNew.ts`).
+
 - **Under the Rose: one card of your choice face down** (wire v20; the Worker
   deploys with the app). Before the bidding each player looks at their own
   seven cards and turns one face down; only then are the other six of every

@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, GAME_ORDER } from '../../src/ui/data/gameCatalog.js';
+import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, GAME_ORDER, openingVariant } from '../../src/ui/data/gameCatalog.js';
 import { gameTraits, passesFilters, traitLine } from '../../src/ui/data/gameFilters.js';
 import { WelcomeModal } from '../../src/ui/components/WelcomeModal.js';
 
@@ -50,14 +50,17 @@ describe('the home screen', () => {
     expect(within(games).getByRole('group', { name: 'Hearts' })).toBeTruthy();
   });
 
-  it('the front page holds twelve games; the rest are behind one door, and a filter searches them all', () => {
-    expect(FRONT_PAGE).toHaveLength(12);
+  it('the front page holds nine games; the rest are behind one door, and a filter searches them all', () => {
+    // The nine played most at this table, in that order (5.2).
+    expect(FRONT_PAGE).toEqual(['hearts', 'bridge', 'mutedHorn', 'underTheRose', 'wizard', 'pinochle', 'spades', 'euchre', 'sloppySeconds']);
     // Every game is on the front page, in the back room, or a choice inside another game: none is lost.
     expect([...FRONT_PAGE, ...BACK_ROOM, 'bridgeImps'].sort()).toEqual([...GAME_ORDER].sort());
     render(<WelcomeModal onBegin={() => {}} />);
     const games = screen.getByRole('region', { name: 'Games' });
     expect(within(games).queryByRole('group', { name: 'Rook' })).toBeNull();
-    const door = within(games).getByRole('button', { name: /^The back room · 11 more games/ });
+    // Oh Hell, Whist, Five Hundred and Skat went behind the door when the front page became nine.
+    for (const name of ['Oh Hell', 'Whist', 'Five Hundred', 'Skat']) expect(within(games).queryByRole('group', { name })).toBeNull();
+    const door = within(games).getByRole('button', { name: /^The back room · 14 more games/ });
     expect(door.getAttribute('aria-expanded')).toBe('false');
     // A filter looks through the back room too, and the door stands down while it does.
     fireEvent.click(screen.getByRole('button', { name: 'Three players' }));
@@ -71,17 +74,35 @@ describe('the home screen', () => {
     expect(within(games).queryByRole('group', { name: /Duplicate/ })).toBeNull();
   });
 
-  it('Bridge offers its two ways of scoring on one page', async () => {
+  it('Bridge offers its two ways of scoring on one page, and opens against a field', async () => {
     const onBegin = vi.fn();
     render(<WelcomeModal onBegin={onBegin} />);
     fireEvent.click(within(screen.getByRole('group', { name: 'Bridge' })).getByRole('button'));
-    await screen.findByRole('dialog', { name: /Bridge — intro$/ });
-    const scoring = screen.getByRole('group', { name: 'Scoring' });
-    expect(within(scoring).getByRole('button', { name: 'Total points' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(within(scoring).getByRole('button', { name: 'Against a field (IMPs)' }));
     await screen.findByRole('dialog', { name: /Duplicate Bridge \(IMPs\) — intro$/ });
+    const scoring = screen.getByRole('group', { name: 'Scoring' });
+    expect(within(scoring).getByRole('button', { name: 'Against a field (IMPs)' }).getAttribute('aria-pressed')).toBe('true');
+    // Total points is one choice away, and the choice made is the game begun.
+    fireEvent.click(within(scoring).getByRole('button', { name: 'Total points' }));
+    await screen.findByRole('dialog', { name: /Bridge — intro$/ });
     fireEvent.click(screen.getByRole('button', { name: /^Begin$/ }));
-    expect(onBegin.mock.calls[0]![0]).toBe('bridgeImps');
+    expect(onBegin.mock.calls[0]![0]).toBe('bridge');
+  });
+
+  it('Bridge opens on the scoring last used: the game at the table, else the only one with a finished match', async () => {
+    const none = () => false;
+    expect(openingVariant('bridge', undefined, none)).toBe('bridgeImps');
+    expect(openingVariant('bridge', 'whist', none)).toBe('bridgeImps');
+    expect(openingVariant('bridge', 'bridge', none)).toBe('bridge');
+    expect(openingVariant('bridge', 'bridgeImps', (g) => g === 'bridge')).toBe('bridgeImps');
+    expect(openingVariant('bridge', 'hearts', (g) => g === 'bridge')).toBe('bridge');
+    expect(openingVariant('bridge', 'hearts', () => true)).toBe('bridgeImps');
+    // A game with one way of scoring opens as itself.
+    expect(openingVariant('hearts', 'bridge', none)).toBe('hearts');
+    // At the screen: a table that is playing total points opens Bridge on total points.
+    render(<WelcomeModal onBegin={() => {}} currentGameId="bridge" />);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Bridge' })).getByRole('button'));
+    await screen.findByRole('dialog', { name: /Bridge — intro$/ });
+    expect(within(screen.getByRole('group', { name: 'Scoring' })).getByRole('button', { name: 'Total points' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('shows Continue for a match in progress', () => {

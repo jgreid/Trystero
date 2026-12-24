@@ -37,7 +37,7 @@ sideways has a one-screen table of its own.
 - **Twenty-four trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
   Hell, Hearts, Maxwell's Demon, Diminishing Whist, Spades, Bridge, Duplicate Bridge (IMPs),
   Euchre, Knockout Whist, Ninety-Nine, Black Maria and Skat for three players, Five
-  Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle, Rook, Under the Rose, and The Muted Horn, where three to five play on one side) against bots, with a rules page and a per-game intro. The welcome screen opens on twelve of them; **The back room** on the same screen holds eleven more, and Duplicate Bridge is a choice on Bridge's own page. Settings (the **settings** button, or
+  Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle, Rook, Under the Rose, and The Muted Horn, where three to five play on one side) against bots, with a rules page and a per-game intro. The welcome screen opens on nine of them; **The back room** on the same screen holds fourteen more, and Duplicate Bridge is a choice on Bridge's own page. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
 - **Play with friends** (one to three; up to five at a table of six), from a game's intro, beside **Play the bots**.

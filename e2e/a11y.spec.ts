@@ -5,6 +5,7 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 async function expectNoSeriousViolations(page: Page, screen: string): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -36,6 +37,7 @@ for (const theme of ['night', 'light'] as const) {
     expect(colourFades, 'no palette fade on load').toBe(0);
     await expectNoSeriousViolations(page, `${theme} picker`);
 
+    await openBackRoom(page);
     await page.getByRole('button', { name: /whist/i }).first().click();
     await expect(page.getByRole('button', { name: /^(begin|restart whist)$/i })).toBeVisible();
     await expectNoSeriousViolations(page, `${theme} intro`);
@@ -68,6 +70,7 @@ for (const [look, name, ground] of [
       .toBe(ground);
     await expectNoSeriousViolations(page, `${look} picker`);
 
+    await openBackRoom(page);
     await page.getByRole('button', { name: /whist/i }).first().click();
     await expect(page.getByRole('button', { name: /^(begin|restart whist)$/i })).toBeVisible();
     await expectNoSeriousViolations(page, `${look} intro`);

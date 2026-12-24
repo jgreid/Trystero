@@ -6,9 +6,11 @@
 // correctness — the vitest engine suite covers that.
 
 import { expect, test, type Page } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 async function startMatch(page: Page): Promise<void> {
   // Picker stage: pick the default game (Whist) by tile.
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   // Intro stage: Begin advances to the table.
   await page.getByRole('button', { name: /^begin$/i }).click();
@@ -83,6 +85,7 @@ test('a table look chosen in Settings restyles the table and is kept', async ({ 
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
+  await openBackRoom(page);
   await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   const log = page.getByRole('complementary', { name: 'Scores and history' });
@@ -106,6 +109,7 @@ test('a table look shows in a narrow window, and on the Settings dialog itself',
   await page.addInitScript(() => window.localStorage.clear());
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto('/');
+  await openBackRoom(page);
   await page.getByRole('dialog').getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   const goal = page.getByTestId('goal-bar');
