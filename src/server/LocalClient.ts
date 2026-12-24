@@ -32,6 +32,7 @@ import type {
 } from '../core/types.js';
 import { usesBiddingSystems } from '../core/types.js';
 import { tableStyles } from '../bots/tableStyles.js';
+import { playsDown } from '../bots/form.js';
 import { chooseMoveForPhase, fallbackMove, legalizeBotMove } from '../core/botMove.js';
 import type { BotStrategy } from '../bots/index.js';
 import type {
@@ -52,6 +53,12 @@ import {
 export interface LocalClientOptions {
   readonly playerId: PlayerId;
   readonly bot: BotStrategy;
+  /**
+   * The bot one level below `bot`, for a regular in one of its worst games
+   * (bots/form.ts): played instead of `bot` while the seat's name and the
+   * table say so. Absent: the seat always plays `bot`.
+   */
+  readonly lower?: BotStrategy;
   readonly send: (msg: ClientMessage) => void;
   readonly rng: PRNG;
   readonly def: GameDef;
@@ -153,7 +160,7 @@ export class LocalClient {
     // before its first move; pushes that land meanwhile only update the view,
     // and the load's completion acts once, on the latest one.
     if (this.preparing) return;
-    const loading = this.opts.bot.prepare?.(this.opts.def);
+    const loading = this.opts.bot.prepare?.(this.opts.def) ?? this.opts.lower?.prepare?.(this.opts.def);
     if (loading) {
       this.preparing = true;
       const resume = (): void => {
@@ -241,12 +248,20 @@ export class LocalClient {
     return styles ? { systems: ['sa', 'sa'], styles } : undefined;
   }
 
+  /** The bot that plays this seat now: `lower` in one of its regular's worst games, unless it partners a person. */
+  private strategyFor(seat: SeatIndex): BotStrategy {
+    const { lower, def } = this.opts;
+    const presence = this.presence;
+    if (lower === undefined || presence === null) return this.opts.bot;
+    return playsDown(def.id, this.seatNames, (s) => presence[s] === 'bot', def.partnerships, seat) ? lower : this.opts.bot;
+  }
+
   private decide(state: HandState, seat: SeatIndex): Move | null {
     // The shared driver (C4): a bot without chooseBid bids the hook-aware
     // default rather than a bare 0, which the Oh Hell dealer may not bid —
     // and since this client doesn't retry on an error, would wedge the match.
     const agreements = this.agreements();
-    return chooseMoveForPhase(this.opts.bot, { state, def: this.opts.def, seat, rng: this.opts.rng, ...(agreements ? { agreements } : {}) });
+    return chooseMoveForPhase(this.strategyFor(this.seat ?? seat), { state, def: this.opts.def, seat, rng: this.opts.rng, ...(agreements ? { agreements } : {}) });
   }
 
 

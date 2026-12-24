@@ -17,6 +17,7 @@
 // the scores; never another hand) and may choose a different legal card.
 // Pure except for localStorage and fetch; no React.
 
+import { REGULARS_KEY } from './coachName.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
 import {
   CLAUDE_SEAT_NAME,
@@ -35,7 +36,7 @@ import {
   type SeatTrick,
 } from '../../wire/regulars.js';
 
-const KEY = 'trystero:regulars:v1';
+const KEY = REGULARS_KEY;
 /** Back within this many days, a regular says its "soon" greeting. */
 export const SOON_DAYS = 5;
 /** How long a greeting stays on the table, in ms: it is longer than a quip and the readers are not in a hurry. */

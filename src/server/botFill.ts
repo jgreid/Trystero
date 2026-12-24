@@ -25,6 +25,8 @@ import type { GameDef, PRNG } from '../core/types.js';
 import { withTemperament, type BotStrategy } from '../bots/types.js';
 import { regularFor } from '../bots/regulars.js';
 import { tacticianBot } from '../bots/tactician.js';
+import { noviceBot } from '../bots/novice.js';
+import { stepDown } from '../bots/form.js';
 import { temperamentOf } from '../bots/temperament.js';
 import { mulberry32 } from '../modules/prng.js';
 import type { ClientMessage, PlayerId } from '../wire/types.js';
@@ -98,6 +100,8 @@ export interface PacedBotClientOptions {
   /** The name the bot joins under (bot fill names its bots; a stand-in keeps its player's). */
   readonly name?: string;
   readonly strategy: BotStrategy;
+  /** The bot one level below `strategy`, for a regular in one of its worst games (LocalClient `lower`). */
+  readonly lower?: BotStrategy;
   readonly rng: PRNG;
   readonly def: GameDef;
   /** Delay before each move is sent (0 still defers to a timer tick). */
@@ -154,6 +158,7 @@ export function pacedBotClient(server: InProcessServer, opts: PacedBotClientOpti
   const client = new LocalClient({
     playerId: opts.playerId,
     bot: opts.strategy,
+    ...(opts.lower !== undefined ? { lower: opts.lower } : {}),
     send,
     rng: opts.rng,
     def: opts.def,
@@ -201,6 +206,8 @@ export function fillSeatsWithBots(
   opts: BotFillOptions,
 ): BotFillHandle {
   const strategy = opts.strategy ?? tacticianBot;
+  const below = stepDown(strategy.id);
+  const lower = below === 'tactician' ? tacticianBot : below === 'novice' ? noviceBot : null;
   const moveDelayMs = opts.moveDelayMs ?? 0;
   const clients: PacedBotClient[] = [];
 
@@ -228,6 +235,8 @@ export function fillSeatsWithBots(
       playerId: botId,
       ...(name !== undefined ? { name } : {}),
       strategy: name !== undefined ? withTemperament(strategy, temperamentOf(name)) : strategy,
+      // In one of its worst games a regular plays a level down (bots/form.ts).
+      ...(name !== undefined && lower !== null ? { lower: withTemperament(lower, temperamentOf(name)) } : {}),
       rng: mulberry32((opts.seed ^ ((i + 1) * 0x9e3779b9)) >>> 0),
       def: opts.def,
       moveDelayMs,

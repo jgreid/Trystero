@@ -21,6 +21,8 @@ describe('Bridge bots at a friends’ table bid in their names’ styles', () =>
     const seen = new Map<SeatIndex, BiddingAgreements | undefined>();
     const spy: BotStrategy = {
       ...tacticianBot,
+      // Its own id: no level stands below it, so no regular plays down here (bots/form.ts has its own tests).
+      id: 'spy',
       chooseCall: (ctx: BotContext) => {
         seen.set(ctx.seat, ctx.agreements);
         return tacticianBot.chooseCall!(ctx);

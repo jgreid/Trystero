@@ -20,7 +20,7 @@
 // characters. Everything here is pure.
 
 import { PYNCHON_NAMES } from '../bots/regulars.js';
-import { temperamentOf } from '../bots/temperament.js';
+import { roleIdOf, type RoleId } from '../bots/form.js';
 import { isClaudeSeatGame, type ClaudeSeatGame } from './claudeSeat.js';
 
 /** The games a regular can talk about (step 1). */
@@ -87,15 +87,8 @@ const HOST: Role = { id: 'host', brief: 'Warm and welcoming. Notices when the pl
 const GAMBLER: Role = { id: 'gambler', brief: 'Loves a bold play, their own or the player\'s, and the story of a hand more than its score. A little superstitious. Cheerful in defeat when it was a good gamble.' };
 const NEEDLER: Role = { id: 'needler', brief: 'A rival who keeps score. Teases, remembers every defeat, and owes the player one. The needling is fond, never cruel.' };
 
-/** Six voices (Jeff, 2026-12-23: six that are easy to tell apart, not nine), by nerve then aim. */
-const ROLES: readonly (readonly Role[])[] = [
-  // nerve < 0 (cautious): aim < 0, aim = 0, aim > 0
-  [PHILOSOPHER, PHILOSOPHER, BOOKKEEPER],
-  // nerve = 0
-  [QUIET_ONE, HOST, BOOKKEEPER],
-  // nerve > 0 (bold)
-  [GAMBLER, GAMBLER, NEEDLER],
-];
+/** Six voices (Jeff, 2026-12-23: six that are easy to tell apart, not nine): which one a name has is `roleIdOf` (bots/form.ts). */
+const ROLES: Readonly<Record<RoleId, Role>> = { philosopher: PHILOSOPHER, bookkeeper: BOOKKEEPER, 'quiet-one': QUIET_ONE, host: HOST, gambler: GAMBLER, needler: NEEDLER };
 
 /**
  * The Coach (Jeff's key role, 2026-12-22): the one role that belongs to a
@@ -132,12 +125,9 @@ export const COACH: Role = {
   ].join(' '),
 };
 
-const sign = (x: number): 0 | 1 | 2 => (x < 0 ? 0 : x > 0 ? 2 : 1);
-
 /** The role `name` plays: the same at every table and every visit. */
 export function roleOf(name: string): Role {
-  const t = temperamentOf(name);
-  return ROLES[sign(t.nerve ?? 0)]![sign(t.aim ?? 0)]!;
+  return ROLES[roleIdOf(name)];
 }
 
 // ─── A finished match ──────────────────────────────────────────────────────

@@ -144,6 +144,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   pair of bots bids in the style its nerve gives (`bots/tableStyles.ts`).
   Next: nerve and aim in the other games, tempo for the Tactician. A stand-in for a player who is away
   plays the even temperament.
+- **A regular's worst games are a level down; its best games are not a level up.** Five of the six kinds of
+  regular play one level below the table's in one or two games (`bots/form.ts`). Nothing makes a regular
+  stronger than the level chosen, so "best at" is only "not worst at" plus what its temperament suits. Two
+  pairings were left off because one of the two steps did not show (the Gambler at Ninety-Nine: the Standard
+  bot is no better than the Beginner there by hand score; the Philosopher at Pitch: the expert is no better than
+  the Standard bot), so the Gambler and the Philosopher have one worst game each. A friends' table does not
+  know who a player's Coach is, so the Coach is spared only at a table alone; and a fill bot whose partner is
+  away plays down until the partner returns (the leftover the Bridge styles have).
 - **Five Hundred: the misère bidder judges a hand by a count of dangerous
   cards** (`MISERE_MAKE`), which cannot tell a hand with a long safe suit
   from one without. Both sides of the play are solved

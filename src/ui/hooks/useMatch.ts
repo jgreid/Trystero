@@ -10,6 +10,7 @@
 // current hand's seed is exposed, kept in the snapshot, and shown in
 // Diagnostics, so "that hand was weird" names a reproducible deal.
 
+import { stepDown } from '../../bots/form.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyMove,
@@ -90,6 +91,11 @@ export interface UseMatchOptions {
    * (a seeded table, a guided hand): every bot plays the even temperament.
    */
   readonly seatNames?: readonly string[] | undefined;
+  /**
+   * The seats whose regular is in one of its worst games (bots/form.ts): each
+   * plays the bot one level below its own. Absent: every seat plays its own.
+   */
+  readonly offSeats?: readonly boolean[] | undefined;
   /**
    * A second opinion on a bot's move (the Claude seat): called with the move
    * the seat's own bot chose, it may answer with another to play instead, or
@@ -260,6 +266,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
   agreementsRef.current = opts.agreements;
   const seatNamesRef = useRef(opts.seatNames);
   seatNamesRef.current = opts.seatNames;
+  const offSeatsRef = useRef(opts.offSeats);
+  offSeatsRef.current = opts.offSeats;
   const secondOpinionRef = useRef(opts.secondOpinion);
   secondOpinionRef.current = opts.secondOpinion;
   const onBotErrorRef = useRef(onBotError);
@@ -697,7 +705,8 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       // Off the main thread where there is a Web Worker (E9); in-thread and
       // synchronous otherwise. The seat's PRNG travels as its state word.
       const reply = runner.choose({
-        strategyId: strategy.id,
+        // A regular in one of its worst games plays a level down; the seat is still called by its own level.
+        strategyId: (offSeatsRef.current?.[seat] === true ? stepDown(strategy.id) : null) ?? strategy.id,
         defId: def.id,
         ...(def.seatCount !== undefined ? { seats: def.seatCount } : {}),
         state: hand,
