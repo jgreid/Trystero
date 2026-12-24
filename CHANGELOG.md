@@ -11,6 +11,31 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Under the Rose: one card of your choice face down** (wire v20; the Worker
+  deploys with the app). Before the bidding each player looks at their own
+  seven cards and turns one face down; only then are the other six of every
+  hand laid open. The card stays in the hand and is known to its owner alone
+  until it is played. Why: with every card shown a plain bid was caught by a
+  call two hands in three, a toll on bidding what you hold; a card hidden by
+  the deal ended the toll but made the odd bid a losing one, which leaves no
+  bluff to catch; a card the player chooses keeps bids as makeable as before
+  (63 %), catches a plain bid 39 % and an odd one 30 % of the time, and keeps
+  the player who reads the play 1.2 points a hand ahead of one who only
+  counts cards (16 mixes, 300 deals each: `lab/under-the-rose.md`, "The mix
+  of hidden cards and hidden bids"). Built as a pass of a new direction,
+  `'hide'` (`PassDirection`, `performHide` in the engine): the selection
+  becomes `HandState.faceDown`, and `openHands` is stamped then, not at the
+  deal. Views leave each other seat's face-down card out of `hands` and say
+  only that it is held (`faceDown`; `ownFaceDown` to its owner); a state
+  rebuilt from a view, or masked for a bot (`sealedFor`), holds a card back
+  in its place. The bots turn down their strongest card three hands in four
+  and read the table over four guesses at the cards they cannot see
+  (`roseBot.ts`). On screen: the pass picker asks for the card, each other
+  seat shows a card back beside its six cards, and your own hidden card is
+  marked. Tests: `tests/underTheRoseTable.test.ts` (the step, what each seat
+  and a spectator is sent, the card turned up by its play, no bot level
+  choosing differently when the other seats' hidden cards change), eight
+  `botTrajectory` rows re-recorded on purpose.
 - **Under the Rose: a third paper test, of the call and of a penalty suit**
   (`bench/under-the-rose-thorn.ts`, numbers in `lab/under-the-rose.md`; bench
   only, the game at the table is unchanged). Without the call the same seat
@@ -18,8 +43,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   is made 2.9 times a hand and is right 81 % of the time, and neither a
   dearer wrong call nor one call a table makes it a real guess. A penalty
   suit can be played for (a seat that counts it pays 21 % against 30 %) but
-  is mild and leaves the call as it was. One card held face down by each
-  player does what was wanted: 1.7 calls a hand, right 65 %.
+  is mild and leaves the call as it was. A fourth, of how many cards to
+  hide and who picks them, measured for the catch, led to the rule above.
 
 ## 5.1.0 — 2026-12-24
 
