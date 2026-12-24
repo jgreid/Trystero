@@ -22,13 +22,12 @@
 // sealed bids (`bidding.sealed`), open hands (`openHands`), and the challenge
 // move (`challenge`). The rules proper are in modules/underTheRose.ts.
 
-import type { BiddingProtocol, GameDef, HandScoreResult, HandState, SeatCount, SeatIndex } from '../core/types.js';
+import type { BiddingProtocol, Card, GameDef, HandScoreResult, HandState, SeatCount, SeatIndex } from '../core/types.js';
 import { fillSeats, playingSeats } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { ROSE_HAND, ROSE_MADE, roseScore, roseStake } from '../modules/underTheRose.js';
-import { biddingPhaseFor } from './phases.js';
 
 /** Hands in a match, as designed: seven hands of seven tricks. */
 const ROSE_MATCH = 7;
@@ -84,6 +83,23 @@ const scoringAt =
     return { handScores: scores, raw: scores, floored: fillSeats(N, () => false), breakdown };
   };
 
+/**
+ * The card a bot turns face down: its strongest (the highest trump, or else
+ * the highest card) three hands in four, and otherwise any card, so that the
+ * card it shows least is not always the one worth most. Which, is settled by
+ * the hand itself: no seat can tell from the open cards.
+ */
+function roseHide(state: HandState, seat: SeatIndex): readonly Card[] {
+  const hand = state.hands[seat] ?? [];
+  if (hand.length === 0) return [];
+  const strength = (c: Card): number => (c.suit === state.trump.suit ? 100 : 0) + c.rank;
+  let h = 2166136261;
+  for (const c of hand) for (let i = 0; i < c.id.length; i++) h = Math.imul(h ^ c.id.charCodeAt(i), 16777619);
+  h >>>= 0;
+  if (h % 4 === 0) return [hand[(h >>> 8) % hand.length]!];
+  return [hand.reduce((best, c) => (strength(c) > strength(best) ? c : best))];
+}
+
 const SIZES: readonly SeatCount[] = [3, 4, 5, 6];
 const built = new Map<SeatCount, GameDef>();
 const at = (n: SeatCount): GameDef => {
@@ -103,7 +119,9 @@ const make = (n: SeatCount): GameDef => ({
   seatOptions: SIZES,
   forSeats: at,
 
-  phaseSequence: ['bidding', 'playing', 'scoring'],
+  // Each seat turns one card of its choice face down, having seen only its own hand; then the rest lie open.
+  phaseSequence: ['passing', 'bidding', 'playing', 'scoring'],
+  passing: { passSize: 1, direction: () => 'hide', suggest: roseHide },
   bidding: biddingAt(n),
   openHands: true,
   challenge: {
@@ -112,14 +130,14 @@ const make = (n: SeatCount): GameDef => ({
     perSeat: 1,
   },
 
-  initialHandState: ({ deck, dealt, dealer }) => {
+  initialHandState: ({ deck, dealt }) => {
     const flipped = deck[dealt];
     if (!flipped) throw new Error('underTheRose: no card left to turn for trump');
     return {
       trump: { suit: flipped.suit, ineligible: null, flippedCard: flipped },
       breakStatus: {},
       bids: [null, null, null, null],
-      phase: biddingPhaseFor((((dealer + 1) % n) as SeatIndex)),
+      phase: { kind: 'passing', pass: { direction: 'hide', selections: [null, null, null, null] } },
     };
   },
 

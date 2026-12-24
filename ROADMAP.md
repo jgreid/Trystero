@@ -9,9 +9,14 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 ## Rules and variants
 
 - **Under the Rose: what only play can say.** The game is at the table (the
-  back room). The paper tests found calls frequent and usually right, which
-  could feel like a tax on being readable: watch what players say before
-  touching the stake. Not built: "how you were read" after a hand (the
+  back room), with one card of each player's choice face down. The bench
+  models that choice as always the strongest card; what players really hide,
+  and whether a caught bluff feels as good as it should, only play can say.
+  The bots' choice is plain (strongest three hands in four) and unmeasured
+  against alternatives. The edges between bots that search are fractions of
+  a point on hands worth seven (`lab/bot-experiments.md`, `rose-cheap-bluff`):
+  the Expert leads by choosing when to bluff, not by playing the cards
+  better, and nothing tried raised the share of bids made. Not built: "how you were read" after a hand (the
   table's belief about your bid, trick by trick) and a daily hand. On a phone the
   guided hand's first bid stands where the other seats' cards were (the coach
   counts them for you), and the open call picker covers the side seats'

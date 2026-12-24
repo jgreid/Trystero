@@ -141,8 +141,12 @@ export interface Vulnerability {
  *       and in the bidding phase's own `bids` for every viewer but its owner
  *       (`hiddenBids`, v12, now also set from the deal). A v18 client does
  *       not know the game, so it reloads.
+ *   v20: Under the Rose's face-down card: `faceDown` on the hand views (which
+ *       seats still hold one) and `ownFaceDown` on a player's view (their
+ *       own, by id); `hands` leaves each other seat's face-down card out. A
+ *       v19 client would show a hand one card short, so it reloads.
  */
-export const WIRE_VERSION = 19 as const;
+export const WIRE_VERSION = 20 as const;
 export type WireVersion = typeof WIRE_VERSION;
 
 /** Stable identifier for a connected player or spectator. Opaque to the server. */
@@ -287,6 +291,10 @@ export interface PlayerView {
    * Rose, wire v19): the whole table is open, so this hides nothing.
    */
   readonly hands?: SeatTuple<readonly Card[]>;
+  /** Which seats still hold a card face down (wire v20). Such a card is left out of `hands` for every seat but the viewer's own. */
+  readonly faceDown?: SeatTuple<boolean>;
+  /** The viewer's own face-down card, by id, while they hold it (wire v20). */
+  readonly ownFaceDown?: string;
   /** The challenges of sealed bids made this hand (wire v19); public. */
   readonly challenges?: readonly Challenge[];
   /** The exposed dummy seat (after the opening lead); null until then. */
@@ -383,6 +391,8 @@ export interface SpectatorView {
   readonly premium?: PremiumBid | null;
   /** Every seat's cards, when the hand is played face up (wire v19). */
   readonly hands?: SeatTuple<readonly Card[]>;
+  /** Which seats still hold a card face down (wire v20); a spectator is shown none of them. */
+  readonly faceDown?: SeatTuple<boolean>;
   /** The challenges of sealed bids made this hand (wire v19); public. */
   readonly challenges?: readonly Challenge[];
   readonly dummySeat: SeatIndex | null;
