@@ -30,7 +30,7 @@
 // when it is not the bid the seat's own reading of the table calls natural.
 // Intervals are 95 %: Wilson for a share, 1.96 standard errors for a mean.
 import '../src/bots/allBotKits.js';
-import type { Card, GameDef, SeatCount, SeatIndex } from '../src/core/types.js';
+import type { Card, GameDef, SeatCount } from '../src/core/types.js';
 import { applyMove, dealHand, finalizeHand, makeMatch } from '../src/core/engine.js';
 import { chooseMoveForPhase } from '../src/core/botMove.js';
 import { BOTS } from '../src/bots/index.js';
