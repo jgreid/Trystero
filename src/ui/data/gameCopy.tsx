@@ -564,7 +564,7 @@ export const GAME_COPY: Readonly<Record<GameId, GameCopy>> = {
       </>
     ),
     concepts: [
-      { num: '01', text: 'Seven cards each: six face up, one face down that only its owner knows. The next card is turned for trump. Everyone writes down a bid in secret: the exact number of tricks they will take.' },
+      { num: '01', text: 'Seven cards each, and a card turned for trump. Turn one card of your choice face down; then everyone lays the other six face up. Everyone writes down a bid in secret: the exact number of tricks they will take.' },
       { num: '02', text: 'Follow suit if you can. Take exactly your bid for 10 and a point a trick; one over or one under scores nothing.' },
       { num: '03', text: 'The call: once a hand, when you are about to lead to any trick after the first, you may name another player’s bid. Right, they pay you the stake and the bid lies face up. Wrong, you pay them.' },
       { num: '04', text: 'The stake is the number of tricks still to play: 6 before the second trick, 1 before the last. Early calls are guesses worth a lot; late ones are sure and worth little.' },

@@ -56,7 +56,8 @@ const MUTED_HORN =
 
 const UNDER_THE_ROSE =
   'Every hand is dealt face up, all but one card: you can see six of each player\u2019s seven. What you cannot see is that last card, or a bid. ' +
-  'Seven cards each from the standard pack. One card of each hand, picked by the deal, lies face down: only its owner knows it, until it is played. The next card of the pack is turned up: its suit is trump. ' +
+  'Seven cards each from the standard pack. The next card of the pack is turned up: its suit is trump. ' +
+  'Look at your own hand and turn one card of your choice face down. When everyone has, the other six cards of every hand are laid face up. Your face-down card stays in your hand, yours to play like any other, and only you know it until you play it. ' +
   'Each player in turn writes down exactly how many tricks they will take. Nobody is told. ' +
   'The player on the dealer\u2019s left leads. Follow suit if you can; if you cannot, play anything. The highest trump wins the trick, or else the highest card of the suit led. ' +
   'Take exactly the tricks you wrote down and you score 10, and a point for each trick. One more or one fewer scores nothing. ' +

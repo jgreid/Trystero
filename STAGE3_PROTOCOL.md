@@ -236,7 +236,10 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `bid`), legal for the seat about to lead while the def's challenge is open
   to it. A right call clears the target's `hiddenBids` flag. No v18 → v19
   shim: a v18 client does not know the move, so it reloads.
-- **v20** — a card held face down in an open hand (Under the Rose): each
+- **v20** — a card held face down in an open hand (Under the Rose): a
+  `passing` phase of direction `hide`, in which each seat selects one card
+  with `passSelect` (masked like any selection) that stays in its hand; while
+  it runs no `hands` are sent. From then on each
   seat's `hands` entry leaves out the one card that seat holds face down,
   for every other seat and for spectators (the seat's own entry is whole);
   an optional `faceDown` on both views (per seat, whether it still holds

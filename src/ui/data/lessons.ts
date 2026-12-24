@@ -194,6 +194,7 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
     aim: 'exact',
     goal: 'Every hand is face up but for one card, and every bid is secret. Write down how many tricks you will take, then take exactly that many.',
     at: {
+      passing: 'Choose the card the others will not see. Hide a winner and your hand looks weaker than it is; hide a small card and it looks just as it is.',
       bidding: 'You can nearly see who beats what, so count the tricks you can really win. Only you know your face-down card: the others must guess your number without it.',
       playing: `${FOLLOW} Every card you play hints at your number. When you are about to lead, you may call another player\u2019s bid: right and they pay you, wrong and you pay them.`,
     },

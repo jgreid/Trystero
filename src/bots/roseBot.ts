@@ -9,7 +9,9 @@
 // decision asked twice is answered alike. The reading is kept between
 // decisions of one hand.
 //
-// Each seat holds one card face down until it plays it. A bot is handed the
+// Each seat turns one card of its choice face down before the bidding (the
+// def's own `passing.suggest` picks a bot's) and holds it so until it plays
+// it. A bot is handed the
 // others' as card backs (`sealedFor`, or a state rebuilt from a view), so it
 // cannot know the deal: it keeps a few guesses at it, reads the table in each,
 // and believes the average (lab/under-the-rose.md, "A card under the rose").
@@ -155,12 +157,17 @@ function readingOf({ state, def }: Pick<BotContext, 'state' | 'def'>): Reading {
     const unseen: number[] = [];
     for (let c = 0; c < 52; c++) if (!seen.has(c)) unseen.push(c);
     const voids = shownVoid(state, n);
+    const strength = (c: number): number => (ROSE_SUITS[(c / 13) | 0] === trump ? 13 : 0) + (c % 13);
     for (let w = 0; w < WORLDS; w++) {
       const rng = mulberry32((seed + Math.imul(w + 1, 40503)) >>> 0);
       const left = unseen.slice();
       const dealt = known.map((h, s) => {
         if (!backs[s]) return h;
-        const fits = left.filter((c) => !voids[s]!.has(ROSE_SUITS[(c / 13) | 0]!));
+        const could = left.filter((c) => !voids[s]!.has(ROSE_SUITS[(c / 13) | 0]!));
+        // A seat chose its card, and the strongest is the usual choice: every other guess holds it to that.
+        const top = w % 2 === 0 ? Math.max(-1, ...h.map((c) => strength(roseCard(c)))) : -1;
+        const strong = could.filter((c) => strength(c) >= top);
+        const fits = strong.length > 0 ? strong : could;
         const from = fits.length > 0 ? fits : left;
         const c = from[rng.nextInt(from.length)]!;
         left.splice(left.indexOf(c), 1);

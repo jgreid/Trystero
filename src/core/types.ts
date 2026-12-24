@@ -185,9 +185,12 @@ export interface BlindBidState {
 /**
  * Where a pass goes. `'discard'` (Ninety-Nine) sends nobody anything: the
  * selected cards leave the hand face down and their suits encode the seat's
- * bid (`PassingProtocol.bidOf`).
+ * bid (`PassingProtocol.bidOf`). `'hide'` (Under the Rose) sends nobody
+ * anything either: the selected card stays in the hand, face down to the
+ * other seats until it is played (`HandState.faceDown`), and a hand played
+ * face up is opened only once every seat has chosen.
  */
-export type PassDirection = 'left' | 'right' | 'across' | 'none' | 'discard';
+export type PassDirection = 'left' | 'right' | 'across' | 'none' | 'discard' | 'hide';
 
 /**
  * Ninety-Nine's premium bids, made with the discard: `declare` turns the
@@ -885,8 +888,9 @@ export interface HandState {
   readonly openHands?: true;
   /**
    * The one card each seat holds face down in a hand otherwise played face
-   * up (`GameDef.faceDown`): its id, or null once the seat has played it (or
-   * holds no card). Stamped at the deal. Only its owner may know which card
+   * up (a pass of direction `'hide'`): its id, or null once the seat has
+   * played it (or holds no card). Set when every seat has chosen its card,
+   * before the bidding. Only its owner may know which card
    * it is: the projection leaves it out of the cards it shows of that seat,
    * and a state rebuilt from a view, or masked for a bot (`sealedFor`),
    * holds a card back in its place (`faceDownBack`) and that back's id here.
@@ -1464,8 +1468,6 @@ export interface GameDef {
   readonly bidding?: BiddingProtocol;
   /** Every hand is dealt face up and stays so (`HandState.openHands`). */
   readonly openHands?: true;
-  /** With `openHands`: one card of each hand, drawn at random at the deal, is face down to everyone but its owner until played (`HandState.faceDown`). */
-  readonly faceDown?: true;
   /** Sealed bids may be challenged during play (`ChallengeProtocol`). */
   readonly challenge?: ChallengeProtocol;
   readonly passing?: PassingProtocol;

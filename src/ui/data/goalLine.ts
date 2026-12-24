@@ -156,7 +156,9 @@ function turnWords(input: GoalInput): { turn: string | null; yourTurn: boolean }
   if (hand.phase.kind === 'passing') {
     const mine = hand.phase.pass.selections[viewerSeat] === null;
     const discard = hand.phase.pass.direction === 'discard';
-    if (mine) return { turn: discard ? 'Your bid: set aside 3 cards' : `Choose ${input.def.passing?.passSize ?? 3} cards to pass`, yourTurn: true };
+    const hide = hand.phase.pass.direction === 'hide';
+    if (mine) return { turn: hide ? 'Turn one card face down' : discard ? 'Your bid: set aside 3 cards' : `Choose ${input.def.passing?.passSize ?? 3} cards to pass`, yourTurn: true };
+    if (hide) return { turn: 'Waiting for the others to choose', yourTurn: false };
     // One seat passes at a time (Pinochle's exchange): name it.
     const waiting = hand.hands.map((_, s) => s as SeatIndex).filter((s) => hand.phase.kind === 'passing' && hand.phase.pass.selections[s] === null);
     return { turn: waiting.length === 1 ? `${playerNames[waiting[0]!]} to pass` : 'Waiting for the others to pass', yourTurn: false };

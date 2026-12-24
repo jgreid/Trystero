@@ -229,10 +229,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(initial.coop !== undefined ? { coop: initial.coop } : {}),
     // Sealed bids: every seat dealt in holds a secret from the deal.
     ...(def.bidding?.sealed ? { hiddenBids: mapSeats(hands, (h) => h.length > 0) } : {}),
-    // Every hand face up, for a def that plays so.
-    ...(def.openHands ? { openHands: true as const } : {}),
-    // One card of each hand face down, drawn after the deal so the deal itself is what it was.
-    ...(def.faceDown ? { faceDown: mapSeats(hands, (h) => (h.length > 0 ? h[rng.nextInt(h.length)]!.id : null)) } : {}),
+    // Every hand face up, for a def that plays so: at once, or when each seat has turned its card down (`performHide`).
+    ...(def.openHands && !(phase.kind === 'passing' && phase.pass.direction === 'hide') ? { openHands: true as const } : {}),
   };
   // A briefing opens on the first step that has something to do (a lot whose
   // tasks are all dealt with their owners has nothing to claim).
@@ -1012,7 +1010,7 @@ function applyPassSelect(
   const allSelected = selections.every((s) => s !== null);
 
   if (allSelected) {
-    return pass.direction === 'discard' ? performDiscard(def, state, pass) : performPassSwap(def, state, pass);
+    return pass.direction === 'discard' ? performDiscard(def, state, pass) : pass.direction === 'hide' ? performHide(def, state, pass) : performPassSwap(def, state, pass);
   }
 
   return {
@@ -1069,6 +1067,27 @@ function performDiscard(def: GameDef, state: HandState, pass: PassingState): Han
   });
 }
 
+/**
+ * A card turned face down (Under the Rose): every seat's selection stays in
+ * its hand, known only to its owner until it is played (`HandState.faceDown`),
+ * and the hands of a def that plays face up are opened now, not at the deal:
+ * a seat chooses having seen only its own cards. Then the next phase.
+ */
+function performHide(def: GameDef, state: HandState, pass: PassingState): HandState {
+  const hidden: HandState = {
+    ...state,
+    faceDown: mapSeats(pass.selections, (sel) => sel?.[0]?.id ?? null),
+    ...(def.openHands ? { openHands: true as const } : {}),
+  };
+  if (def.phaseSequence[def.phaseSequence.indexOf('passing') + 1] === 'bidding' && def.bidding) {
+    return {
+      ...hidden,
+      phase: { kind: 'bidding', bidder: holdingLeader(state.hands, def.bidding.firstBidder({ dealer: state.dealer })), bids: fillSeats(state.hands.length, () => null), hookForbidden: null },
+    };
+  }
+  return startPlaying(def, hidden);
+}
+
 function performPassSwap(def: GameDef, state: HandState, pass: PassingState): HandState {
   // Receiver mapping is derived from direction. Left and right step past a
   // seat that holds no cards (the empty chair of a three-player table), so
@@ -1086,6 +1105,7 @@ function performPassSwap(def: GameDef, state: HandState, pass: PassingState): Ha
       case 'right': return step(passer, 3);
       case 'across': return seatAfter(passer, state.hands.length, state.hands.length / 2);
       case 'none':
+      case 'hide':
       case 'discard': return passer;
     }
   };

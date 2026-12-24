@@ -186,7 +186,7 @@ export function seatName(seat: SeatIndex, you: SeatIndex, players = 4): string {
 const playersOf = (def: GameDef): number => def.seatCount ?? 4;
 
 /** Plain-text description of a move, from the table's point of view. */
-export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: number = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText): string {
+export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: number = 4, bidOf?: (cards: readonly Card[]) => number, bidText?: BidText, hide = false): string {
   const who = seatName(move.seat, you, P);
   switch (move.kind) {
     case 'bid':
@@ -204,6 +204,7 @@ export function describeMove(move: Move, you: SeatIndex, passSize = 0, P: number
         const premium = move.premium ? `, ${move.premium === 'reveal' ? 'revealing' : 'declaring'}` : '';
         return move.seat === you ? `You bid ${bidOf(move.cards)} with ${move.cards.map(cardText).join(' ')}${premium}` : `${who} laid ${passSize} cards aside`;
       }
+      if (hide) return move.seat === you ? `You turned ${move.cards.map(cardText).join(' ')} face down` : `${who} turned a card face down`;
       return move.seat === you ? `You passed ${move.cards.map(cardText).join(' ')}` : `${who} chose ${passSize} cards to pass`;
     case 'play':
       return `${who} played ${cardText(move.card)}`;
@@ -470,7 +471,7 @@ export function parseInput(def: GameDef, state: HandState, input: string): { ok:
       if (picked.includes(card)) return { ok: false, error: `${cardText(card)} is named twice.` };
       picked.push(card);
     }
-    if (picked.length !== k) return { ok: false, error: `${state.phase.pass.direction === 'discard' ? 'Lay aside' : 'Pass'} exactly ${k} cards (you named ${picked.length}).` };
+    if (picked.length !== k) return { ok: false, error: `${state.phase.pass.direction === 'discard' ? 'Lay aside' : state.phase.pass.direction === 'hide' ? 'Turn down' : 'Pass'} exactly ${k} ${k === 1 ? 'card' : 'cards'} (you named ${picked.length}).` };
     const move: Move = {
       kind: 'passSelect',
       seat: d.seat,
@@ -509,7 +510,7 @@ function advance(def: GameDef, s: TextSession, lookup: BotLookup, explain: boole
     if (!move) break;
     hand = applyMove(def, hand, move);
     ply++;
-    events.push((coopMoveText(move, hand, s.you, P) ?? describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel)) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
+    events.push((coopMoveText(move, hand, s.you, P) ?? describeMove(move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel, before.phase.kind === 'passing' && before.phase.pass.direction === 'hide')) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P));
     if (explain && move.kind === 'play') {
       const why = explainPlay(bot, d.seat, move.card);
       if (why) events.push(why);
@@ -627,7 +628,7 @@ export function step(
   const before = s.hand;
   const hand = applyMove(def, s.hand, parsed.move);
   const passSize = def.passing?.passSize ?? 0;
-  const events = [(coopMoveText(parsed.move, hand, s.you, P) ?? describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel)) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
+  const events = [(coopMoveText(parsed.move, hand, s.you, P) ?? describeMove(parsed.move, s.you, passSize, P, def.passing?.bidOf, def.auction?.bidLabel, before.phase.kind === 'passing' && before.phase.pass.direction === 'hide')) + trickNote(before, hand, s.you, P), ...receivedNote(before, hand, s.you, P), ...premiumNote(before, hand, s.you, P)];
   let next: TextSession = { ...s, hand, ply: s.ply + 1, events };
   if (hand.phase.kind === 'scoring') next = { ...next, events: [...events, ...handSummary(def, hand, s.you)] };
   return { ok: true, session: advance(def, next, lookup, explain) };
@@ -757,7 +758,8 @@ export function render(def: GameDef, s: TextSession): string {
     if (dir === 'discard') {
       out.push(`Bid by laying ${k} cards aside: each ♦ counts 0, ♠ 1, ♥ 2, ♣ 3 (names like "6d 9s ac", or positions).`);
       if (def.passing?.premiums) out.push('Add "declare" (±30) or "reveal" (±60) for a premium.');
-    } else out.push(`Choose ${k} cards to pass ${dir} (names like "qs 10h ad", or positions):`);
+    } else if (dir === 'hide') out.push('Turn one card face down: only you will know it until you play it (a name like "qs", or a position). The other hands are shown once everyone has chosen.');
+    else out.push(`Choose ${k} cards to pass ${dir} (names like "qs 10h ad", or positions):`);
     out.push(sortCards(s.hand.hands[s.you]).map((c) => cardText(c)).join(' '));
     return out.join('\n');
   }

@@ -57,7 +57,7 @@ const THREE_POSITION: readonly SeatPosition[] = ['south', 'west', 'east'];
  */
 export function passReceiver(
   passer: SeatIndex,
-  direction: 'left' | 'right' | 'across' | 'none' | 'discard',
+  direction: 'left' | 'right' | 'across' | 'none' | 'discard' | 'hide',
   players: 3 | 4 | 5 | 6 = 4,
 ): SeatIndex {
   switch (direction) {
@@ -70,6 +70,7 @@ export function passReceiver(
     case 'across':
       return ((passer + (players === 6 ? 3 : 2)) % (players === 6 ? 6 : 4)) as SeatIndex;
     case 'none':
+    case 'hide':
     case 'discard':
       return passer;
   }

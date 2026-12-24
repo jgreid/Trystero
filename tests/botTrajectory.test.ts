@@ -92,6 +92,8 @@
 // to go alone (the Tactician does with the right bower and three trumps and an ace's worth). No other row moved.
 // Added 2026-12-18: the eleven Under the Rose rows (sealed bids, open hands,
 // the call). The seams that shipped with it moved no existing row.
+// Re-recorded on purpose 2026-12-24: eight Under the Rose rows, when each seat came to turn one card face
+// down before the bidding and the bots to read a table with cards they cannot see. No other row moved.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GAMES } from '../src/games/index.js';
 import { BOTS, forecasterBot, randomBot, saboteurBot, specialistBot, tacticianBot } from '../src/bots/index.js';
@@ -461,16 +463,16 @@ const GOLDEN: Record<string, string> = {
   'ui mutedHorn saboteur': 'b7765a84',
   'ui mutedHorn tactician': 'cfa005f7',
   'fixtures underTheRose random': '08f0dbcd',
-  'fixtures underTheRose saboteur+tactician': '4670cdf3',
-  'fixtures underTheRose specialist': 'aa910f76',
-  'fixtures underTheRose tactician': '0100c795',
-  'tournament underTheRose random': '25d37eae',
-  'tournament underTheRose saboteur': '8fc7da38',
-  'tournament underTheRose specialist': 'c2e2aa45',
-  'tournament underTheRose tactician': 'dd79b698',
+  'fixtures underTheRose saboteur+tactician': '545570aa',
+  'fixtures underTheRose specialist': 'e129fdcd',
+  'fixtures underTheRose tactician': 'c25dec26',
+  'tournament underTheRose random': '8d4e3095',
+  'tournament underTheRose saboteur': 'ae674b36',
+  'tournament underTheRose specialist': '46fd280c',
+  'tournament underTheRose tactician': 'fbf5ffe5',
   'ui underTheRose random': '0849e83a',
   'ui underTheRose saboteur': 'b18a2c40',
-  'ui underTheRose tactician': 'bac1c920',
+  'ui underTheRose tactician': 'c62b0056',
 };
 
 // ─── Every driver gives a bid-less bot the same hook-aware default (C4) ─────

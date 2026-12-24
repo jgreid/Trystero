@@ -21,7 +21,7 @@ export interface News {
 export const WHATS_NEW: readonly News[] = [
   {
     id: '5.2',
-    items: ['Under the Rose: one card face down'],
+    items: ['Under the Rose: hide one card'],
   },
   {
     id: '5.1',
