@@ -390,7 +390,7 @@ export function roseChallenge(ctx: BotContext, level: RoseLevel, style: LevelSty
   // Nerve moves the line: a bold seat calls nearer even money, a careful one waits to be surer.
   const nerve = ctx.temperament?.nerve ?? 0;
   // Even money is where a call breaks even: half, when a call wins and loses the same stake.
-  const odds = def.challenge?.odds;
+  const odds = def.challenge?.odds?.(state);
   const even = odds ? odds.wrong / (odds.right + odds.wrong) : 0.5;
   let need = even + Math.max(0.01, style.margin - 0.05 * nerve);
   let best: { target: SeatIndex; bid: number } | null = null;

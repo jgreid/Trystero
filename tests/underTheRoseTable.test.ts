@@ -36,6 +36,7 @@ import { challengeOpen, faceDownBack, isCardBack, struckBid } from '../src/core/
 import { buildDeck } from '../src/modules/deck.js';
 import { underTheRose } from '../src/games/index.js';
 import { underTheRoseWith } from '../src/games/underTheRose.js';
+import { ROSE_RIGHT_DOUBLE } from '../src/modules/underTheRose.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { BOTS } from '../src/bots/index.js';
 import { actorOf } from '../src/sim/runner.js';
@@ -420,7 +421,7 @@ describe('Under the Rose: test rules (the bench alone)', () => {
     expect(d.bidding?.payoff(3, 3)).toBe(11);
     expect(d.bidding?.payoff(2, 3)).toBe(0);
     expect(d.challenge?.perSeat).toBe(2);
-    expect(d.challenge?.odds).toEqual({ right: 1, wrong: 2 });
+    expect(d.challenge?.odds?.(dealt(1, d))).toEqual({ right: 1, wrong: 2 });
     let s = bidAll(deal(6, d), [1, 2, 3, 0], d);
     s = playTricks(s, 1, d);
     expect(challengeOpen(d, s, leader(s))).toBeNull();
@@ -435,9 +436,12 @@ describe('Under the Rose: test rules (the bench alone)', () => {
     const rows = s.phase.result.breakdown as unknown as readonly { calling: number; called: number }[];
     expect(rows[by]!.calling).toBe(-6);
     expect(rows[target]!.called).toBe(6);
-    // The game at the table carries no odds: one stake either way.
-    expect(def.challenge?.odds).toBeUndefined();
-    expect(underTheRoseWith({}).challenge?.odds).toBeUndefined();
+    // The game at the table is one stake either way, and stamps no other sum on a call.
+    expect(def.challenge?.odds?.(dealt())).toEqual({ right: 1, wrong: 1 });
+    expect(s.challenges?.[0]?.pays).toBe(6);
+    const at = playTricks(bidAll(deal(9), [1, 2, 3, 0]), 1);
+    const plain = applyMove(def, at, { kind: 'challenge', seat: leader(at), target: other(at, leader(at)), bid: 0 });
+    expect(plain.challenges?.[0]?.pays).toBeUndefined();
   });
 
   it('a bot waits to be surer when a wrong call costs more', () => {
@@ -458,6 +462,52 @@ describe('Under the Rose: test rules (the bench alone)', () => {
     const evens = count(underTheRoseWith({}));
     expect(evens).toBeGreaterThan(0);
     expect(count(underTheRoseWith({ wrong: 3 }))).toBeLessThan(evens);
+  });
+});
+
+describe('Under the Rose: the house rule "a right call pays double"', () => {
+  const on = (seed: number): HandState => {
+    const m = makeMatch(def, { houseRules: { [ROSE_RIGHT_DOUBLE]: true } });
+    return playTricks(bidAll(hideAll(dealHand(def, m, mulberry32(seed))), [1, 2, 3, 0]), 1);
+  };
+
+  it('is off as shipped and declared for a table to turn on', () => {
+    expect(def.houseRules?.map((r) => [r.id, r.default])).toEqual([[ROSE_RIGHT_DOUBLE, false]]);
+    expect(makeMatch(def).houseRules?.[ROSE_RIGHT_DOUBLE]).toBe(false);
+  });
+
+  it('pays the caller two stakes for a right call and costs one for a wrong one', () => {
+    for (const rightCall of [true, false]) {
+      let s = on(9);
+      const by = leader(s);
+      const target = other(s, by);
+      const truth = s.bids[target] as number;
+      expect(challengeOpen(def, s, by)).toMatchObject({ stake: 6, wins: 12, loses: 6 });
+      s = applyMove(def, s, { kind: 'challenge', seat: by, target, bid: rightCall ? truth : (truth + 1) % 8 });
+      expect(s.challenges?.[0]?.pays).toBe(rightCall ? 12 : undefined);
+      s = playTricks(s, 7);
+      if (s.phase.kind !== 'scoring') throw new Error('hand did not finish');
+      const rows = s.phase.result.breakdown as unknown as readonly { calling: number; called: number }[];
+      expect(rows[by]!.calling).toBe(rightCall ? 12 : -6);
+      expect(rows[target]!.called).toBe(rightCall ? -12 : 6);
+    }
+  });
+
+  it('has a bot call sooner: at two to one it needs only be a third sure', () => {
+    const count = (rules: Record<string, boolean>): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        let s = dealHand(def, makeMatch(def, { houseRules: rules }), mulberry32(seed));
+        const rng = mulberry32(seed);
+        while (s.phase.kind !== 'scoring') {
+          const { seat } = actorOf(s);
+          s = applyMove(def, s, chooseMoveForPhase(BOTS.tactician!, { state: s, def, seat, rng })!);
+        }
+        n += s.challenges?.length ?? 0;
+      }
+      return n;
+    };
+    expect(count({ [ROSE_RIGHT_DOUBLE]: true })).toBeGreaterThan(count({}));
   });
 });
 

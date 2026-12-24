@@ -27,7 +27,8 @@ import { fillSeats, playingSeats } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { ROSE_HAND, ROSE_MADE, roseScore, roseStake } from '../modules/underTheRose.js';
+import { challengePays } from '../core/types.js';
+import { ROSE_HAND, ROSE_MADE, ROSE_RIGHT_DOUBLE, roseScore, roseStake } from '../modules/underTheRose.js';
 
 /** Hands in a match, as designed: seven hands of seven tricks. */
 const ROSE_MATCH = 7;
@@ -69,11 +70,11 @@ const biddingAt = (n: number, r: RoseRules): BiddingProtocol => ({
 });
 
 /** Each seat's points from the calls of a hand: the stake passes between the caller and the seat called. */
-export function rosePoints(state: HandState, r: RoseRules = ROSE_RULES): { readonly calling: readonly number[]; readonly called: readonly number[] } {
+export function rosePoints(state: HandState): { readonly calling: readonly number[]; readonly called: readonly number[] } {
   const calling = state.hands.map(() => 0);
   const called = state.hands.map(() => 0);
   for (const c of state.challenges ?? []) {
-    const swing = c.right ? r.right * c.stake : -r.wrong * c.stake;
+    const swing = c.right ? challengePays(c) : -challengePays(c);
     calling[c.by]! += swing;
     called[c.target]! -= swing;
   }
@@ -86,7 +87,7 @@ const scoringAt =
     const seats = playingSeats({ seatCount: n });
     const tricks = state.hands.map(() => 0);
     for (const t of state.completedTricks) tricks[t.winner]!++;
-    const { calling, called } = rosePoints(state, r);
+    const { calling, called } = rosePoints(state);
     const caught = (s: number): boolean => (state.challenges ?? []).some((c) => c.target === s && c.right);
     const score = (bid: number, took: number, s: number): number =>
       r === ROSE_RULES ? roseScore(bid, took) : bid === took ? r.made + r.aTrick * took + (caught(s) ? 0 : r.kept) : 0;
@@ -165,7 +166,8 @@ const make = (n: SeatCount, r: RoseRules = ROSE_RULES): GameDef => ({
       return left > 0 ? r.stake(left) : 0;
     },
     perSeat: r.calls,
-    ...(r.right !== 1 || r.wrong !== 1 ? { odds: { right: r.right, wrong: r.wrong } } : {}),
+    // One for one as shipped; the house rule doubles what a right call wins.
+    odds: (state) => ({ right: state.houseRules?.[ROSE_RIGHT_DOUBLE] === true ? 2 * r.right : r.right, wrong: r.wrong }),
   },
 
   initialHandState: ({ deck, dealt }) => {
@@ -184,6 +186,16 @@ const make = (n: SeatCount, r: RoseRules = ROSE_RULES): GameDef => ({
   firstLeader: leftOfDealer,
 
   scoring: scoringAt(n, r),
+
+  houseRules: [
+    {
+      id: ROSE_RIGHT_DOUBLE,
+      label: 'A right call pays double',
+      description:
+        'On trial: a right call wins twice the stake from the player you read. A wrong call still costs you the stake once. Expect more calls and more bluffs.',
+      default: false,
+    },
+  ],
 
   matchLength: 'hands',
   defaultTargetScore: ROSE_MATCH,

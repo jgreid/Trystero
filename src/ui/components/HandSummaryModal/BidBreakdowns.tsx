@@ -2,6 +2,7 @@
 // additionally renders the diff so the over-/under-bid is glanceable.
 
 import type { Challenge, HandScoreResult, SeatIndex } from '../../../core/types.js';
+import { challengePays } from '../../../core/types.js';
 import { hitColor, readNumber, Row, SEATS } from './primitives.js';
 
 export function BidTookRows({ result, seats = SEATS }: { readonly result: HandScoreResult; readonly seats?: readonly SeatIndex[] }) {
@@ -88,7 +89,7 @@ export function RoseCalls({ calls, playerNames }: { readonly calls: readonly Cha
     <ul className="m-0 list-none p-0 text-base leading-snug" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
       {calls.map((c, i) => (
         <li key={i}>
-          Trick {c.trick}: {who(c.by)} called {who(c.target, true)} {c.bid}, <strong style={{ color: 'var(--t-text)' }}>{c.right ? 'right' : 'wrong'}</strong> ({c.right ? '+' : '−'}{c.stake})
+          Trick {c.trick}: {who(c.by)} called {who(c.target, true)} {c.bid}, <strong style={{ color: 'var(--t-text)' }}>{c.right ? 'right' : 'wrong'}</strong> ({c.right ? '+' : '−'}{challengePays(c)})
         </li>
       ))}
     </ul>

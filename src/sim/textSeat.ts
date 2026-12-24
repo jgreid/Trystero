@@ -32,7 +32,7 @@ import type {
   Task,
   TrumpCall,
 } from '../core/types.js';
-import { STANDARD_SUITS, auctionPairs, challengeOpen, maySignal, playingSeats, rankingOf, struckBid } from '../core/types.js';
+import { STANDARD_SUITS, auctionPairs, challengeOpen, challengePays, maySignal, playingSeats, rankingOf, struckBid } from '../core/types.js';
 import { declarationName } from '../modules/declaration.js';
 import type { CardRanking, Contract } from '../core/types.js';
 import { protocolLegalCalls } from '../modules/auction.js';
@@ -289,7 +289,7 @@ function coopMoveText(move: Move, after: HandState, you: SeatIndex, P: number): 
     if (!made) return null;
     const them = seatName(move.target, you, P);
     const caller = who === 'You' ? 'You call' : `${who} calls`;
-    const pays = (from: string, to: string) => `${from === 'You' ? 'you pay' : `${from} pays`} ${to === 'You' ? 'you' : to} ${made.stake}`;
+    const pays = (from: string, to: string) => `${from === 'You' ? 'you pay' : `${from} pays`} ${to === 'You' ? 'you' : to} ${challengePays(made)}`;
     return made.right
       ? `${caller} ${them === 'You' ? 'your' : `${them}'s`} bid: ${made.bid}. Right: ${pays(them, who)}, and the bid lies face up.`
       : `${caller} ${them === 'You' ? 'your' : `${them}'s`} bid: ${made.bid}. Wrong: ${pays(who, them)}.`;
@@ -578,7 +578,7 @@ export function handSummary(def: GameDef, state: HandState, you: SeatIndex): str
     lines.push(`  ${seatName(s, you, P).padEnd(5)} ${tricks[s]} trick${tricks[s] === 1 ? "" : "s"}${bidPart}, hand score ${state.phase.result.handScores[s]}`);
   }
   for (const c of state.challenges ?? []) {
-    lines.push(`  Call: ${seatName(c.by, you, P)} said ${seatName(c.target, you, P)} bid ${c.bid}: ${c.right ? 'right' : 'wrong'}, ${c.stake} point${c.stake === 1 ? '' : 's'} ${c.right ? 'to' : 'from'} the caller.`);
+    lines.push(`  Call: ${seatName(c.by, you, P)} said ${seatName(c.target, you, P)} bid ${c.bid}: ${c.right ? 'right' : 'wrong'}, ${challengePays(c)} point${challengePays(c) === 1 ? '' : 's'} ${c.right ? 'to' : 'from'} the caller.`);
   }
   if (state.phase.result.shotTheMoon !== undefined) lines.push(`  ${seatName(state.phase.result.shotTheMoon, you, P)} shot the moon.`);
   if (state.contract) lines.push(`  ${def.auction?.bidLabel ? 'Bid' : 'Contract'} ${contractWords(def, state.contract) ?? callText({ kind: 'bid', level: state.contract.level, strain: state.contract.strain }, def.auction?.bidLabel)} by ${seatName(state.contract.declarer, you, P)}.`);
@@ -730,7 +730,7 @@ export function render(def: GameDef, s: TextSession): string {
   if (v.coop) out.push(...coopLines(v.coop, s.you, P, def.coop?.brief?.(s.hand) ?? []));
   if (v.ownPass) out.push(`You passed ${v.ownPass.cards.map(cardText).join(' ')} to ${seatName(v.ownPass.to, s.you, P)}.`);
   if (v.challenges?.length) {
-    out.push('Calls: ' + v.challenges.map((c) => `${seatName(c.by, s.you, P)} said ${seatName(c.target, s.you, P)} ${c.bid} (${c.right ? 'right' : 'wrong'}, ${c.stake})`).join(' · '));
+    out.push('Calls: ' + v.challenges.map((c) => `${seatName(c.by, s.you, P)} said ${seatName(c.target, s.you, P)} ${c.bid} (${c.right ? 'right' : 'wrong'}, ${challengePays(c)})`).join(' · '));
   }
   // A hand played face up: everyone's cards, in turn order from your left.
   if (v.hands && v.hands.some((h) => h.length > 0)) {
@@ -768,7 +768,7 @@ export function render(def: GameDef, s: TextSession): string {
   const opts = every.filter((o) => o.move.kind !== 'challenge');
   const open = challengeOpen(def, s.hand, d.seat);
   if (open && every.length > opts.length) {
-    out.push(`You are about to lead. You may first call one sealed bid, for a stake of ${open.stake}: type "call west 2" (${open.targets.map((t) => seatName(t, s.you, P)).join(', ')}).`);
+    out.push(`You are about to lead. You may first call one sealed bid, for a stake of ${open.stake}${open.wins !== open.stake ? ` (a right call wins ${open.wins})` : ''}: type "call west 2" (${open.targets.map((t) => seatName(t, s.you, P)).join(', ')}).`);
   }
   out.push(`Your move${forWhom}:`);
   // Short labels (bids, calls, cards) go several to a line so a 38-call auction stays readable.

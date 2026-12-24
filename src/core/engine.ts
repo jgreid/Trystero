@@ -314,6 +314,8 @@ function applyChallenge(def: GameDef, state: HandState, move: { seat: SeatIndex;
     right,
     stake: open.stake,
     trick: state.completedTricks.length + 1,
+    // What it moves, where the def's odds make that other than the stake.
+    ...((right ? open.wins : open.loses) !== open.stake ? { pays: right ? open.wins : open.loses } : {}),
   };
   return {
     ...state,

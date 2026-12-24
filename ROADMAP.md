@@ -19,7 +19,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   better, and nothing tried raised the share of bids made. Test rules played
   by the real game (`lab/under-the-rose.md`, last section) say a right call
   that wins two stakes would double the bluffs caught, at the price of calls
-  deciding half the hands: a rule for players to judge, not built. Not built: "how you were read" after a hand (the
+  deciding half the hands: it is a house rule, off by default, for players to
+  judge. A friends' table cannot turn a house rule on (the server deals the
+  default rules), so only a table against bots can try it. Not built: "how you were read" after a hand (the
   table's belief about your bid, trick by trick) and a daily hand. On a phone the
   guided hand's first bid stands where the other seats' cards were (the coach
   counts them for you), and the open call picker covers the side seats'

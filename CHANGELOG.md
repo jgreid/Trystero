@@ -11,6 +11,19 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Under the Rose: a house rule on trial, "A right call pays double"** (off
+  by default; Settings → Game). A right call wins twice the stake from the
+  player read; a wrong one still costs the stake once. Why: the simulations
+  below say it doubles the bluffs caught and the callers fooled, at the price
+  of calls deciding about half the hands, and only players can say whether
+  that is the game or noise. A friends' table plays the default rules, as
+  with every house rule. `ChallengeProtocol.odds` is now asked of the hand,
+  the engine stamps what a call moved on its record where that is not the
+  stake (`Challenge.pays`, absent as shipped; `challengePays`), and the call
+  picker, the goal bar, the summary and the text seat show that sum. The
+  bots call from a third sure under it. Tests:
+  `tests/underTheRoseTable.test.ts` (off as shipped, pays two and costs one,
+  a bot calls sooner), `tests/ui/callPicker.test.tsx` (the wording).
 - **Under the Rose: the Expert bluffs a hand in three.** It seals an odd bid
   wherever that gives up under three points of the hand's expected score
   (was one): about one hand in three, where it was one in five. Why: the
