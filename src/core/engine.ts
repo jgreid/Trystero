@@ -231,6 +231,8 @@ export function dealHand(def: GameDef, match: MatchState, rng: PRNG): HandState 
     ...(def.bidding?.sealed ? { hiddenBids: mapSeats(hands, (h) => h.length > 0) } : {}),
     // Every hand face up, for a def that plays so.
     ...(def.openHands ? { openHands: true as const } : {}),
+    // One card of each hand face down, drawn after the deal so the deal itself is what it was.
+    ...(def.faceDown ? { faceDown: mapSeats(hands, (h) => (h.length > 0 ? h[rng.nextInt(h.length)]!.id : null)) } : {}),
   };
   // A briefing opens on the first step that has something to do (a lot whose
   // tasks are all dealt with their owners has nothing to claim).
@@ -1147,6 +1149,8 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     state.hands[move.seat].filter((c) => c.id !== card.id),
   );
   const newPlays: Play[] = [...state.phase.trick.plays, { seat: move.seat, card }];
+  // A face-down card is face up once played.
+  const turnedUp = state.faceDown && state.faceDown[move.seat] === card.id ? { faceDown: setSeat(state.faceDown, move.seat, null) } : {};
   // The def's card ranking (Euchre's bowers); the default is the printed suit
   // and rank, so every other game resolves tricks exactly as before.
   const ranking = rankingOf(def, state);
@@ -1229,6 +1233,8 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     const preScoring: HandState = {
       ...state,
       ...exposedOverride,
+    ...turnedUp,
+      ...turnedUp,
       ...coopUpd,
       hands: newHands,
       wonCards: newWonCards,
@@ -1256,6 +1262,8 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
     return {
       ...state,
       ...exposedOverride,
+    ...turnedUp,
+      ...turnedUp,
       ...(faceUp !== null ? { exposedSeat: faceUp } : {}),
       ...coopUpd,
       hands: newHands,
@@ -1277,6 +1285,7 @@ function applyPlay(def: GameDef, state: HandState, move: { seat: SeatIndex; card
   return {
     ...state,
     ...exposedOverride,
+    ...turnedUp,
     hands: newHands,
     trump: upd.trump,
     breakStatus: upd.breakStatus,

@@ -185,7 +185,7 @@ export const GAME_CATALOG: Readonly<Record<GameId, GameCatalogEntry>> = {
     id: 'underTheRose',
     def: underTheRose,
     era: '2026',
-    tagline: 'Every card face up. Every bid a secret.',
+    tagline: 'One card face down. Every bid a secret.',
   },
 };
 

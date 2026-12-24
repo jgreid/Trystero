@@ -364,7 +364,7 @@ export const GAME_SOURCES: Readonly<Record<GameId, GameSourcesEntry>> = {
 
   underTheRose: {
     history:
-      'Written for Trystero in 2026. Exact-bid games (Oh Hell and its family) have you name your tricks aloud. Here every card is shown and every bid is hidden, so the bid has to be read from the play. Dealing a few thousand hands before the game was built settled one rule: a right call is paid by the player read, because when the bank paid nobody bid anything but the obvious number. "Under the rose" (sub rosa) is the old phrase for what is said in confidence, and the title of a 1961 story by Thomas Pynchon.',
+      'Written for Trystero in 2026. Exact-bid games (Oh Hell and its family) have you name your tricks aloud. Here nearly every card is shown and every bid is hidden, so the bid has to be read from the play. Dealing a few thousand hands settled two rules. A right call is paid by the player read, because when the bank paid nobody bid anything but the obvious number. And each hand keeps one card face down, because with every card shown a call was right four times in five: a toll, not a guess. "Under the rose" (sub rosa) is the old phrase for what is said in confidence, and the title of a 1961 story by Thomas Pynchon.',
     standard:
       'No older game to measure against: the rules on this tab are the game.',
     differences: [],

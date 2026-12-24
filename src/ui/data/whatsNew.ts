@@ -20,6 +20,10 @@ export interface News {
 /** Newest first. Only the first is ever shown. */
 export const WHATS_NEW: readonly News[] = [
   {
+    id: '5.2',
+    items: ['Under the Rose: one card face down'],
+  },
+  {
     id: '5.1',
     items: ['Bridge: a friend’s play by yours'],
   },

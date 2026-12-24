@@ -19,7 +19,7 @@ import type { GameId } from '../data/gameCatalog.js';
 import { seatPositionOf, seatsAround, type SeatPosition } from '../data/seatPosition.js';
 import { STRATEGY_META, levelName } from '../data/strategyMeta.js';
 import { sortHandForDisplay } from '../data/cardLabels.js';
-import { teamOf } from '../../core/types.js';
+import { faceDownBack, teamOf } from '../../core/types.js';
 import type { Card, CompletedTrick, GameDef, HandState, SeatIndex, SeatTuple } from '../../core/types.js';
 import { GAMES } from '../../games/index.js';
 import type { SeatPresence } from '../../wire/types.js';
@@ -285,9 +285,15 @@ export function Table({
   // Pinochle's showing: every seat's meld lies face up by its plate until the
   // first trick is in (the score column keeps the list after that).
   const showing = hand.melds !== undefined && hand.completedTricks.length === 0 && hand.phase.kind === 'playing';
+  // A card held face down (Under the Rose) is a card back to everyone else. A local table holds the whole deal,
+  // so it is covered here; a friends' table is never sent it. Watching every hand ("show all hands") uncovers it.
+  const covered = (seat: SeatIndex): readonly Card[] => {
+    const id = showAllHands ? null : hand.faceDown?.[seat];
+    return id ? hand.hands[seat].map((c) => (c.id === id ? faceDownBack(seat) : c)) : hand.hands[seat];
+  };
   const revealFor = (seat: SeatIndex): readonly Card[] | null =>
     // A hand played face up (Under the Rose): every seat's cards lie open, for everyone, all hand.
-    (showAllHands || hand.openHands) && seat !== viewerSeat && seat !== dummySeat ? hand.hands[seat] : showing ? hand.melds![seat].cards : null;
+    (showAllHands || hand.openHands) && seat !== viewerSeat && seat !== dummySeat ? covered(seat) : showing ? hand.melds![seat].cards : null;
 
   const cardButton = (seat: SeatIndex): ReactNode => {
     const l = bidCards?.label(seat) ?? null;

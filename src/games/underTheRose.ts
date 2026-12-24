@@ -106,6 +106,7 @@ const make = (n: SeatCount): GameDef => ({
   phaseSequence: ['bidding', 'playing', 'scoring'],
   bidding: biddingAt(n),
   openHands: true,
+  faceDown: true,
   challenge: {
     // The tricks still to play, from the second lead on.
     stake: (state) => roseStake(state.completedTricks.length + 1, state.completedTricks.length + Math.max(...state.hands.map((h) => h.length))),

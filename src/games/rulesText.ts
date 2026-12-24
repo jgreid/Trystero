@@ -55,8 +55,8 @@ const MUTED_HORN =
   'A lot that has failed three deals running is dealt with more postcards until it clears: one more for each courier, two more where the table shares them, and one for the whole table on a lot that allows none.';
 
 const UNDER_THE_ROSE =
-  'Every hand is dealt face up, and stays face up: you can see every card at the table. What you cannot see is a bid. ' +
-  'Seven cards each from the standard pack. The next card is turned up: its suit is trump. ' +
+  'Every hand is dealt face up, all but one card: you can see six of each player\u2019s seven. What you cannot see is that last card, or a bid. ' +
+  'Seven cards each from the standard pack. One card of each hand, picked by the deal, lies face down: only its owner knows it, until it is played. The next card of the pack is turned up: its suit is trump. ' +
   'Each player in turn writes down exactly how many tricks they will take. Nobody is told. ' +
   'The player on the dealer\u2019s left leads. Follow suit if you can; if you cannot, play anything. The highest trump wins the trick, or else the highest card of the suit led. ' +
   'Take exactly the tricks you wrote down and you score 10, and a point for each trick. One more or one fewer scores nothing. ' +
@@ -64,7 +64,7 @@ const UNDER_THE_ROSE =
   'If you are right, they pay you the stake and their bid lies face up for the rest of the hand. If you are wrong, you pay them the stake, and everyone knows that number is not theirs. ' +
   'The stake is the number of tricks still to play: 6 before the second trick, down to 1 before the last. ' +
   'A bid that lies face up cannot be called again. You then lead as usual. ' +
-  'So every card you play tells the table something about your number, and the plain bid is the easiest to read. ' +
+  'So every card you play tells the table something about your number, and the card you hold face down is where a number can hide. ' +
   'All bids are shown when the hand ends. A match is seven hands, and the highest total wins.';
 
 const TEXT: Readonly<Record<GameId, string | ((n: SeatCount) => string)>> = {

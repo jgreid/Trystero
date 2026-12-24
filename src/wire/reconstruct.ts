@@ -17,7 +17,7 @@ import type {
   SeatIndex,
   SeatTuple,
 } from '../core/types.js';
-import { CROSS_TABLE, mapSeats, setSeat, teamOf } from '../core/types.js';
+import { CROSS_TABLE, faceDownBack, mapSeats, setSeat, teamOf } from '../core/types.js';
 import type {
   AnyView,
   PlayerView,
@@ -90,6 +90,10 @@ function commonReconstructFields(view: AnyView): Omit<HandState, 'hands' | 'phas
     ...(view.discards !== undefined ? { discards: view.discards } : {}),
     ...(view.premium !== undefined ? { premium: view.premium } : {}),
     ...(view.hands !== undefined ? { openHands: true as const } : {}),
+    // A face-down card: the viewer's own by its id, anyone else's by the id of the card back that stands for it.
+    ...(view.faceDown !== undefined
+      ? { faceDown: mapSeats(view.faceDown, (held, s) => (!held ? null : view.kind === 'seated' && view.seat === s ? (view.ownFaceDown ?? faceDownBack(s).id) : faceDownBack(s).id)) }
+      : {}),
     ...(view.challenges !== undefined ? { challenges: view.challenges } : {}),
     vulnerability: view.vulnerability,
     ...declarerVulnerableFields(view.contract, view.vulnerability),
@@ -169,7 +173,7 @@ export function reconstructStateFromPlayerView(view: PlayerView): HandState {
   // declarer's bot can pick legally from it); every other seat is placeholders.
   const handFor = (s: SeatIndex): readonly Card[] => {
     // A hand played face up: every seat's cards are real.
-    if (view.hands) return view.hands[s];
+    if (view.hands) return s !== seat && view.faceDown?.[s] ? [...view.hands[s], faceDownBack(s)] : view.hands[s];
     if (s === seat) return view.hand;
     if (view.dummySeat === s && view.dummyHand) return view.dummyHand;
     return fill(view.handSizes[s]);
@@ -201,7 +205,7 @@ export function reconstructStateFromSpectatorView(view: SpectatorView): HandStat
     Array.from({ length: size }, () => placeholderCard(next++));
   // Spectators see the exposed dummy's real cards (public after the opening lead).
   const handFor = (s: SeatIndex): readonly Card[] =>
-    view.hands ? view.hands[s] : view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
+    view.hands ? (view.faceDown?.[s] ? [...view.hands[s], faceDownBack(s)] : view.hands[s]) : view.dummySeat === s && view.dummyHand ? view.dummyHand : fill(view.handSizes[s]);
   const realSeats = new Set<SeatIndex>();
   if (view.dummySeat != null && view.dummyHand) realSeats.add(view.dummySeat);
   if (view.hands) view.hands.forEach((_, s) => realSeats.add(s as SeatIndex));

@@ -192,9 +192,9 @@ export const LESSONS: Readonly<Record<GameId, Lesson>> = {
   },
   underTheRose: {
     aim: 'exact',
-    goal: 'Every card at the table is face up, and every bid is secret. Write down how many tricks you will take, then take exactly that many.',
+    goal: 'Every hand is face up but for one card, and every bid is secret. Write down how many tricks you will take, then take exactly that many.',
     at: {
-      bidding: 'You can see who beats what, so count the tricks you can really win. The plain number is the easiest to make, and the easiest for the others to guess.',
+      bidding: 'You can nearly see who beats what, so count the tricks you can really win. Only you know your face-down card: the others must guess your number without it.',
       playing: `${FOLLOW} Every card you play hints at your number. When you are about to lead, you may call another player\u2019s bid: right and they pay you, wrong and you pay them.`,
     },
     scoring: '10 and a point a trick for taking exactly your bid, nothing for a miss. A call moves its stake between the caller and the player called.',

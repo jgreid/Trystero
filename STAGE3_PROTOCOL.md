@@ -86,7 +86,7 @@ rooms for local `wrangler dev`; a deployment never sets it.
 
 ## Versioning
 
-`WIRE_VERSION = 19`. Both parties exchange it in the first message of a
+`WIRE_VERSION = 20`. Both parties exchange it in the first message of a
 session (`ClientJoin` / `ClientRejoin` / `ClientSpectate` and
 `ServerWelcome`). Mismatch → the server answers `error wire-version-mismatch`
 (both `WsServer` and the Worker, which then closes `1003`), and the browser
@@ -236,6 +236,15 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `bid`), legal for the seat about to lead while the def's challenge is open
   to it. A right call clears the target's `hiddenBids` flag. No v18 → v19
   shim: a v18 client does not know the move, so it reloads.
+- **v20** — a card held face down in an open hand (Under the Rose): each
+  seat's `hands` entry leaves out the one card that seat holds face down,
+  for every other seat and for spectators (the seat's own entry is whole);
+  an optional `faceDown` on both views (per seat, whether it still holds
+  such a card: the count of its hand is one more than the cards listed);
+  and an optional `ownFaceDown` on the player view (the id of the viewer's
+  own face-down card, which is in `hand`). The card is public from the play
+  that shows it. No v19 → v20 shim: a v19 client would count a seat's
+  cards one short, so it reloads.
 
 ## Schema validation
 

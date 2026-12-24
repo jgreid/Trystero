@@ -151,6 +151,7 @@ export function HandFan({ def, state, onPlay, enabled, viewerSeat = 0, ariaLabel
             size="table"
             dimmed={dimmed}
             suggested={legal && suggest === card.id}
+            {...(state.faceDown?.[viewerSeat] === card.id ? { secret: true } : {})}
             {...(legal && onPlay ? { onClick: tap, ...(confirm ? { pressed: raised === card.id } : {}) } : { disabled: true })}
           />,
         ];

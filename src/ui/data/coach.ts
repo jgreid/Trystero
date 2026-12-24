@@ -270,8 +270,8 @@ export function advise(def: GameDef, hand: HandState, seat: SeatIndex, move: Mov
       const trumps = hand.hands[seat].filter((c) => c.suit === hand.trump.suit).length;
       const why = hand.openHands
         ? move.bid === 0
-          ? 'The coach has looked at every hand: no card of yours is sure to win a trick.'
-          : `The coach has looked at every hand: it counts ${move.bid} ${move.bid === 1 ? 'trick' : 'tricks'} for you.`
+          ? 'The coach has read the open cards: no card of yours is sure to win a trick.'
+          : `The coach has read the open cards: it counts ${move.bid} ${move.bid === 1 ? 'trick' : 'tricks'} for you.`
         : move.bid === 0
           ? strong.length > 0
             ? `Even ${cardList(strong)} may not win here: the coach promises nothing.`

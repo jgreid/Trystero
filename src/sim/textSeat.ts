@@ -735,10 +735,12 @@ export function render(def: GameDef, s: TextSession): string {
   if (v.hands && v.hands.some((h) => h.length > 0)) {
     for (let i = 1; i < P; i++) {
       const seat = seats[(seats.indexOf(s.you) + i) % seats.length]!;
-      out.push(`${`${seatName(seat, s.you, P)}:`.padEnd(10)} ${handLine(rankingOf(def, v), v.hands[seat], v.trump.suit)}`);
+      out.push(`${`${seatName(seat, s.you, P)}:`.padEnd(10)} ${handLine(rankingOf(def, v), v.hands[seat], v.trump.suit)}${v.faceDown?.[seat] ? '  + one card face down' : ''}`);
     }
   }
   out.push(`Your hand: ${handLine(rankingOf(def, v), v.hand, v.trump.suit)}`);
+  const mine = v.ownFaceDown === undefined ? undefined : v.hand.find((c) => c.id === v.ownFaceDown);
+  if (mine) out.push(`Face down to the others: ${cardText(mine)}`);
   out.push('');
 
   if (s.hand.phase.kind === 'scoring') {

@@ -555,19 +555,20 @@ export const GAME_COPY: Readonly<Record<GameId, GameCopy>> = {
   underTheRose: {
     renderIntro: ({ name, emphasis, italic }) => (
       <>
-        {name('Under the Rose')} deals every hand {emphasis('face up')}. You
-        can see every card at the table; what you cannot see is anyone's bid.
+        {name('Under the Rose')} deals every hand {emphasis('face up')}, all
+        but one card each. You can see nearly everything; what you cannot see
+        is that one card, or anyone's bid.
         Write down the exact number of tricks you will take, then take them
         while the others watch your cards for the number behind them.
         {' '}{italic('Guess a bid aloud and be right, and its owner pays you.')}
       </>
     ),
     concepts: [
-      { num: '01', text: 'Seven cards each, all face up. The next card is turned for trump. Everyone writes down a bid in secret: the exact number of tricks they will take.' },
+      { num: '01', text: 'Seven cards each: six face up, one face down that only its owner knows. The next card is turned for trump. Everyone writes down a bid in secret: the exact number of tricks they will take.' },
       { num: '02', text: 'Follow suit if you can. Take exactly your bid for 10 and a point a trick; one over or one under scores nothing.' },
       { num: '03', text: 'The call: once a hand, when you are about to lead to any trick after the first, you may name another player’s bid. Right, they pay you the stake and the bid lies face up. Wrong, you pay them.' },
       { num: '04', text: 'The stake is the number of tricks still to play: 6 before the second trick, 1 before the last. Early calls are guesses worth a lot; late ones are sure and worth little.' },
-      { num: '05', text: 'The plain bid is the easiest to make and the easiest to read. Seven hands; the highest total wins.' },
+      { num: '05', text: 'Your face-down card is what the others must guess around: a bid can hide behind it. Seven hands; the highest total wins.' },
     ],
   },
 };

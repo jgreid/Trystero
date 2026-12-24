@@ -73,7 +73,7 @@ export function projectHandFor(state: HandState, seat: SeatIndex): PlayerView {
     ...kittyFor(state, seat),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, seat),
-    ...openTableFields(state),
+    ...openTableFields(state, seat),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],
@@ -98,12 +98,18 @@ function bidsFor(state: HandState, viewer: SeatIndex | null): HandState['bids'] 
 
 /**
  * A hand played face up (`HandState.openHands`, Under the Rose): every seat's
- * cards go to every viewer, on purpose. And the challenges made, which were
- * said aloud. Both absent for every other game.
+ * cards go to every viewer, on purpose, but for a card held face down
+ * (`HandState.faceDown`), which only its owner is sent. And the challenges
+ * made, which were said aloud. All absent for every other game.
  */
-function openTableFields(state: HandState): Pick<PlayerView, 'hands' | 'challenges'> | Record<never, never> {
+function openTableFields(state: HandState, viewer: SeatIndex | null): Pick<PlayerView, 'hands' | 'challenges' | 'faceDown' | 'ownFaceDown'> | Record<never, never> {
+  const down = state.faceDown;
+  const own = viewer !== null ? (down?.[viewer] ?? null) : null;
   return {
-    ...(state.openHands ? { hands: state.hands } : {}),
+    // A face-down card is its owner's alone: built card by card, it is left out of what anyone else is sent.
+    ...(state.openHands ? { hands: down ? mapSeats(state.hands, (h, s) => (s === viewer ? h : h.filter((c) => c.id !== down[s]))) : state.hands } : {}),
+    ...(down ? { faceDown: mapSeats(down, (id) => id !== null) } : {}),
+    ...(own !== null ? { ownFaceDown: own } : {}),
     ...(state.challenges !== undefined ? { challenges: state.challenges } : {}),
   };
 }
@@ -186,7 +192,7 @@ export function projectForSpectator(state: HandState): SpectatorView {
     ...kittyFor(state, null),
     ...(state.coop !== undefined ? { coop: state.coop } : {}),
     ...secretBidFields(state, null),
-    ...openTableFields(state),
+    ...openTableFields(state, null),
     dummySeat,
     dummyHand,
     auctionRecord: state.auctionRecord ?? [],

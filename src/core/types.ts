@@ -884,6 +884,15 @@ export interface HandState {
    */
   readonly openHands?: true;
   /**
+   * The one card each seat holds face down in a hand otherwise played face
+   * up (`GameDef.faceDown`): its id, or null once the seat has played it (or
+   * holds no card). Stamped at the deal. Only its owner may know which card
+   * it is: the projection leaves it out of the cards it shows of that seat,
+   * and a state rebuilt from a view, or masked for a bot (`sealedFor`),
+   * holds a card back in its place (`faceDownBack`) and that back's id here.
+   */
+  readonly faceDown?: SeatTuple<string | null>;
+  /**
    * The challenges made this hand, in order (`GameDef.challenge`). Public:
    * each was said aloud and answered in front of the table.
    */
@@ -1363,6 +1372,11 @@ export interface AuctionProtocol {
  * `describeBid` and has no system. Read this rather than `def.auction`: the
  * auction alone does not make a game Bridge.
  */
+/** The card back that stands in for `seat`'s face-down card wherever its owner's secret must be kept (`HandState.faceDown`). */
+export const faceDownBack = (seat: SeatIndex): Card => ({ suit: 'jester', rank: 0, id: `__placeholder-facedown-${seat}` });
+/** Is this card a stand-in for one the viewer may not see? */
+export const isCardBack = (card: Card): boolean => card.id.startsWith('__placeholder');
+
 /** The id of the bot a table of this game seats by default (`BotHints.recommended`). */
 export const recommendedBot = (def: Pick<GameDef, 'botHints'>): 'tactician' | 'forecaster' | 'strategist' => def.botHints.recommended ?? 'tactician';
 /** The id of the bot the guided hand's coach asks (`BotHints.coach`, else the recommended bot). */
@@ -1450,6 +1464,8 @@ export interface GameDef {
   readonly bidding?: BiddingProtocol;
   /** Every hand is dealt face up and stays so (`HandState.openHands`). */
   readonly openHands?: true;
+  /** With `openHands`: one card of each hand, drawn at random at the deal, is face down to everyone but its owner until played (`HandState.faceDown`). */
+  readonly faceDown?: true;
   /** Sealed bids may be challenged during play (`ChallengeProtocol`). */
   readonly challenge?: ChallengeProtocol;
   readonly passing?: PassingProtocol;
