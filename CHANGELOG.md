@@ -15,10 +15,13 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   `src/ui/data/beta.ts` wears a "beta" tag on its home tile and its intro
   and, where the build has somewhere to send feedback, asks one question
   after each hand with two or three answers to tap (Under the Rose: could
-  you tell what the others bid, was your call a read or a guess, did the
-  hidden card matter, how does catching a bid out feel, have you bid oddly
-  to set a trap, is an early call worth its risk; at the end of a match,
-  would you play it again). Why: the bench cannot say whether catching a
+  you tell what the others bid, was your call a read or a guess, does a bid
+  called right feel read or like a toll, did the hidden card matter, how
+  does catching a bid out feel, have you bid oddly to set a trap, could you
+  tell when a bot was bluffing, is an early call worth its risk, is seven
+  hands the right length; at the end of a match, would you play it again).
+  A question is asked until it is answered, then the next hand asks the
+  next (the place is kept in the browser, `trystero:beta:<game>`). Why: the bench cannot say whether catching a
   bluff is fun, only players can, and a thumb does not say why. The question
   leads the summary's foot in the text's own colour, the thumbs beside it
   (on a phone it stands in for them), and never holds up Next hand. An

@@ -36,7 +36,7 @@ import { handNoun } from '../data/handNoun.js';
 import type { ScoredBoard } from '../data/impScorecard.js';
 import { handStory } from '../data/handStory.js';
 import { FeedbackPrompt, type FeedbackContext } from './FeedbackPrompt.js';
-import { betaOf, betaQuestion } from '../data/beta.js';
+import { betaOf } from '../data/beta.js';
 
 // Skat's breakdown (the value's sum, the skat): only that game asks for it.
 // Bridge's contract line and field sheet: only Bridge's, so off the other games' summaries.
@@ -77,6 +77,8 @@ export interface HandSummaryModalProps {
 
 // A co-operative lot's orders, each met or missed: the same list the score column keeps.
 // Duplicate Bridge's match scorecard, on the match-complete summary only.
+// A beta game's question beside the thumbs (its own chunk: this one is at its size budget).
+const BetaPrompt = lazy(() => import('./BetaPrompt.js'));
 const ImpScorecard = lazy(() => import('./ImpScorecard.js'));
 const OrdersBoard = lazy(() => import('./CoopTable.js').then((m) => ({ default: m.OrdersBoard })));
 
@@ -278,13 +280,15 @@ export function HandSummaryModal({
         {/* The way on stays in reach when a long summary scrolls; the playtest thumbs wait quietly beside it. */}
         <div className="t-sum-go mt-3 flex flex-wrap items-center gap-2 pt-3 sm:sticky" style={{ bottom: '-1.5rem', background: 'var(--t-modal-bg)' }}>
           {feedback !== undefined && beta !== null && (
-            <FeedbackPrompt
-              key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
-              endpoint={feedback.endpoint}
-              context={{ ...feedback.context, options: { ...feedback.context.options, rules: beta.rules } }}
-              question={gameOver ? 'How was that game?' : 'How was that hand?'}
-              beta={betaQuestion(beta, feedback.context.hand ?? match.handNumber, gameOver)}
-            />
+            <Suspense fallback={null}>
+              <BetaPrompt
+                key={`${feedback.context.kind}:${feedback.context.hand ?? ''}`}
+                program={beta}
+                endpoint={feedback.endpoint}
+                context={{ ...feedback.context, options: { ...feedback.context.options, rules: beta.rules } }}
+                gameOver={gameOver}
+              />
+            </Suspense>
           )}
           {feedback !== undefined && beta === null && (
             <FeedbackPrompt

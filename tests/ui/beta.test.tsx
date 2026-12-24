@@ -1,10 +1,11 @@
 // Beta games (src/ui/data/beta.ts): every entry names a real game and asks
 // questions the Worker will accept (ids and answers within the wire's
-// limits), a hand's question takes its turn in the list and the match has
-// its own, and a beta game wears its tag on the home screen.
+// limits), a hand's question takes its turn in the list (the place kept in
+// the browser, moved on by an answer) and the match has its own, and a beta game wears its tag on the home screen.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { betaAnswered, betaAsked } from '../../src/ui/data/betaAsked.js';
 import { BETA, betaOf, betaQuestion, betaQuestionText } from '../../src/ui/data/beta.js';
 import { GAME_CATALOG } from '../../src/ui/data/gameCatalog.js';
 import { GameLibrary } from '../../src/ui/components/WelcomeModal/GameLibrary.js';
@@ -38,11 +39,22 @@ describe('the beta registry', () => {
 
   it('asks one question a hand, each in its turn, and the match its own', () => {
     const program = betaOf('underTheRose')!;
-    const asked = Array.from({ length: program.hand.length }, (_, i) => betaQuestion(program, i + 1, false).id);
+    const asked = Array.from({ length: program.hand.length }, (_, i) => betaQuestion(program, i, false).id);
     expect(asked).toEqual(program.hand.map((q) => q.id));
-    expect(betaQuestion(program, program.hand.length + 1, false)).toBe(program.hand[0]);
-    expect(betaQuestion(program, 0, false)).toBe(program.hand[0]);
+    expect(betaQuestion(program, program.hand.length, false)).toBe(program.hand[0]);
     expect(betaQuestion(program, 3, true)).toBe(program.match);
+  });
+
+  it('a question is asked until it is answered: the place in the list is kept in the browser', () => {
+    const program = betaOf('underTheRose')!;
+    expect(betaAsked('underTheRose')).toBe(0);
+    expect(betaQuestion(program, betaAsked('underTheRose'), false)).toBe(program.hand[0]);
+    betaAnswered('underTheRose');
+    betaAnswered('underTheRose');
+    expect(betaAsked('underTheRose')).toBe(2);
+    expect(betaQuestion(program, betaAsked('underTheRose'), false)).toBe(program.hand[2]);
+    window.localStorage.setItem('trystero:beta:underTheRose', 'nonsense');
+    expect(betaAsked('underTheRose')).toBe(0);
   });
 });
 

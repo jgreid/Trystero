@@ -92,7 +92,8 @@ describe('FeedbackPrompt at a beta game', () => {
 
   it('an answer sends at once without a thumb; a thumb and a note update the same entry', () => {
     const { sent, fetchImpl } = recordingFetch();
-    render(<FeedbackPrompt endpoint={ENDPOINT} context={{ ...context, game: 'underTheRose' }} beta={question} fetchImpl={fetchImpl} />);
+    const onAnswer = vi.fn();
+    render(<FeedbackPrompt endpoint={ENDPOINT} context={{ ...context, game: 'underTheRose' }} beta={question} onAnswer={onAnswer} fetchImpl={fetchImpl} />);
     expect(screen.getByRole('group', { name: question.ask })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
 
@@ -104,6 +105,11 @@ describe('FeedbackPrompt at a beta game', () => {
     // The same answer again says nothing new.
     fireEvent.click(screen.getByRole('button', { name: 'A guess' }));
     expect(sent).toHaveLength(1);
+    // A changed mind is the same question answered: the list moves on once.
+    fireEvent.click(screen.getByRole('button', { name: 'A read' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A guess' }));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    sent.length = 1;
 
     fireEvent.click(screen.getByRole('button', { name: 'I liked it' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'I caught a bluff' } });

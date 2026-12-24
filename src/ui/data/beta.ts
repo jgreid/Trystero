@@ -30,7 +30,12 @@ export interface BetaProgram {
   readonly rules: string;
   /** One line for the game's intro: what is unsettled and what is wanted. */
   readonly pitch: string;
-  /** Asked after a hand, one a hand, in this order, then round again. */
+  /**
+   * Asked after a hand, one a hand, in this order, then round again. A
+   * question is asked until it is answered: the place in the list is kept in
+   * this browser (data/betaAsked.ts) and moves on with each answer, so a match
+   * shorter than the list does not ask its head for ever.
+   */
   readonly hand: readonly BetaQuestion[];
   /** Asked when the match is over. */
   readonly match: BetaQuestion;
@@ -47,10 +52,13 @@ export const BETA: Readonly<Record<string, BetaProgram>> = {
     hand: [
       { id: 'read-bids', ask: 'Could you tell what the others had bid?', answers: ['Mostly', 'One of them', 'No idea'] },
       { id: 'read-or-guess', ask: 'Your call this hand: a read or a guess?', answers: ['A read', 'A guess', 'Didn’t call'] },
+      { id: 'called-right', ask: 'When your bid is called right, it feels…', answers: ['I was read', 'Like a toll', 'Hasn’t happened'] },
       { id: 'hidden-card', ask: 'Did choosing the hidden card matter?', answers: ['Yes', 'A little', 'No'] },
       { id: 'caught-bluff', ask: 'Catching a bid out: how does it feel?', answers: ['Great', 'Fine', 'Hasn’t happened'] },
       { id: 'odd-bid', ask: 'Have you bid oddly to set a trap?', answers: ['Yes, it paid', 'Yes, it cost', 'Not yet'] },
+      { id: 'spot-bluff', ask: 'Could you tell when a bot was bluffing?', answers: ['Yes', 'Sometimes', 'No'] },
       { id: 'call-price', ask: 'Calling early risks more. Is it worth it?', answers: ['Yes', 'Too risky', 'Never tried'] },
+      { id: 'match-length', ask: 'Seven hands of seven cards is…', answers: ['Too short', 'About right', 'Too long'] },
     ],
     match: { id: 'play-again', ask: 'Would you play Under the Rose again?', answers: ['Yes', 'Maybe', 'No'] },
   },
@@ -58,11 +66,10 @@ export const BETA: Readonly<Record<string, BetaProgram>> = {
 
 export const betaOf = (gameId: string): BetaProgram | null => BETA[gameId] ?? null;
 
-/** The question for this summary: the match's own when it is over, else the hand's turn in the list. */
-export function betaQuestion(program: BetaProgram, handNumber: number, matchOver: boolean): BetaQuestion {
+/** The question for this summary: the match's own when it is over, else the next in the list after `asked` answers. */
+export function betaQuestion(program: BetaProgram, asked: number, matchOver: boolean): BetaQuestion {
   if (matchOver) return program.match;
-  const n = program.hand.length;
-  return program.hand[(((Math.max(1, handNumber) - 1) % n) + n) % n]!;
+  return program.hand[Math.max(0, asked) % program.hand.length]!;
 }
 
 /** A question's wording for its id, for the read side; the id when it is no longer asked. */

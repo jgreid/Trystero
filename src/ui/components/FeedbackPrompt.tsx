@@ -28,12 +28,14 @@ export interface FeedbackPromptProps {
   readonly question?: string;
   /** A beta game's question for this hand: asked first, answered with one tap. */
   readonly beta?: BetaQuestion;
+  /** The beta question got its first answer (the next hand asks the next one). */
+  readonly onAnswer?: () => void;
   readonly fetchImpl?: typeof fetch;
 }
 
 const QUIET = { color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' } as const;
 
-export function FeedbackPrompt({ endpoint, context, question = 'How was that hand?', beta, fetchImpl }: FeedbackPromptProps) {
+export function FeedbackPrompt({ endpoint, context, question = 'How was that hand?', beta, onAnswer, fetchImpl }: FeedbackPromptProps) {
   const id = useRef<string | null>(null);
   const [verdict, setVerdict] = useState<FeedbackVerdict | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -67,6 +69,7 @@ export function FeedbackPrompt({ endpoint, context, question = 'How was that han
 
   const say = (a: string) => {
     if (a === answer) return;
+    if (answer === null) onAnswer?.();
     setAnswer(a);
     submit(verdict, a, noteSent ? comment.trim() : undefined);
   };
