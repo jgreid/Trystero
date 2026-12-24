@@ -331,3 +331,54 @@ the table believes the average.
   the true deal; whether straying still pays under a face-down card was not
   asked; the face-down card is random, not chosen.
 
+
+## The mix of hidden cards and hidden bids (2026-12-24)
+
+Jeff's question: is a mixture of hidden cards and hidden bids the key, and
+his answer to what the fun is: catching someone's bluff. So the measure is
+the catch, not how seldom a call is right. Same bench, mixes by name
+(`--only=h1,h2c,h1a,…`: `h<cards face down>` then `c` chosen by the seat,
+`r` a wrong call turns up one of the caller's cards, `t` a right call turns
+up the cards of the seat caught, `a` each seat says low (0 or 1) or high,
+`n` natural bids only), with `--counter`: one seat in turn calls from the
+cards alone (the belief before any play), the rest read the play. From here
+the seats bid and play on what they can see (each guess at the deal with
+their own cards put right), which the table above did not. 300 deals a mix,
+each played twice; the table strays 40 % of the time.
+
+| Mix | Bids made | Calls a hand | Calls right | Plain bid caught | Odd bid caught | Hand score, odd / plain | From calls a hand: reader / counter |
+|---|---|---|---|---|---|---|---|
+| As it ships | 63 % [60, 66] | 3.00 | 76 % [73, 78] | 68 % [64, 71] | 41 % [36, 45] | 8.14 ± 0.64 / 6.83 ± 0.49 | +0.35 ± 0.34 / −1.05 ± 0.59 |
+| 1 card, dealt (`h1`) | 58 % [55, 61] | 1.73 | 67 % [63, 71] | 32 % [29, 36] | 23 % [20, 27] | 6.10 ± 0.67 / 7.06 ± 0.46 | +0.21 ± 0.27 / −0.63 ± 0.40 |
+| 1 card, chosen (`h1c`) | 63 % [60, 66] | 1.91 | 74 % [70, 78] | 39 % [36, 43] | 30 % [26, 34] | 7.58 ± 0.62 / 7.20 ± 0.48 | +0.31 ± 0.28 / −0.92 ± 0.42 |
+| 2 cards, dealt (`h2`) | 52 % [49, 55] | 1.35 | 61 % [57, 66] | 23 % [20, 26] | 16 % [13, 20] | 5.43 ± 0.61 / 6.29 ± 0.45 | +0.09 ± 0.23 / −0.26 ± 0.35 |
+| 2 cards, chosen (`h2c`) | 54 % [51, 57] | 1.47 | 65 % [61, 69] | 27 % [24, 30] | 19 % [15, 23] | 5.82 ± 0.66 / 6.43 ± 0.45 | +0.13 ± 0.25 / −0.40 ± 0.37 |
+| 3 cards, dealt (`h3`) | 50 % [47, 52] | 1.11 | 58 % [52, 63] | 17 % [14, 19] | 15 % [12, 19] | 5.18 ± 0.62 / 6.00 ± 0.46 | +0.11 ± 0.22 / −0.34 ± 0.32 |
+| 1 card, low or high said (`h1a`) | 57 % [54, 59] | 2.58 | 77 % [74, 79] | 54 % [50, 58] | 41 % [37, 46] | 6.44 ± 0.68 / 6.65 ± 0.49 | +0.25 ± 0.31 / −0.75 ± 0.50 |
+| 2 cards, low or high said (`h2a`) | 52 % [49, 54] | 2.52 | 73 % [70, 76] | 49 % [45, 52] | 41 % [37, 46] | 5.71 ± 0.68 / 6.06 ± 0.50 | +0.12 ± 0.30 / −0.35 ± 0.53 |
+| No card, low or high said (`h0a`) | 65 % [62, 68] | 3.01 | 83 % [81, 86] | 70 % [66, 73] | 52 % [47, 56] | 7.47 ± 0.64 / 7.67 ± 0.49 | +0.10 ± 0.29 / −0.31 ± 0.50 |
+
+- **As it ships, the plain bid is taxed and the bluff pays.** A plain bid is
+  caught two hands in three; an odd one two in five, and it scores more.
+- **A dealt face-down card ends the tax and the bluff with it.** Plain bids
+  are caught one hand in three, but an odd bid now scores a point less than
+  a plain one, so an informed table would stop sealing them: nothing left
+  to catch. The reader's lead over the card counter falls from 1.4 to 0.8.
+- **More cards face down is worse on every count**: bids made fall to a
+  half, one bluff in six is caught, and reading the play is worth a third
+  of a point a hand over counting cards.
+- **A card the seat chooses** (here always its strongest, and the table
+  knows the habit) keeps bids as makeable as today, catches a plain bid 39 %
+  and an odd one 30 % of the time, leaves the odd bid paying about what the
+  plain one does, and keeps the reader 1.2 a hand ahead of the counter.
+- **Low or high said aloud** catches the most bluffs but brings the tax on
+  plain bids half-way back, with half as many calls again.
+- **Cards turned up by a call** (`h1r`, `h1t`, `h1rt`, `h2t`) left every
+  figure where it was: these callers do not weigh what a card shown costs.
+- Limits: a seat that chooses hides its strongest card every time, where a
+  player would vary it (the variation is the bluff, and is not modelled);
+  the stray rate is fixed at 40 %, not solved for each mix; callers use one
+  threshold; four guesses at the deal; 300 deals, so differences under about
+  six points of a rate or 0.8 of a hand score are not separated.
+
+Reading: one card each, chosen by its owner before the bidding.
