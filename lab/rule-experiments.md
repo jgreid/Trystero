@@ -511,3 +511,66 @@ Under "The dealer may bid anything" 78 % of deals were played card for card as u
 Note: The same control at ten times the deals: the first entry was too small to see the dealer's gain.
 
 Run: `npm run experiment -- oh-hell-control --deals=2000`
+
+---
+
+## 2026-12-25 · `48c55fa` · under-the-rose-rules (underTheRose)
+
+Hunch: A rule that pays the caller more, or lets them call more, brings more bluffs caught and more callers fooled without catching more honest bids.
+
+100 deals on each of 2 seeds, the same deals under every rule; 6,600 hands in all. A difference is given with its 95 % interval and counted only when it clears 3 standard errors on all the deals and points the same way on every seed.
+
+### Four Experts, habits as shipped
+
+| Rule | Bluffs caught a hand | Callers fooled a hand | Plain bids caught | Odd bids caught | Bids that are odd | Calls a hand | Calls right | Bids made | Points the calls move a hand | Hands whose winner the calls changed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| As shipped | 0.36 ± 0.08 | 0.16 ± 0.05 | 38.6 % ± 3.6 | 26.6 % ± 5.0 | 34.3 % ± 3.4 | 1.98 ± 0.11 | 69.7 % ± 4.5 | 61.8 % ± 3.2 | 8.43 ± 0.49 | 29.0 % ± 6.3 |
+| Two calls a seat | 0.52 ± 0.09 (**up** +0.16 ± 0.06) | 0.23 ± 0.07 (**up** +0.07 ± 0.04) | 47.7 % ± 3.7 (**up** +9.1 % ± 2.9) | 38.0 % ± 5.5 (**up** +11.3 % ± 4.5) | 34.3 % ± 3.4 (no difference seen: +0.0 % ± 0.0) | 2.63 ± 0.15 (**up** +0.65 ± 0.12) | 67.5 % ± 3.9 (no difference seen: −2.2 % ± 2.8) | 60.3 % ± 3.2 (no difference seen: −1.5 % ± 2.0) | 8.14 ± 0.72 (no difference seen: −0.28 ± 0.66) | 29.5 % ± 6.3 (no difference seen: +0.5 % ± 5.6) |
+| A made bid scores 5 and a point a trick | 0.52 ± 0.09 (**up** +0.15 ± 0.07) | 0.25 ± 0.06 (**up** +0.09 ± 0.06) | 40.6 % ± 4.4 (no difference seen: +2.0 % ± 3.3) | 25.7 % ± 4.0 (no difference seen: −1.0 % ± 4.1) | 50.1 % ± 3.7 (**up** +15.9 % ± 2.7) | 2.04 ± 0.12 (no difference seen: +0.06 ± 0.10) | 65.1 % ± 4.5 (no difference seen: −4.6 % ± 3.6) | 61.3 % ± 3.2 (no difference seen: −0.5 % ± 2.7) | 8.44 ± 0.52 (no difference seen: +0.01 ± 0.38) | 39.5 % ± 6.8 (no difference seen: +10.5 % ± 6.9) |
+
+Under "Two calls a seat" 36 % of deals were played card for card as under the shipped rules.
+**The bots bid as before under "Two calls a seat"**: 100 % of deals were bid exactly as under the shipped rules, so whatever this rule does through the bidding is not in the row above.
+Under "A made bid scores 5 and a point a trick" 51 % of deals were played card for card as under the shipped rules.
+
+### One Expert among three Standard bots
+
+| Rule | Hero’s score against the rest | Hands the hero wins | Bluffs caught a hand | Callers fooled a hand | Plain bids caught | Odd bids caught | Bids that are odd | Calls a hand | Calls right | Bids made | Points the calls move a hand | Hands whose winner the calls changed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| As shipped | -0.01 ± 0.05 | 20.2 % ± 5.5 | 0.05 ± 0.03 | 0.01 ± 0.01 | 31.3 % ± 2.7 | 16.1 % ± 9.2 | 7.8 % ± 1.6 | 1.53 ± 0.11 | 78.8 % ± 4.7 | 63.6 % ± 3.3 | 6.05 ± 0.48 | 20.5 % ± 5.6 |
+| Two calls a seat | -0.02 ± 0.05 (no difference seen: −0.01 ± 0.03) | 20.1 % ± 5.5 (no difference seen: −0.1 % ± 3.9) | 0.06 ± 0.03 (no difference seen: +0.01 ± 0.02) | 0.01 ± 0.01 (no difference seen: +0.01 ± 0.01) | 38.5 % ± 3.2 (**up** +7.2 % ± 1.9) | 19.4 % ± 9.9 (no difference seen: +3.2 % ± 6.3) | 7.8 % ± 1.6 (no difference seen: +0.0 % ± 0.0) | 1.93 ± 0.14 (**up** +0.40 ± 0.09) | 76.7 % ± 4.5 (no difference seen: −2.1 % ± 2.7) | 62.5 % ± 3.3 (no difference seen: −1.1 % ± 1.2) | 6.40 ± 0.62 (no difference seen: +0.35 ± 0.40) | 26.5 % ± 6.1 (no difference seen: +6.0 % ± 4.5) |
+| A made bid scores 5 and a point a trick | -0.00 ± 0.05 (no difference seen: +0.01 ± 0.03) | 21.2 % ± 5.6 (no difference seen: +1.0 % ± 3.4) | 0.09 ± 0.04 (no difference seen: +0.04 ± 0.03) | 0.02 ± 0.02 (no difference seen: +0.01 ± 0.02) | 31.5 % ± 2.7 (no difference seen: +0.2 % ± 1.3) | 19.6 % ± 8.1 (no difference seen: +3.4 % ± 6.1) | 11.5 % ± 1.7 (**up** +3.8 % ± 1.2) | 1.54 ± 0.11 (no difference seen: +0.01 ± 0.05) | 78.0 % ± 4.6 (no difference seen: −0.8 % ± 2.0) | 63.5 % ± 3.3 (no difference seen: −0.1 % ± 1.7) | 6.10 ± 0.49 (no difference seen: +0.05 ± 0.17) | 27.0 % ± 6.2 (no difference seen: +6.5 % ± 4.6) |
+
+Under "Two calls a seat" 56 % of deals were played card for card as under the shipped rules.
+**The bots bid as before under "Two calls a seat"**: 100 % of deals were bid exactly as under the shipped rules, so whatever this rule does through the bidding is not in the row above.
+Under "A made bid scores 5 and a point a trick" 84 % of deals were played card for card as under the shipped rules.
+
+### Every seat on the habit that settled under each rule
+
+| Rule | Bluffs caught a hand | Callers fooled a hand | Plain bids caught | Odd bids caught | Bids that are odd | Calls a hand | Calls right | Bids made | Points the calls move a hand | Hands whose winner the calls changed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| As shipped | 0.36 ± 0.08 | 0.16 ± 0.05 | 38.6 % ± 3.6 | 26.6 % ± 5.0 | 34.3 % ± 3.4 | 1.98 ± 0.11 | 69.7 % ± 4.5 | 61.8 % ± 3.2 | 8.43 ± 0.49 | 29.0 % ± 6.3 |
+| Two calls a seat | 0.52 ± 0.09 (**up** +0.16 ± 0.06) | 0.23 ± 0.07 (**up** +0.07 ± 0.04) | 47.7 % ± 3.7 (**up** +9.1 % ± 2.9) | 38.0 % ± 5.5 (**up** +11.3 % ± 4.5) | 34.3 % ± 3.4 (no difference seen: +0.0 % ± 0.0) | 2.63 ± 0.15 (**up** +0.65 ± 0.12) | 67.5 % ± 3.9 (no difference seen: −2.2 % ± 2.8) | 60.3 % ± 3.2 (no difference seen: −1.5 % ± 2.0) | 8.14 ± 0.72 (no difference seen: −0.28 ± 0.66) | 29.5 % ± 6.3 (no difference seen: +0.5 % ± 5.6) |
+| A made bid scores 5 and a point a trick | 0.52 ± 0.09 (**up** +0.15 ± 0.07) | 0.25 ± 0.06 (**up** +0.09 ± 0.06) | 40.6 % ± 4.4 (no difference seen: +2.0 % ± 3.3) | 25.7 % ± 4.0 (no difference seen: −1.0 % ± 4.1) | 50.1 % ± 3.7 (**up** +15.9 % ± 2.7) | 2.04 ± 0.12 (no difference seen: +0.06 ± 0.10) | 65.1 % ± 4.5 (no difference seen: −4.6 % ± 3.6) | 61.3 % ± 3.2 (no difference seen: −0.5 % ± 2.7) | 8.44 ± 0.52 (no difference seen: +0.01 ± 0.38) | 39.5 % ± 6.8 (no difference seen: +10.5 % ± 6.9) |
+
+Under "Two calls a seat" 36 % of deals were played card for card as under the shipped rules.
+**The bots bid as before under "Two calls a seat"**: 100 % of deals were bid exactly as under the shipped rules, so whatever this rule does through the bidding is not in the row above.
+Under "A made bid scores 5 and a point a trick" 51 % of deals were played card for card as under the shipped rules.
+
+### Were the bots settled under each rule?
+
+- **As shipped**: against a table of the shipped habits, a lone seat gains: never bluffing −0.01 ± 0.03, bluffing six hands in ten whatever it holds +0.03 ± 0.05, calling at even money +0.01 ± 0.02, calling only when very sure −0.03 ± 0.03. Settled on the shipped habits.
+- **Two calls a seat**: against a table of the shipped habits, a lone seat gains: never bluffing −0.00 ± 0.04, bluffing six hands in ten whatever it holds +0.01 ± 0.05, calling at even money +0.01 ± 0.03, calling only when very sure −0.03 ± 0.03. Settled on the shipped habits.
+- **A made bid scores 5 and a point a trick**: against a table of the shipped habits, a lone seat gains: never bluffing −0.01 ± 0.04, bluffing six hands in ten whatever it holds −0.01 ± 0.04, calling at even money +0.00 ± 0.02, calling only when very sure −0.02 ± 0.03. Settled on the shipped habits.
+
+A table is settled only among the habits it was offered: a habit nobody tried may still beat it.
+
+No finding changed once the bots had settled.
+
+### Verdict
+
+- **Two calls a seat: the bots cannot say: try it with people.** Bluffs caught a hand: up, as hoped; Callers fooled a hand: up, as hoped; Plain bids caught: went up, hoped unchanged.
+- **A made bid scores 5 and a point a trick: the bots support it.** Bluffs caught a hand: up, as hoped; Callers fooled a hand: up, as hoped; Plain bids caught: unchanged, as hoped (to within the interval).
+
+Note: Fresh seeds: does 'a made bid worth 5' repeat, beside 'two calls a seat'?
+
+Run: `npm run experiment -- under-the-rose-rules --only=made5,calls2 --deals=100 --seed=11 --json /tmp/rose-confirm.json`
