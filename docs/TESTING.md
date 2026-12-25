@@ -162,6 +162,28 @@ next hand, but it is the most useful thing you can give: it tells us which
 games are actually fun, which the bots alone cannot. Bugs still go through
 "report a problem" below.
 
+## Beta games
+
+A game marked **beta** on the home screen (Under the Rose is the first) is
+playable but its rules are still being tuned, and it asks for more than a
+thumb: after each hand its summary puts **one question**, with two or three
+answers to tap, about the thing we are least sure of (could you read the
+others' bids, was your call a read or a guess, did the hidden card matter),
+and one at the end of the match (would you play it again). One tap answers
+it; a line of your own after it is worth ten taps. The questions change as
+the rules do. They live in `src/ui/data/beta.ts`, one entry a game.
+
+A note to send with the link:
+
+> Under the Rose is a new card game of ours, in beta at
+> https://trystero.tearsinrain.ai (pick it on the first screen). Every hand
+> is face up but for one card each, every bid is a secret, and you win by
+> catching someone's bid out. A match with the bots takes about ten minutes;
+> "Play with friends" seats the four of us at one table. After each hand it
+> asks one question: please answer it, and say in the box under it anything
+> you would change. Tell me whether catching a bluff felt good, and whether
+> you ever felt like bluffing.
+
 ## How to report
 
 1. **Settings → Rules → report a problem** opens a new GitHub issue (sign in

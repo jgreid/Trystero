@@ -11,6 +11,36 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Beta games, and Under the Rose is the first.** A game listed in
+  `src/ui/data/beta.ts` wears a "beta" tag on its home tile and its intro
+  and, where the build has somewhere to send feedback, asks one question
+  after each hand with two or three answers to tap (Under the Rose: could
+  you tell what the others bid, was your call a read or a guess, does a bid
+  called right feel read or like a toll, did the hidden card matter, how
+  does catching a bid out feel, have you bid oddly to set a trap, could you
+  tell when a bot was bluffing, is an early call worth its risk, is seven
+  hands the right length; at the end of a match, would you play it again).
+  A question is asked until it is answered, then the next hand asks the
+  next (the place is kept in the browser, `trystero:beta:<game>`). Why: the bench cannot say whether catching a
+  bluff is fun, only players can, and a thumb does not say why. The question
+  leads the summary's foot in the text's own colour, the thumbs beside it
+  (on a phone it stands in for them), and never holds up Next hand. An
+  answer is sent at once, with the name of the rules in play
+  (`options.rules`: the shipped game's, plus each house rule switched on
+  at that table), as `answers` on the feedback entry (`src/wire/feedback.ts`;
+  verdict `'none'` when no thumb was tapped, which is not counted as a
+  vote); the `?feedback` page and `npm run feedback` count each question's
+  answers, and the CSV has them. A second game goes into beta by adding an
+  entry, and leaves by deleting it. Fixed on the way: feedback from a table
+  of five or six was refused (seats and scores were capped at four), so
+  Under the Rose, Oh Hell, Maxwell's Demon and Hearts at those sizes sent
+  nothing. The Worker deploys with the app. Tests: `tests/ui/beta.test.tsx`
+  (the registry against the catalog and the wire's limits, the turn of the
+  questions, the tag on the home screen), `tests/ui/feedbackPrompt.test.tsx`
+  (an answer without a thumb, then a thumb and a note on the same entry),
+  `tests/wire/feedback.test.ts` (six seats, the answers' bounds and their
+  count on the digest). `docs/TESTING.md` has the note to send to testers.
+
 - **A daily result worth texting, and one regular at every daily table.** Two things for friends who play the
   same deal. (1) The text the share button copies was one long line, and the Bridge board's named the
   contract and the score, which tells the next player what to bid. It is now a few short lines with no

@@ -12,6 +12,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { BACK_ROOM, FRONT_PAGE, GAME_CATALOG, variantsOf, type GameId } from '../../data/gameCatalog.js';
 import { FILTERS, OPPOSITE, type FilterId, gameTraits, passesFilters } from '../../data/gameFilters.js';
 import { ownRecord, scoreToSettle } from '../../data/rivals.js';
+import { betaOf } from '../../data/beta.js';
+import { BetaTag } from '../BetaTag.js';
 
 const sans = { fontFamily: 'Outfit, sans-serif' } as const;
 
@@ -75,6 +77,7 @@ export function GameLibrary({
         <button type="button" onClick={() => onSelect(id)} className="t-hover-tile">
           <span style={{ fontFamily: 'Cormorant Garamond, serif', fontStyle: 'italic', fontSize: '1.2rem', fontWeight: 600, color: 'var(--t-text)', lineHeight: 1.1 }}>
             {c.def.name}
+            {betaOf(id) !== null && <> <BetaTag /></>}
           </span>
           <span className="t-idx-x text-sm" style={{ ...sans, color: 'var(--t-text-3)' }}>
             {gameTraits(id, c.def).length}

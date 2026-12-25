@@ -1,7 +1,8 @@
 // Playtest feedback's shared module (src/wire/feedback.ts): what parseFeedback
 // accepts and refuses (every field bounded), the per-game / per-table
 // summary the admin page shows, and the CSV export (quoting, and a note can't
-// become a spreadsheet formula).
+// become a spreadsheet formula); a beta game's answers (a table of six, an
+// answer without a thumb, the count per question on the digest).
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   parseFeedback,
   summarizeFeedback,
   tableOf,
+  tallyAnswers,
   type FeedbackEntry,
 } from '../../src/wire/feedback.js';
 
@@ -53,10 +55,14 @@ describe('parseFeedback', () => {
     ['bad game', { ...base, game: 'hearts; drop' }],
     ['bad mode', { ...base, mode: 'lan' }],
     ['long note', { ...base, comment: 'x'.repeat(MAX_FEEDBACK_COMMENT + 1) }],
-    ['five seats', { ...base, seats: ['human', 'a', 'b', 'c', 'd'] }],
+    ['seven seats', { ...base, seats: ['human', 'a', 'b', 'c', 'd', 'e', 'f'] }],
+    ['an answer under an odd key', { ...base, answers: { 'Read Bids': 'Mostly' } }],
+    ['a long answer', { ...base, answers: { 'read-bids': 'x'.repeat(33) } }],
+    ['too many answers', { ...base, answers: { a: '1', b: '2', c: '3', d: '4', e: '5' } }],
+    ['no thumb, no answer and no note', { ...base, verdict: 'none', comment: undefined }],
     ['an object option', { ...base, options: { nested: { a: 1 } } }],
     ['too many options', { ...base, options: Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`k${i}`, i])) }],
-    ['seat out of range', { ...base, seat: 4 }],
+    ['seat out of range', { ...base, seat: 6 }],
     ['non-finite score', { ...base, scores: [Infinity] }],
     ['long name', { ...base, name: 'n'.repeat(65) }],
   ])('refuses %s', (_label, body) => {
@@ -65,6 +71,40 @@ describe('parseFeedback', () => {
 });
 
 const entry = (over: Partial<FeedbackEntry>): FeedbackEntry => ({ ...base, ts: 1_000, ...over });
+
+describe('a beta game\'s answers', () => {
+  const answer = (over: Partial<FeedbackEntry>): FeedbackEntry =>
+    ({ id: 'f-b0000001', kind: 'hand', verdict: 'none', game: 'underTheRose', mode: 'local', ts: 1_000, ...over }) as FeedbackEntry;
+
+  it('a table of six and an answer without a thumb are accepted', () => {
+    const r = parseFeedback({
+      id: 'f-b0000001', kind: 'hand', verdict: 'none', game: 'underTheRose', mode: 'local',
+      seats: ['human', 'a', 'b', 'c', 'd', 'e'], seat: 5, handScores: [1, 2, 3, 4, 5, 6], scores: [1, 2, 3, 4, 5, 6],
+      answers: { 'read-or-guess': 'A read' },
+    });
+    expect(r.ok && r.value.answers).toEqual({ 'read-or-guess': 'A read' });
+  });
+
+  it('are counted per game and question; a thumbless answer is not a vote', () => {
+    const entries = [
+      answer({ id: 'f-b0000001', tester: 't-1', answers: { 'read-or-guess': 'A read' } }),
+      answer({ id: 'f-b0000002', tester: 't-1', answers: { 'read-or-guess': 'A guess' } }),
+      answer({ id: 'f-b0000003', tester: 't-2', answers: { 'read-or-guess': 'A guess' }, verdict: 'up', comment: 'caught Jay bluffing' }),
+      answer({ id: 'f-b0000004', tester: 't-2', answers: { 'play-again': 'Yes' } }),
+    ];
+    expect(tallyAnswers(entries)).toEqual([
+      { game: 'underTheRose', question: 'read-or-guess', answers: [['A guess', 2], ['A read', 1]], total: 3, testers: 2 },
+      { game: 'underTheRose', question: 'play-again', answers: [['Yes', 1]], total: 1, testers: 1 },
+    ]);
+    const total = summarizeFeedback(entries).total;
+    expect([total.up, total.down]).toEqual([1, 0]);
+    const page = feedbackDigest(entries, { question: (_game, id) => (id === 'read-or-guess' ? 'A read or a guess?' : id) });
+    expect(page).toContain('## Beta questions');
+    expect(page).toContain('- underTheRose, "A read or a guess?": A guess 2 (67%), A read 1 (33%). 3 answers from 2 testers.');
+    expect(page).toContain('read-or-guess: A guess');
+    expect(feedbackCsv(entries)).toContain('read-or-guess=A read');
+  });
+});
 
 describe('summarizeFeedback', () => {
   it('tallies per game and per table, most votes first, counting testers', () => {

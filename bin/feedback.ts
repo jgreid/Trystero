@@ -18,6 +18,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { betaQuestionText } from '../src/ui/data/beta.js';
 import { feedbackDigest, type DigestOptions, type FeedbackEntry } from '../src/wire/feedback.js';
 
 export interface FeedbackArgs {
@@ -89,6 +90,7 @@ export async function readFeedback(args: FeedbackArgs, fetcher: Fetch): Promise<
   if (!Array.isArray(body.entries)) throw new Error('the answer was not a feedback list: is that address the Worker?');
   if (args.json) return `${JSON.stringify(body, null, 2)}\n`;
   const options: DigestOptions = {
+    question: betaQuestionText,
     ...(args.game !== undefined ? { game: args.game } : {}),
     ...(args.since !== undefined ? { since: args.since } : {}),
   };
