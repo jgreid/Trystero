@@ -200,9 +200,9 @@ describe('the field for display and the daily board', () => {
       field,
     };
     const line = shareLine(r, 'https://example.test/?daily');
-    expect(line).toContain(`+${imps} IMPs vs a 4-table field (${verdict(imps, 'field')})`);
-    expect(line).toContain('0 IMPs vs par');
-    expect(line).not.toContain('♠ by S, 10'); // no other table's cards in it
+    expect(line).toContain(`+${imps} IMPs vs the field (${verdict(imps, 'field')})`);
+    // Since 5.2 neither the player's contract nor any table's is in it: it would tell a friend what to bid.
+    expect(line).not.toMatch(/♠|by S|620/);
   });
 
   it('a result saved before the field still reads against par', () => {
@@ -216,7 +216,7 @@ describe('the field for display and the daily board', () => {
       parContracts: ['2S-NS+2'],
       imps: 10,
     };
-    expect(shareLine(r, 'u')).toContain('+620 vs par +170, +10 IMPs (beat par)');
+    expect(shareLine(r, 'u')).toContain('+10 IMPs vs par (beat par)');
   });
 });
 

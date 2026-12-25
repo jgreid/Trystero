@@ -56,9 +56,34 @@ test('a day already played opens on its result, with the share line and an unsco
   await expect(card).toBeVisible();
   await expect(card.getByText('+1 IMP', { exact: true })).toBeVisible();
   await expect(card.getByText(/4♥ by N-S/)).toBeVisible();
-  await expect(card.getByText(/Trystero daily bridge #3: 4♥ by S \+1, \+450 vs par \+420/)).toBeVisible();
+  // The text to paste: the IMPs and the link to this board by its number, and not the contract (it would tell a friend what to bid).
+  const share = card.getByText(/Trystero bridge #3: \+1 IMP vs par/);
+  await expect(share).toBeVisible();
+  await expect(share).toContainText(/Same deal: \S+\?daily&n=3/);
+  await expect(share).not.toContainText('4♥');
   await card.getByRole('button', { name: /play it again/i }).click();
   await expect(page.getByText(/Replay, not scored/i)).toBeVisible();
+});
+
+test('a friend’s link opens the day it names, unscored, with the same regular on the left as every day', async ({ page }) => {
+  // Board #19 is 2026-12-23; the link is opened two days on.
+  await page.clock.setFixedTime(new Date('2026-12-25T12:00:00'));
+  await page.goto('/?daily&n=19');
+  await expect(page.getByText(/Wednesday 23 December’s deal, not scored/i)).toBeVisible();
+  await expect(page.getByText(/Daily board #19/).first()).toBeVisible();
+  // The dailies' villain (names.ts), whatever the day.
+  await expect(page.getByText('Vibe').first()).toBeVisible();
+  // Nothing of it is kept: not as the day's result, and not as today's board half played.
+  const pass = page.getByRole('group', { name: 'Auction call picker' }).getByRole('button', { name: /^Pass$/ });
+  await expect(pass).toBeEnabled({ timeout: 30_000 });
+  await pass.click();
+  await expect(page.getByText('Vibe').first()).toBeVisible();
+  expect(await page.evaluate(() => window.localStorage.getItem('trystero:daily:progress'))).toBeNull();
+  // And the way on to today's board is one link.
+  await page.getByRole('link', { name: /today’s board/i }).click();
+  await expect(page.getByText(/Today's deal, the same for everyone/i)).toBeVisible();
+  await expect(page.getByText(/Daily board #21/).first()).toBeVisible();
+  await expect(page.getByText('Vibe').first()).toBeVisible();
 });
 
 // Board #19's deal (2026-12-23), played twice by bots: 4♠ by East at both tables, set two on a heart lead and made on a spade.

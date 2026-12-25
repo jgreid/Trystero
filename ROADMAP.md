@@ -62,6 +62,13 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   sentences name the first call and card that differ and do not say which
   line was better (double dummy could, for the card). Not yet tried by people:
   the trial with Jeff's Bridge players is its first measurement.
+- **The dailies' villain is one in name only.** Vibe sits on the player's left
+  at every daily table of Bridge, Hearts and Spades, and plays the same even
+  game as the other seats (the field must stay a fair comparison). Open: a
+  line from them at the end of a daily for players who have the Claude voices
+  on, and their record against you across the dailies. An earlier day's hand
+  opened from a friend's link is not scored against its field and cannot be
+  compared with the friend's play.
 - **The daily hand (Hearts, Spades).** The field's eight tables take about
   15 seconds to play on a laptop, on the other-table worker while the player
   plays; a hand played faster than that waits for them. The field seats bots
