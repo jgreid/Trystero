@@ -9,7 +9,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.2.0 — 2026-12-25
+
+Under the Rose becomes a beta that asks its players one question a hand, the dailies give a result worth
+texting and a link to the same deal, and the front page is the nine games played most. Wire v20 (Under the
+Rose's face-down card), so the Worker must deploy with the app (the `v5.2.0` tag does both). No Durable
+Object migration.
 
 - **Rule experiments** (`npm run experiment -- <spec>`, `src/sim/experiment.ts`,
   `bin/experiment.ts`): one shared way to ask whether a rule change changes
