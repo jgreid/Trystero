@@ -130,3 +130,105 @@ No finding changed once the bots had settled.
 Note: The three rules lab/under-the-rose.md singled out, on the shared core. It finds again what the hand-made runs found: a right call that wins two stakes brings 2.85 calls a hand of which 64 % are right and moves 20 points a hand; two calls a seat catches half of all honest bids; and doubled stakes change nothing these bots do (played card for card as shipped), only the points. New here: paired deal by deal, the shipped habits are settled under all four rules among the five habits tried (no lone seat gains more than 0.02 ± 0.06), which they were not before the Expert was set to bluff a hand in three. Both live rules catch more bluffs and more honest bids together, so the verdict is a trade for players, as the write-up said.
 
 Run: `npm run experiment -- under-the-rose-rules --only=right2,calls2,double --deals=100`
+
+---
+
+## 2026-12-25 · `a84090b` · spades-control (spades)
+
+Hunch: Control: without the sandbag penalty, sides take more overtricks and nothing else about a hand of Spades changes much.
+
+100 deals on each of 2 seeds, the same deals under every rule; 800 hands in all. A difference is given with its 95 % interval and counted only when it clears 3 standard errors on all the deals and points the same way on every seed.
+
+### Four Experts (Forecaster)
+
+| Rule | Overtricks a hand | Contracts made | Tricks bid for, of 13 | Nil bids a hand | Nil bids made |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 4.02 ± 0.16 | 95.0 % ± 2.1 | 9.10 ± 0.17 | 0.57 ± 0.08 | 63.2 % ± 8.6 |
+| No sandbag penalty | 4.02 ± 0.16 (no difference seen: +0.00 ± 0.06) | 94.5 % ± 2.2 (no difference seen: −0.5 % ± 2.7) | 9.10 ± 0.17 (no difference seen: +0.00 ± 0.00) | 0.57 ± 0.08 (no difference seen: +0.00 ± 0.00) | 71.1 % ± 8.4 (no difference seen: +7.9 % ± 9.2) |
+
+Under "No sandbag penalty" 1 % of deals were played card for card as under the shipped rules.
+
+### Four Standard bots (Tactician)
+
+| Rule | Overtricks a hand | Contracts made | Tricks bid for, of 13 | Nil bids a hand | Nil bids made |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 5.69 ± 0.09 | 99.8 % ± 0.5 | 7.32 ± 0.09 | 0.12 ± 0.04 | 91.3 % ± 11.5 |
+| No sandbag penalty | 5.69 ± 0.09 (no difference seen: +0.00 ± 0.00) | 99.8 % ± 0.5 (no difference seen: +0.0 % ± 0.0) | 7.32 ± 0.09 (no difference seen: +0.00 ± 0.00) | 0.12 ± 0.04 (no difference seen: +0.00 ± 0.00) | 91.3 % ± 11.5 (no difference seen: +0.0 % ± 0.0) |
+
+**The bots did not react to "No sandbag penalty"**: 100 % of deals were played card for card as under the shipped rules, so the row above is the rule's arithmetic on unchanged play.
+
+### Verdict
+
+- **No sandbag penalty: the bots cannot say: try it with people.** Overtricks a hand: no difference seen, hoped up; Contracts made: unchanged, as hoped (to within the interval).
+
+Note: Control: a loved game and a rule whose point every table knows.
+
+Run: `npm run experiment -- spades-control --deals=100`
+
+---
+
+## 2026-12-25 · `a84090b` · hearts-control (hearts)
+
+Hunch: Control: the jack of diamonds changes how Hearts is played and spreads a hand’s scores, and leaves the moon alone.
+
+100 deals on each of 2 seeds, the same deals under every rule; 800 hands in all. A difference is given with its 95 % interval and counted only when it clears 3 standard errors on all the deals and points the same way on every seed.
+
+### Four Experts (Forecaster)
+
+| Rule | Points between best and worst seat | Hands where one seat takes 13 or more | Hands with a moon | Q♠ taken by the seat that held it | J♦ taken by the seat that held it |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 17.70 ± 0.68 | 100.0 % ± 0.0 | 13.0 % ± 4.7 | 37.5 % ± 6.7 | 43.0 % ± 6.9 |
+| Jack of diamonds −10 | 18.77 ± 1.30 (no difference seen: +1.06 ± 1.41) | 69.5 % ± 6.4 (**down** −30.5 % ± 6.4) | 14.0 % ± 4.8 (no difference seen: +1.0 % ± 6.2) | 40.5 % ± 6.8 (no difference seen: +3.0 % ± 8.1) | 49.0 % ± 6.9 (no difference seen: +6.0 % ± 9.6) |
+
+Under "Jack of diamonds −10" 0 % of deals were played card for card as under the shipped rules.
+
+### Four Standard bots (Tactician)
+
+| Rule | Points between best and worst seat | Hands where one seat takes 13 or more | Hands with a moon | Q♠ taken by the seat that held it | J♦ taken by the seat that held it |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 16.84 ± 0.64 | 100.0 % ± 0.0 | 5.5 % ± 3.2 | 31.5 % ± 6.5 | 47.0 % ± 6.9 |
+| Jack of diamonds −10 | 19.07 ± 1.20 (**up** +2.23 ± 1.07) | 76.5 % ± 5.9 (**down** −23.5 % ± 5.9) | 4.0 % ± 2.7 (no difference seen: −1.5 % ± 2.6) | 34.0 % ± 6.6 (no difference seen: +2.5 % ± 3.8) | 56.0 % ± 6.9 (no difference seen: +9.0 % ± 8.0) |
+
+Under "Jack of diamonds −10" 15 % of deals were played card for card as under the shipped rules.
+
+### Verdict
+
+- **Jack of diamonds −10: the bots cannot say: try it with people.** Points between best and worst seat: no difference seen, hoped up; J♦ taken by the seat that held it: no difference seen, hoped up; Hands with a moon: unchanged, as hoped (to within the interval).
+
+Note: Control: a loved game and a familiar rule change.
+
+Run: `npm run experiment -- hearts-control --deals=100`
+
+---
+
+## 2026-12-25 · `a84090b` · hearts-control (hearts)
+
+Hunch: Control: the jack of diamonds changes how Hearts is played and spreads a hand’s scores, and leaves the moon alone.
+
+200 deals on each of 2 seeds, the same deals under every rule; 1,600 hands in all. A difference is given with its 95 % interval and counted only when it clears 3 standard errors on all the deals and points the same way on every seed.
+
+### Four Experts (Forecaster)
+
+| Rule | Points between best and worst seat | Hands where one seat takes 20 or more | Hands with a moon | Q♠ taken by the seat that held it | J♦ taken by the seat that held it |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 18.06 ± 0.48 | 36.5 % ± 4.7 | 14.0 % ± 3.4 | 37.8 % ± 4.8 | 39.8 % ± 4.8 |
+| Jack of diamonds −10 | 18.85 ± 0.92 (no difference seen: +0.79 ± 0.98) | 25.3 % ± 4.3 (**down** −11.2 % ± 6.1) | 11.8 % ± 3.2 (no difference seen: −2.3 % ± 4.3) | 38.5 % ± 4.8 (no difference seen: +0.8 % ± 5.6) | 49.8 % ± 4.9 (no difference seen: +10.0 % ± 6.7) |
+
+Under "Jack of diamonds −10" 0 % of deals were played card for card as under the shipped rules.
+
+### Four Standard bots (Tactician)
+
+| Rule | Points between best and worst seat | Hands where one seat takes 20 or more | Hands with a moon | Q♠ taken by the seat that held it | J♦ taken by the seat that held it |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 16.86 ± 0.43 | 29.5 % ± 4.5 | 3.5 % ± 1.8 | 29.3 % ± 4.5 | 49.0 % ± 4.9 |
+| Jack of diamonds −10 | 18.84 ± 0.82 (**up** +1.98 ± 0.78) | 21.0 % ± 4.0 (**down** −8.5 % ± 4.3) | 3.5 % ± 1.8 (no difference seen: +0.0 % ± 1.6) | 30.5 % ± 4.5 (no difference seen: +1.3 % ± 2.7) | 53.8 % ± 4.9 (no difference seen: +4.7 % ± 5.6) |
+
+Under "Jack of diamonds −10" 15 % of deals were played card for card as under the shipped rules.
+
+### Verdict
+
+- **Jack of diamonds −10: the bots cannot say: try it with people.** Points between best and worst seat: no difference seen, hoped up; J♦ taken by the seat that held it: no difference seen, hoped up; Hands with a moon: unchanged, as hoped (to within the interval).
+
+Note: Control, run again at twice the deals; the first entry's 'takes 13 or more' count was always true (the Q♠ is 13) and now reads 20 or more.
+
+Run: `npm run experiment -- hearts-control --deals=200`

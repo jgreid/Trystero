@@ -11,6 +11,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Controls for the rule experiment: Hearts and Spades**
+  (`npm run experiment -- hearts-control`, `-- spades-control`;
+  `bench/experiments/`): two games people have loved for generations, each
+  with a rule change whose effect at the table is familiar, read by the
+  same instrument a new game's rules are. Hearts with the jack of diamonds
+  (400 deals): the bots play differently on every deal, hands where one
+  seat takes 20 or more fall from 36.5 % to 25.3 % (−11.2 ± 6.1) among
+  Experts, the moon is unmoved, and the spread of a hand's scores rises
+  only among Standard bots (+1.98 ± 0.78). Spades without the sandbag
+  penalty (200 deals): overtricks do not move at all (4.02 a hand either
+  way), because the bots bid exactly as before and with both contracts
+  made the overtricks are whatever was left unbid; the play changed on
+  99 % of deals, so the "did the bots notice" line did not flag it. The
+  control found a limit of the bots (their bids do not weigh bags), not of
+  the rule. Both entries are in `lab/rule-experiments.md`. No test: the
+  specs are data for the core `tests/experiment.test.ts` covers.
+
 - **Under the Rose's test rules on the rule experiment**
   (`npm run experiment -- under-the-rose-rules --only=right2,calls2`,
   `bench/experiments/under-the-rose-rules.ts`): the eighteen rules of
