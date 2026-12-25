@@ -8,7 +8,11 @@ import { randomBot, tacticianBot } from '../src/bots/index.js';
 import { cutthroatWhist, euchre } from '../src/games/index.js';
 import { handCredit } from '../src/sim/lab.js';
 import { withHouseRules } from '../src/sim/runner.js';
-import { findingOf, renderExperiment, runExperiment, runJob, type ExperimentSpec, type Probe } from '../src/sim/experiment.js';
+import { dealHand, makeMatch } from '../src/core/engine.js';
+import type { HandState } from '../src/core/types.js';
+import { mulberry32 } from '../src/modules/prng.js';
+import { playOut, standardRngPool } from '../src/sim/runner.js';
+import { findingOf, playFingerprint, renderExperiment, runExperiment, runJob, type ExperimentSpec, type Probe } from '../src/sim/experiment.js';
 
 const dealerSide: Probe = {
   id: 'dealerSide',
@@ -145,6 +149,17 @@ describe('runExperiment', () => {
 
   it('refuses a variant the spec does not have', async () => {
     await expect(runExperiment(euchreSpec, { only: ['nope'] })).rejects.toThrow(/no variant "nope"/);
+  });
+});
+
+describe('playFingerprint', () => {
+  it('is made of what the players chose, not of what the rule paid: the same calls at another stake leave it alone', () => {
+    const hand = playOut(cutthroatWhist, [tacticianBot, tacticianBot, tacticianBot, tacticianBot], dealHand(cutthroatWhist, makeMatch(cutthroatWhist), mulberry32(5)), standardRngPool(5));
+    const call = { by: 0, target: 1, bid: 3, trick: 2, right: true, stake: 5 };
+    const withCall = (stake: number, bid = 3): HandState => ({ ...hand, challenges: [{ ...call, stake, bid }] }) as HandState;
+    expect(playFingerprint(withCall(10))).toBe(playFingerprint(withCall(5)));
+    expect(playFingerprint(withCall(5, 4))).not.toBe(playFingerprint(withCall(5)));
+    expect(playFingerprint(withCall(5))).not.toBe(playFingerprint(hand));
   });
 });
 

@@ -9,6 +9,22 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **Under the Rose's test rules on the rule experiment**
+  (`npm run experiment -- under-the-rose-rules --only=right2,calls2`,
+  `bench/experiments/under-the-rose-rules.ts`): the eighteen rules of
+  `bench/under-the-rose-rules.ts` as variants of one spec, with the counts
+  that bench kept by hand (bluffs caught, callers fooled, honest bids
+  caught, calls and how often they are right, points the calls move) and
+  the Expert's own dials as the habits to settle (never bluffing, bluffing
+  often, calling at even money, calling only when sure). Why: those runs
+  were not paired deal by deal and their settling was read off by hand; the
+  core does both and says when a rule's numbers are only its arithmetic. A
+  verdict now reads hopes met on one count and missed on another as a trade
+  for people to weigh, not as the bots speaking against the rule. The first
+  run is in `lab/rule-experiments.md`.
+
 ## 5.2.0 — 2026-12-25
 
 Under the Rose becomes a beta that asks its players one question a hand, the dailies give a result worth

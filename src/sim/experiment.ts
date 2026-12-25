@@ -44,7 +44,8 @@
 //   this count up, that one unchanged). Each variant then ends in one of
 //   three: the bots support it, the bots contradict it, or the bots cannot
 //   say (they did not react, or the finding moved when they settled, or the
-//   run was too small), which is the cue to put it in front of people.
+//   run was too small, or one hope was met and another missed), which is the
+//   cue to put it in front of people.
 //
 // Pure and seeded: a report is a function of the spec and the options, in any
 // number of processes (work is cut into jobs whose results do not depend on
@@ -230,9 +231,20 @@ const priorFor = (def: GameDef, d: number): MatchState => ({
 
 const dealSeedOf = (seed: number, d: number): number => seed * 2_147_483 + d * 1009;
 
-/** A 32-bit fingerprint of how a hand was played: its bids, its trump and every card in order (and any calls of a sealed bid). */
+/**
+ * A 32-bit fingerprint of what the players did in a hand: its bids, its trump,
+ * every card in order, and any calls of a sealed bid (who named whom, what
+ * number, at which trick). Only choices go in: what a call staked or a trick
+ * scored is the rule's doing, and a rule that changes nothing else must leave
+ * the fingerprint alone.
+ */
 export function playFingerprint(state: HandState): number {
-  const text = JSON.stringify([state.bids, state.trump.suit, state.completedTricks.map((t) => t.plays.map((p) => `${p.seat}${p.card.id}`)), state.challenges ?? []]);
+  const text = JSON.stringify([
+    state.bids,
+    state.trump.suit,
+    state.completedTricks.map((t) => t.plays.map((p) => `${p.seat}${p.card.id}`)),
+    (state.challenges ?? []).map((c) => [c.by, c.target, c.bid, c.trick]),
+  ]);
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -542,7 +554,8 @@ function verdictsOf(
         doubt++;
       }
     }
-    const verdict: Verdict = against > 0 && doubt === 0 ? 'contradicted' : met === hopes.length && doubt === 0 ? 'supported' : 'ask people';
+    // Hopes met on one count and missed on another are a trade, and a trade is for people to weigh.
+    const verdict: Verdict = doubt > 0 || (met > 0 && against > 0) ? 'ask people' : against > 0 ? 'contradicted' : 'supported';
     return { variant: v.id, verdict, reasons };
   });
 }
