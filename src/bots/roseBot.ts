@@ -25,8 +25,8 @@
 //   0 (Novice)      bids its natural number, plays by rule, never calls.
 //   1 (Tactician)   bids its natural number, searches each card, calls when
 //                   it is well past even money.
-//   2 (Forecaster,  seals an odd bid where that costs it little (under a point
-//      Strategist)  on average: about one hand in five), searches deeper,
+//   2 (Forecaster,  seals an odd bid where that costs it little (under three
+//      Strategist)  points on average: about one hand in three), searches deeper,
 //                   hides its number among cards worth about the same, and
 //                   calls nearer even money.
 // The numbers are the paper tests' (lab/under-the-rose.md) and the Arena's.
@@ -43,8 +43,10 @@ export type RoseLevel = 0 | 1 | 2;
 
 /** How often the table is taken to seal something other than its natural bid: where the second paper test settled. */
 export const ROSE_TABLE_STRAY = 0.4;
+/** The habit a reader takes the table to have. A bench that seats a table of another habit says so here (bench/under-the-rose-rules.ts); nothing else moves it. */
+export const roseTable = { stray: ROSE_TABLE_STRAY };
 
-interface LevelStyle {
+export interface LevelStyle {
   /** How often it seals a bid other than its natural one (with `cheap`: how often it does where it may). */
   readonly stray: number;
   /** Play-outs a candidate card. 0: the rule player. */
@@ -60,7 +62,7 @@ interface LevelStyle {
 export const ROSE_STYLES: readonly [LevelStyle, LevelStyle, LevelStyle] = [
   { stray: 0, samples: 0, margin: Infinity, disguise: 0 },
   { stray: 0, samples: 16, margin: 0.15, disguise: 0 },
-  { stray: 0.7, samples: 24, margin: 0.05, disguise: 0.05, cheap: 1 },
+  { stray: 0.7, samples: 24, margin: 0.05, disguise: 0.05, cheap: 3 },
 ];
 
 /** Play-outs a bid when the natural bids are worked out. */
@@ -161,7 +163,7 @@ function readingOf({ state, def, seat }: Pick<BotContext, 'state' | 'def' | 'sea
   if (!hidden) {
     const start = rosePos(known, trump, leader);
     const bids = roseBids(start, BID_SAMPLES, mulberry32(seed), READ.eps);
-    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand: backs.map(() => -1) });
+    worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, roseTable.stray) }], stand: backs.map(() => -1) });
   } else {
     const seen = new Set<number>(cards.flat());
     const turned = state.trump.flippedCard;
@@ -189,7 +191,7 @@ function readingOf({ state, def, seat }: Pick<BotContext, 'state' | 'def' | 'sea
       });
       const start = rosePos(dealt, trump, leader);
       const bids = roseBids(start, GUESS_BID_SAMPLES, rng, READ.eps);
-      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, ROSE_TABLE_STRAY) }], stand });
+      worlds.push({ start, bids, steps: [{ card: -1, folded: 0, belief: rosePrior(bids, roseTable.stray) }], stand });
     }
   }
   const r: Reading = { worlds, seed, known: cards.map((h) => new Set(h)) };
@@ -327,14 +329,15 @@ function tableOf(ctx: Pick<BotContext, 'state' | 'def' | 'seat'>): { reading: Re
 // ─── The three decisions ────────────────────────────────────────────────────
 
 /** The bid to seal. */
-export function roseBid(ctx: BotContext, level: RoseLevel): number {
+export function roseBid(ctx: BotContext, level: RoseLevel, style: LevelStyle = ROSE_STYLES[level]): number {
   const { seen } = tableOf(ctx);
-  const style = ROSE_STYLES[level];
+  // What making a bid pays: the def's own word where it gives one.
+  const pays = (b: number): number => ctx.def.bidding?.payoff(b, b) ?? ROSE_MADE + b;
   const natural = mostOften(seen.map((x) => x.bids.natural[ctx.seat] ?? 0));
   if (style.stray <= 0 || ctx.rng.next() >= style.stray) return natural;
   if (style.cheap !== undefined) {
     // An odd bid only where it gives up little: what each number is worth on average, over the guesses.
-    const worthOf = (b: number): number => (b < 0 ? -Infinity : (seen.reduce((sum, x) => sum + (x.bids.rates[ctx.seat]?.[b] ?? 0), 0) / seen.length) * (ROSE_MADE + b));
+    const worthOf = (b: number): number => (b < 0 ? -Infinity : (seen.reduce((sum, x) => sum + (x.bids.rates[ctx.seat]?.[b] ?? 0), 0) / seen.length) * pays(b));
     const odd = worthOf(natural + 1) >= worthOf(natural - 1) ? natural + 1 : natural - 1;
     return worthOf(odd) >= worthOf(natural) - style.cheap ? odd : natural;
   }
@@ -344,11 +347,10 @@ export function roseBid(ctx: BotContext, level: RoseLevel): number {
 }
 
 /** The card to play, from `legal`. */
-export function rosePlay(ctx: BotContext, legal: readonly Card[], level: RoseLevel): Card {
+export function rosePlay(ctx: BotContext, legal: readonly Card[], level: RoseLevel, style: LevelStyle = ROSE_STYLES[level]): Card {
   if (legal.length === 1) return legal[0]!;
   const { state, seat, rng } = ctx;
   const mine = state.bids[seat];
-  const style = ROSE_STYLES[level];
   const { pos, belief, seen } = tableOf(ctx);
   if (mine === null || pos.turn !== seat) return legal[0]!;
   const options = roseLegal(pos, seat);
@@ -379,16 +381,18 @@ export function rosePlay(ctx: BotContext, legal: readonly Card[], level: RoseLev
 }
 
 /** The call to make now, or null: the sealed bid it is surest of, if that is far enough past even money. */
-export function roseChallenge(ctx: BotContext, level: RoseLevel): { readonly target: SeatIndex; readonly bid: number } | null {
+export function roseChallenge(ctx: BotContext, level: RoseLevel, style: LevelStyle = ROSE_STYLES[level]): { readonly target: SeatIndex; readonly bid: number } | null {
   const { state, def, seat } = ctx;
-  const style = ROSE_STYLES[level];
   if (!Number.isFinite(style.margin)) return null;
   const open = challengeOpen(def, state, seat);
   if (!open) return null;
   const { belief } = tableOf(ctx);
   // Nerve moves the line: a bold seat calls nearer even money, a careful one waits to be surer.
   const nerve = ctx.temperament?.nerve ?? 0;
-  let need = 0.5 + Math.max(0.01, style.margin - 0.05 * nerve);
+  // Even money is where a call breaks even: half, when a call wins and loses the same stake.
+  const odds = def.challenge?.odds?.(state);
+  const even = odds ? odds.wrong / (odds.right + odds.wrong) : 0.5;
+  let need = even + Math.max(0.01, style.margin - 0.05 * nerve);
   let best: { target: SeatIndex; bid: number } | null = null;
   for (const target of open.targets) {
     const w = belief[target];

@@ -23,6 +23,8 @@ import { shuffle } from './prng.js';
 export const ROSE_HAND = 7;
 /** What making a bid exactly is worth, before a point a trick. */
 export const ROSE_MADE = 10;
+/** House rule, off as shipped: a right call wins two stakes (a wrong one still loses one). */
+export const ROSE_RIGHT_DOUBLE = 'rightCallDouble';
 /** The first trick a call may be made at the lead to (1 = the opening lead). */
 export const ROSE_FIRST_CALL = 2;
 

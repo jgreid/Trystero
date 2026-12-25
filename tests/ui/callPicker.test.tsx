@@ -1,20 +1,22 @@
 // The call picker (src/ui/components/CallPicker.tsx, Under the Rose): one
 // button that says the stake while closed; open, a row a player of the numbers
 // that may still be named, a number already called wrong struck out, and a
-// press makes the call. Nothing at all when the viewer may not call.
+// press makes the call; open, it says what a right and a wrong call move.
+// Nothing at all when the viewer may not call.
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { applyMove, dealHand, makeMatch } from '../../src/core/engine.js';
 import type { HandState, SeatIndex } from '../../src/core/types.js';
 import { underTheRose as def } from '../../src/games/index.js';
 import { mulberry32 } from '../../src/modules/prng.js';
+import { ROSE_RIGHT_DOUBLE } from '../../src/modules/underTheRose.js';
 import { CallPicker } from '../../src/ui/components/CallPicker.js';
 
 const NAMES = ['You', 'Oedipa', 'Mucho', 'Metzger'];
 
 /** A hand with one trick played: the seat returned is on lead to the second. */
-function atSecondTrick(seed: number): { hand: HandState; leader: SeatIndex } {
-  let s = dealHand(def, makeMatch(def), mulberry32(seed));
+function atSecondTrick(seed: number, houseRules: Record<string, boolean> = {}): { hand: HandState; leader: SeatIndex } {
+  let s = dealHand(def, makeMatch(def, { houseRules }), mulberry32(seed));
   // Each seat turns its first card face down.
   while (s.phase.kind === 'passing') {
     const seat = s.phase.pass.selections.findIndex((x) => x === null) as SeatIndex;
@@ -40,6 +42,18 @@ describe('CallPicker', () => {
     expect(screen.getAllByRole('button', { name: new RegExp(`^Call ${NAMES[target]}'s bid: \\d$`) })).toHaveLength(8);
     fireEvent.click(screen.getByRole('button', { name: `Call ${NAMES[target]}'s bid: 2` }));
     expect(onChallenge).toHaveBeenCalledWith(target, 2);
+  });
+
+  it('says what a call wins and loses, and that a right call wins double under the house rule', () => {
+    const plain = atSecondTrick(3);
+    const first = render(<CallPicker def={def} hand={plain.hand} viewerSeat={plain.leader} playerNames={NAMES} onChallenge={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Call a bid for 6' }));
+    expect(first.container.textContent).toContain('Right, they pay you 6. Wrong, you pay them 6.');
+    first.unmount();
+    const trial = atSecondTrick(3, { [ROSE_RIGHT_DOUBLE]: true });
+    const second = render(<CallPicker def={def} hand={trial.hand} viewerSeat={trial.leader} playerNames={NAMES} onChallenge={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Call a bid for 6' }));
+    expect(second.container.textContent).toContain('Right, they pay you 12. Wrong, you pay them 6.');
   });
 
   it('strikes out a number already called wrong, and shows nothing to a seat that may not call', () => {

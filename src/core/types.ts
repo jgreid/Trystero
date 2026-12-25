@@ -916,7 +916,12 @@ export interface Challenge {
   readonly stake: number;
   /** The trick it was made at the lead to, counted from 1. */
   readonly trick: number;
+  /** The points it moved, where that is not the stake itself (`ChallengeProtocol.odds`). */
+  readonly pays?: number;
 }
+
+/** The points a challenge moved: to the caller when it was right, from the caller when it was wrong. */
+export const challengePays = (c: Challenge): number => c.pays ?? c.stake;
 
 /**
  * Challenging a sealed bid during play (Under the Rose's call). A seat about
@@ -930,6 +935,13 @@ export interface ChallengeProtocol {
   readonly stake: (state: HandState) => number;
   /** How many challenges one seat may make in a hand. */
   readonly perSeat: number;
+  /**
+   * What a challenge wins and loses, in stakes, when it is not one for one
+   * (a house rule, or a test rule of bench/under-the-rose-rules.ts). The
+   * engine stamps what each challenge moved (`Challenge.pays`), the def's
+   * scoring pays it, and a bot reads it to know how sure it must be.
+   */
+  readonly odds?: (state: HandState) => { readonly right: number; readonly wrong: number };
 }
 
 /** Has `target`'s bid already been named wrongly as `bid` this hand? */
@@ -946,7 +958,7 @@ export function challengeOpen(
   def: { readonly challenge?: ChallengeProtocol },
   state: HandState,
   seat: SeatIndex,
-): { readonly stake: number; readonly targets: readonly SeatIndex[] } | null {
+): { readonly stake: number; readonly wins: number; readonly loses: number; readonly targets: readonly SeatIndex[] } | null {
   const phase = state.phase;
   if (!def.challenge || phase.kind !== 'playing' || phase.currentPlayer !== seat || phase.trick.plays.length > 0) return null;
   const made = (state.challenges ?? []).filter((c) => c.by === seat).length;
@@ -958,7 +970,9 @@ export function challengeOpen(
   state.hiddenBids?.forEach((hidden, s) => {
     if (hidden && s !== seat) targets.push(s as SeatIndex);
   });
-  return targets.length > 0 ? { stake, targets } : null;
+  if (targets.length === 0) return null;
+  const odds = def.challenge.odds?.(state);
+  return { stake, wins: (odds?.right ?? 1) * stake, loses: (odds?.wrong ?? 1) * stake, targets };
 }
 
 /**

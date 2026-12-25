@@ -27,20 +27,45 @@ import { fillSeats, playingSeats } from '../core/types.js';
 import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
-import { ROSE_HAND, ROSE_MADE, roseScore, roseStake } from '../modules/underTheRose.js';
+import { challengePays } from '../core/types.js';
+import { ROSE_HAND, ROSE_MADE, ROSE_RIGHT_DOUBLE, roseScore, roseStake } from '../modules/underTheRose.js';
 
 /** Hands in a match, as designed: seven hands of seven tricks. */
 const ROSE_MATCH = 7;
 
-/** What a made bid of `bid` pays, calls apart: the search bots' shortcut. */
-const payoff = (tricks: number, bid: number): number => roseScore(bid, tricks);
+/**
+ * The numbers of the game, so that a test rule can be played by the same
+ * engine and the same bots (bench/under-the-rose-rules.ts). The game at the
+ * table is `ROSE_RULES`; nothing a player can reach builds another.
+ */
+export interface RoseRules {
+  /** Cards each. */
+  readonly hand: number;
+  /** What making a bid exactly is worth, before the tricks. */
+  readonly made: number;
+  /** Points a trick of a made bid. */
+  readonly aTrick: number;
+  /** The first trick a call may be made at the lead to. */
+  readonly firstCall: number;
+  /** Calls a seat may make in a hand. */
+  readonly calls: number;
+  /** The stake with `left` tricks still to play. */
+  readonly stake: (left: number) => number;
+  /** Stakes a right call wins from the seat called, and a wrong one loses to it. */
+  readonly right: number;
+  readonly wrong: number;
+  /** Points more for a bid that is made and was never named right: a secret kept to the end. */
+  readonly kept: number;
+}
+export const ROSE_RULES: RoseRules = { hand: ROSE_HAND, made: ROSE_MADE, aTrick: 1, firstCall: 2, calls: 1, stake: (left) => left, right: 1, wrong: 1, kept: 0 };
 
-const biddingAt = (n: number): BiddingProtocol => ({
+const biddingAt = (n: number, r: RoseRules): BiddingProtocol => ({
   firstBidder: ({ dealer }) => (((dealer + 1) % n) as SeatIndex),
   // No hook: nobody hears a bid, so there is no total to forbid.
   hookRule: false,
   maxBid: (handSize) => handSize,
-  payoff,
+  // What a made bid pays, calls apart: the search bots' shortcut.
+  payoff: (tricks, bid) => (tricks === bid ? r.made + r.aTrick * tricks : 0),
   sealed: true,
 });
 
@@ -49,7 +74,7 @@ export function rosePoints(state: HandState): { readonly calling: readonly numbe
   const calling = state.hands.map(() => 0);
   const called = state.hands.map(() => 0);
   for (const c of state.challenges ?? []) {
-    const swing = c.right ? c.stake : -c.stake;
+    const swing = c.right ? challengePays(c) : -challengePays(c);
     calling[c.by]! += swing;
     called[c.target]! -= swing;
   }
@@ -57,16 +82,19 @@ export function rosePoints(state: HandState): { readonly calling: readonly numbe
 }
 
 const scoringAt =
-  (n: SeatCount) =>
+  (n: SeatCount, r: RoseRules) =>
   (state: HandState): HandScoreResult => {
     const seats = playingSeats({ seatCount: n });
     const tricks = state.hands.map(() => 0);
     for (const t of state.completedTricks) tricks[t.winner]!++;
     const { calling, called } = rosePoints(state);
+    const caught = (s: number): boolean => (state.challenges ?? []).some((c) => c.target === s && c.right);
+    const score = (bid: number, took: number, s: number): number =>
+      r === ROSE_RULES ? roseScore(bid, took) : bid === took ? r.made + r.aTrick * took + (caught(s) ? 0 : r.kept) : 0;
     const N = state.hands.length;
     const scores = fillSeats(N, (s) => {
       const bid = state.bids[s];
-      return seats.includes(s) && bid !== null ? roseScore(bid, tricks[s]!) + calling[s]! + called[s]! : 0;
+      return seats.includes(s) && bid !== null ? score(bid, tricks[s]!, s) + calling[s]! + called[s]! : 0;
     });
     const breakdown = fillSeats(N, (s): Record<string, unknown> => {
       const bid = state.bids[s];
@@ -75,7 +103,7 @@ const scoringAt =
         bid,
         tricks: tricks[s]!,
         made: bid === tricks[s],
-        bidPoints: roseScore(bid, tricks[s]!),
+        bidPoints: score(bid, tricks[s]!, s),
         calling: calling[s]!,
         called: called[s]!,
       };
@@ -108,13 +136,20 @@ const at = (n: SeatCount): GameDef => {
   return def;
 };
 
-const make = (n: SeatCount): GameDef => ({
+/** The game under test rules: the same engine and bots, other numbers. For the bench alone. */
+export const underTheRoseWith = (rules: Partial<RoseRules>, n: SeatCount = 4): GameDef => {
+  const r = { ...ROSE_RULES, ...rules };
+  const def: GameDef = { ...make(n, r), forSeats: () => def };
+  return def;
+};
+
+const make = (n: SeatCount, r: RoseRules = ROSE_RULES): GameDef => ({
   id: 'underTheRose',
   name: 'Under the Rose',
   short: 'UR',
 
   deck: STANDARD_52,
-  handSize: () => ROSE_HAND,
+  handSize: () => r.hand,
   ...(n !== 4 ? { seatCount: n } : {}),
   seatOptions: SIZES,
   forSeats: at,
@@ -122,12 +157,17 @@ const make = (n: SeatCount): GameDef => ({
   // Each seat turns one card of its choice face down, having seen only its own hand; then the rest lie open.
   phaseSequence: ['passing', 'bidding', 'playing', 'scoring'],
   passing: { passSize: 1, direction: () => 'hide', suggest: roseHide },
-  bidding: biddingAt(n),
+  bidding: biddingAt(n, r),
   openHands: true,
   challenge: {
     // The tricks still to play, from the second lead on.
-    stake: (state) => roseStake(state.completedTricks.length + 1, state.completedTricks.length + Math.max(...state.hands.map((h) => h.length))),
-    perSeat: 1,
+    stake: (state) => {
+      const left = roseStake(state.completedTricks.length + 1, state.completedTricks.length + Math.max(...state.hands.map((h) => h.length)), r.firstCall);
+      return left > 0 ? r.stake(left) : 0;
+    },
+    perSeat: r.calls,
+    // One for one as shipped; the house rule doubles what a right call wins.
+    odds: (state) => ({ right: state.houseRules?.[ROSE_RIGHT_DOUBLE] === true ? 2 * r.right : r.right, wrong: r.wrong }),
   },
 
   initialHandState: ({ deck, dealt }) => {
@@ -145,7 +185,17 @@ const make = (n: SeatCount): GameDef => ({
   onCardPlayed: (ctx) => ({ trump: ctx.trump, breakStatus: ctx.breakStatus }),
   firstLeader: leftOfDealer,
 
-  scoring: scoringAt(n),
+  scoring: scoringAt(n, r),
+
+  houseRules: [
+    {
+      id: ROSE_RIGHT_DOUBLE,
+      label: 'A right call pays double',
+      description:
+        'On trial: a right call wins twice the stake from the player you read. A wrong call still costs you the stake once. Expect more calls and more bluffs.',
+      default: false,
+    },
+  ],
 
   matchLength: 'hands',
   defaultTargetScore: ROSE_MATCH,
@@ -155,8 +205,8 @@ const make = (n: SeatCount): GameDef => ({
 
   botHints: {
     // The most a hand pays: every trick bid and made, and a right call at the top stake.
-    mctsRewardScale: ROSE_MADE + ROSE_HAND + ROSE_HAND - 1,
-    negativeScoreShift: ROSE_HAND - 1,
+    mctsRewardScale: r.made + r.aTrick * r.hand + r.hand - 1,
+    negativeScoreShift: r.hand - 1,
     tacticianStyle: 'trickMaximize',
     recommended: 'forecaster',
     coach: 'tactician',

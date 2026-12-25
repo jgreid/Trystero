@@ -11,6 +11,47 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Under the Rose: a house rule on trial, "A right call pays double"** (off
+  by default; Settings → Game). A right call wins twice the stake from the
+  player read; a wrong one still costs the stake once. Why: the simulations
+  below say it doubles the bluffs caught and the callers fooled, at the price
+  of calls deciding about half the hands, and only players can say whether
+  that is the game or noise. A friends' table plays the default rules, as
+  with every house rule. `ChallengeProtocol.odds` is now asked of the hand,
+  the engine stamps what a call moved on its record where that is not the
+  stake (`Challenge.pays`, absent as shipped; `challengePays`), and the call
+  picker, the goal bar, the summary and the text seat show that sum. The
+  bots call from a third sure under it. Tests:
+  `tests/underTheRoseTable.test.ts` (off as shipped, pays two and costs one,
+  a bot calls sooner), `tests/ui/callPicker.test.tsx` (the wording).
+- **Under the Rose: the Expert bluffs a hand in three.** It seals an odd bid
+  wherever that gives up under three points of the hand's expected score
+  (was one): about one hand in three, where it was one in five. Why: the
+  simulations below put the rate where bluffing stops paying near 40 % of
+  bids, and at the old rate a bluff was caught about once a match, so there
+  was little for a player to catch. Against three Standard bots on the same
+  deals the new habit scores +0.06 ± 0.13 points a hand over the old (3,360
+  hands), so its strength is unchanged (`lab/bot-experiments.md`,
+  `rose-bluff-a-third`). The Lab baselines' one Expert row was recorded
+  under the old habit and is inside that interval. Tests:
+  `tests/underTheRoseTable.test.ts` ("the Expert bluffs where it is cheap").
+- **Under the Rose: test rules played by the real game** (nothing a player
+  can reach changes). `bench/under-the-rose-rules.ts` plays the game under a
+  named test rule with the engine and the bots of the table: what a call
+  wins and loses, the stake's size, calls a seat, the first lead a call may
+  come at, what a made bid pays, a bonus for a bid never caught, the hand's
+  size. `underTheRoseWith(rules)` (`src/games/underTheRose.ts`) builds the
+  game with other numbers; `ChallengeProtocol.odds` says what a challenge
+  wins and loses when it is not one for one, and the Rose bots read it, and
+  what a made bid pays, from the def. Why: Jeff asked for more detailed
+  simulations under different rules while the game is out as a beta. What
+  they found is in `lab/under-the-rose.md`, "Test rules, played by the real
+  game": the bluff settles near 40 % of bids as shipped, a right call that
+  wins two stakes makes the most of the catch, and a costlier wrong call
+  ends it. Tests: `tests/underTheRoseTable.test.ts` (a test-rule game stakes
+  and scores as told, the shipped game carries no odds, a bot calls less
+  when a wrong call costs more).
+
 - **Beta games, and Under the Rose is the first.** A game listed in
   `src/ui/data/beta.ts` wears a "beta" tag on its home tile and its intro
   and, where the build has somewhere to send feedback, asks one question

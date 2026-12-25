@@ -382,3 +382,191 @@ each played twice; the table strays 40 % of the time.
   six points of a rate or 0.8 of a hand score are not separated.
 
 Reading: one card each, chosen by its owner before the bidding.
+
+## Test rules, played by the real game (2026-12-24)
+
+Jeff asked for more detailed simulations under different test rules, with the
+game out as a beta. Earlier sections used the paper tests' own players; this
+one plays the game as it ships (the engine, the face-down card of the
+player's choice, the bots of `bots/roseBot.ts`) with other numbers, through
+`bench/under-the-rose-rules.ts` and `underTheRoseWith(rules)`. The game at
+the table is not changed by any of it. What is being looked for is what Jeff
+named as the fun: catching a bluff, and its mirror, a caller fooled by one.
+
+A bid is "odd" when it is not the number the seat's own reading of the table
+calls natural. 840 hands a run at four seats, chairs turning every hand;
+intervals are 95 %.
+
+### 1. Seventeen rules, today's Experts in every chair
+
+| Rule (`--rule`) | Calls a hand | Calls right | Plain bid caught | Odd bid caught | Odd bids | Points the calls move a hand | Calls changed the winner |
+|---|---|---|---|---|---|---|---|
+| As shipped (`built`) | 1.99 | 72 % [69, 74] | 38 % [36, 40] | 24 % [20, 27] | 16 % | 8.5 | 34 % [31, 38] |
+| Every stake halved (`half`) | 1.99 | 72 % [69, 74] | 38 % [36, 40] | 24 % [20, 27] | 16 % | 4.2 | 25 % [23, 28] |
+| Every stake doubled (`double`) | 1.99 | 72 % [69, 74] | 38 % [36, 40] | 24 % [20, 27] | 16 % | 17.0 | 45 % [42, 48] |
+| Every call stakes 3 (`flat3`) | 1.99 | 72 % [69, 74] | 38 % [36, 40] | 24 % [20, 27] | 16 % | 6.0 | 25 % [23, 29] |
+| A right call wins two stakes (`right2`) | 2.85 | 62 % [60, 64] | 46 % [44, 48] | 36 % [32, 40] | 18 % | 20.5 | 44 % [41, 48] |
+| A wrong call loses two stakes (`wrong2`) | 0.88 | 84 % [81, 87] | 20 % [18, 21] | 13 % [11, 16] | 18 % | 3.7 | 18 % [16, 21] |
+| A wrong call loses three (`wrong3`) | 0.46 | 90 % [87, 93] | 11 % [10, 12] | 9 % [7, 11] | 20 % | 1.9 | 10 % [9, 13] |
+| Two calls a seat (`calls2`) | 2.66 | 69 % [67, 71] | 48 % [46, 49] | 39 % [36, 43] | 19 % | 8.0 | 32 % [29, 35] |
+| A call at the opening lead (`first1`) | 2.04 | 71 % [69, 73] | 38 % [36, 40] | 27 % [24, 31] | 19 % | 9.7 | 34 % [31, 37] |
+| No call before the third lead (`first3`) | 1.82 | 74 % [72, 76] | 35 % [33, 37] | 28 % [25, 32] | 18 % | 6.8 | 26 % [23, 29] |
+| A made bid scores 5 + tricks (`made5`) | 2.01 | 68 % [66, 71] | 37 % [35, 39] | 27 % [24, 30] | 24 % | 8.4 | 38 % [35, 42] |
+| 15 + tricks (`made15`) | 1.99 | 72 % [70, 74] | 37 % [35, 39] | 28 % [24, 32] | 16 % | 8.5 | 31 % [28, 34] |
+| 10 + two a trick (`trick2`) | 2.02 | 72 % [69, 74] | 38 % [36, 40] | 27 % [23, 31] | 16 % | 8.7 | 28 % [25, 31] |
+| 5 + three a trick (`trick3`) | 2.06 | 68 % [66, 70] | 38 % [36, 40] | 26 % [23, 29] | 23 % | 8.7 | 27 % [24, 30] |
+| Five cards each (`cards5`) | 1.85 | 72 % [70, 74] | 35 % [33, 36] | 27 % [23, 31] | 15 % | 5.3 | 28 % [25, 31] |
+| Nine cards each (`cards9`) | 1.94 | 70 % [68, 73] | 36 % [34, 38] | 26 % [23, 30] | 21 % | 11.2 | 38 % [35, 41] |
+| Ten cards each (`cards10`) | 1.88 | 71 % [69, 73] | 36 % [34, 38] | 24 % [21, 27] | 22 % | 12.3 | 38 % [35, 41] |
+
+- **The stake's size, and what a made bid pays, change nothing these bots
+  do**: they call when they are sure enough and bluff where the bid is cheap,
+  whatever the prize. Only the points move. So these rows say what a rule
+  does to the score, not to the play; section 2 asks what the play would
+  become.
+- **What a call wins and loses is the lever.** A wrong call that costs two
+  stakes cuts calls from 2.0 to 0.9 a hand, and three stakes to 0.5: the
+  catch all but leaves the game. A right call that wins two stakes brings 2.9
+  calls a hand, right 62 % of the time, and an odd bid is caught 36 % of the
+  time where it was 24 %.
+- **Two calls a seat** catch more of everything: 48 % of plain bids, which is
+  the toll on honest bidding that the face-down card was built to end.
+- **When the first call may come, and the hand's size, matter little.** At
+  five cards there is less to read and less to call for; at nine and ten the
+  calls move more points because the stake counts tricks.
+- **The finding that mattered: one bid in six is odd.** At four seats that is
+  two bluffs in three hands and a bluff caught about once a match (0.15 a
+  hand). Most catches at this table are of honest bids.
+
+A seat that bluffs more does better against these Experts: among three of
+them and on the same deals, never bluffing leads by −0.18 ± 0.57 a hand,
+the shipped habit by +0.18 ± 0.57, bluffing wherever it costs under three
+points (34 % of hands) by +0.30 ± 0.58, and bluffing every hand by
++0.74 ± 0.58 (always against never, hand by hand: +0.92 ± 0.75). The Experts
+read the table as if it bluffed 40 % of the time and bluff 16 % themselves:
+the table is not settled, and a rule should not be judged on it.
+
+### 2. Where the bluff settles under a rule
+
+A table of one habit: every seat seals an odd bid `q` of the time whatever it
+holds, and every reader knows the rate (`--table=habit --q=`). The hand does
+not choose the bluff, so what an odd bid scores less what a plain bid scores
+is what bluffing is worth at that rate. Where that is nothing, nobody gains
+by bluffing more or less: that is where a table would settle. Two seeds of
+840 hands a row.
+
+| Rule | Odd bids | Odd bid less plain bid, points a hand | Calls a hand | Calls right | Plain caught | Odd caught | Bluffs caught a hand | Callers fooled a hand | Points moved | Calls changed the winner |
+|---|---|---|---|---|---|---|---|---|---|---|
+| As shipped | 20 % | +1.14 ± 0.44 | 2.21 | 67 % | 40 % | 25 % | 0.20 | 0.18 | 9.8 | 35 % |
+| As shipped | 50 % | -0.50 ± 0.32 | 1.94 | 64 % | 34 % | 28 % | 0.57 | 0.26 | 7.8 | 35 % |
+| As shipped | 80 % | -2.10 ± 0.41 | 2.02 | 65 % | 28 % | 34 % | 1.09 | 0.23 | 8.7 | 35 % |
+| Every stake doubled | 20 % | +3.18 ± 0.64 | 2.21 | 67 % | 40 % | 25 % | 0.20 | 0.18 | 19.7 | 47 % |
+| Every stake doubled | 50 % | -0.02 ± 0.45 | 1.94 | 64 % | 34 % | 28 % | 0.57 | 0.26 | 15.5 | 48 % |
+| Every stake doubled | 80 % | -3.23 ± 0.59 | 2.02 | 65 % | 28 % | 34 % | 1.09 | 0.23 | 17.4 | 48 % |
+| A right call wins two stakes | 20 % | +2.00 ± 0.59 | 2.91 | 62 % | 48 % | 33 % | 0.26 | 0.22 | 20.9 | 48 % |
+| A right call wins two stakes | 50 % | +0.25 ± 0.46 | 2.97 | 56 % | 44 % | 39 % | 0.78 | 0.43 | 20.2 | 51 % |
+| A right call wins two stakes | 80 % | -2.34 ± 0.57 | 3.00 | 57 % | 39 % | 44 % | 1.38 | 0.43 | 20.8 | 49 % |
+| A wrong call loses two stakes | 30 % | -0.19 ± 0.36 | 0.95 | 78 % | 21 % | 13 % | 0.15 | 0.08 | 4.5 | 22 % |
+| A wrong call loses two stakes | 60 % | -0.71 ± 0.30 | 0.74 | 78 % | 16 % | 14 % | 0.32 | 0.06 | 3.0 | 18 % |
+| Two calls a seat | 30 % | +0.26 ± 0.39 | 2.89 | 65 % | 50 % | 41 % | 0.49 | 0.31 | 8.1 | 36 % |
+| Two calls a seat | 60 % | -0.93 ± 0.34 | 2.65 | 63 % | 45 % | 40 % | 0.95 | 0.31 | 6.9 | 34 % |
+| Nine cards each | 30 % | +1.09 ± 0.44 | 2.05 | 63 % | 35 % | 26 % | 0.32 | 0.24 | 12.1 | 39 % |
+| Nine cards each | 60 % | -0.50 ± 0.38 | 1.93 | 63 % | 33 % | 29 % | 0.69 | 0.23 | 10.7 | 38 % |
+| A made bid never caught scores 3 more | 20 % | +1.21 ± 0.50 | 2.21 | 67 % | 40 % | 25 % | 0.20 | 0.18 | 9.8 | 28 % |
+| A made bid never caught scores 3 more | 50 % | -0.59 ± 0.37 | 1.94 | 64 % | 34 % | 28 % | 0.57 | 0.26 | 7.8 | 27 % |
+| A made bid never caught scores 3 more | 80 % | -2.40 ± 0.47 | 2.02 | 65 % | 28 % | 34 % | 1.09 | 0.23 | 8.7 | 27 % |
+
+| Rule | Settles near | Bluffs caught a match | Callers fooled a match | Calls a hand, right | Calls changed the hand's winner |
+|---|---|---|---|---|---|
+| As shipped | 41 % | 3.2 | 1.6 | 2.0, 65 % | 35 % |
+| Every stake doubled | 50 % | 4.0 | 1.8 | 1.9, 64 % | 48 % |
+| A right call wins two stakes | 53 % | 5.8 | 3.0 | 3.0, 56 % | 51 % |
+| A wrong call loses two stakes | under 30 % | under 1.1 | 0.5 | 1.0, 78 % | 22 % |
+| Two calls a seat | 37 % | 4.1 | 2.2 | 2.8, 65 % | 35 % |
+| Nine cards each | 51 % | 4.0 | 1.6 | 2.0, 63 % | 38 % |
+| A made bid never caught scores 3 more | 40 % | 3.1 | 1.6 | 2.0, 65 % | 27 % |
+
+(The settle point is read off the straight line between the two rates either
+side of nothing; the counts beside it are read off the same line. A match is
+seven hands.)
+
+- **As shipped the bluff settles near 40 %**, where the second paper test put
+  it and where the readers already assume it. There a bluff is caught about
+  three times a match and a caller is fooled once or twice: three times what
+  today's bots show a player.
+- **Bigger stakes raise it a little** (doubled: about 50 %), because a random
+  bluff costs about a point of bid score whatever the stake and the calls
+  pay it back in proportion. The same sum says halved stakes settle near
+  25 %, and that no stake takes it past about 58 %. At doubled stakes the
+  calls move 16 points a hand, against 28 scored by the bids, and change the
+  hand's winner as often as not.
+- **A right call that wins two stakes makes the most of the catch**: about
+  53 % bluffs, three calls a hand of which 56 % are right, six bluffs caught
+  a match and three callers fooled. Its price: the calls move 20 points a
+  hand and decide half the hands, and 44 % of honest bids are caught too.
+- **Two calls a seat** settles a little under the shipped rate, with four
+  bluffs caught a match, and half of all honest bids caught: more catching,
+  less of it a bluff.
+- **Nine cards each** settles near a half: a bluff costs less of a longer
+  hand (a plain bid is made 57 % of the time, an odd one 51 %). Four bluffs
+  are caught a match to the shipped game's three, in hands a third longer.
+- **A wrong call that costs two stakes ends the bluff**: an odd bid loses at
+  30 % already, under one is caught a match.
+- **A bonus for a made bid never caught** (three points) changes nothing: an
+  odd bid is made less often, so it collects the bonus no more than a plain
+  one does.
+
+### 3. What choosing your moment is worth
+
+One seat of other habits among three of the settled table (40 %, as
+shipped), 1,680 hands each (`--table=probe --others=habit --q=0.4`). Lead is
+its points a hand less the others' average.
+
+| The seat | Odd bids | Calls a hand, right | Lead a hand |
+|---|---|---|---|
+| Bluffs 40 % of hands at random, calls as the Expert does (the control) | 40 % | 0.52, 63 % | +0.41 ± 0.40 |
+| Never bluffs | 0 % | 0.47, 64 % | −0.06 ± 0.40 |
+| Bluffs wherever it costs under three points | 47 % | 0.50, 63 % | −0.05 ± 0.39 |
+| Calls at even money | 40 % | 0.60, 61 % | +0.40 ± 0.41 |
+| Calls only when very sure (70 %) | 40 % | 0.22, 74 % | +0.11 ± 0.37 |
+| Never calls | 40 % | 0 | −0.49 ± 0.35 |
+
+- **Calling at all is worth about 0.9 a hand** (the control against the seat
+  that never calls: 0.90 ± 0.53), an eighth of a hand's score. How sure to be
+  before calling is not separated: even money and 55 % score alike, and
+  waiting for 70 % gives up 0.3 that these runs cannot tell from nothing.
+- **No way of choosing when to bluff stands out.** Never, at random and
+  where it is cheap are within half a point of one another, inside the
+  intervals. At a settled table that is what settling means: the bluff pays
+  what the plain bid does. For these bots the skill of the game is reading
+  and calling; whether a person can pick a moment better than a coin can is
+  a question for players.
+
+### What follows
+
+1. **The bots should bluff more, whatever the rules.** The Expert was cut
+   from 40 % to about 20 % of hands to win more matches against the Standard
+   bot (`lab/bot-experiments.md`, `rose-cheap-bluff`), and that gain was
+   never separated from nothing. A table that bluffs at the settled rate
+   gives a player three times the bluffs to catch. This
+   change makes that the Expert's habit: it now bluffs wherever the odd bid
+   costs under three points, a hand in three. Against three Standard bots on
+   the same deals that scores +0.06 ± 0.13 points a hand over the old habit
+   (3,360 hands, four seeds), so nothing is lost (`rose-bluff-a-third`).
+2. **One rule is worth putting in front of players: a right call wins two
+   stakes.** It doubles the bluffs caught and the callers fooled. Whether
+   calls that decide half the hands feel like the game or like noise is not
+   something a bench can say.
+3. **Not worth a player's time**: a costlier wrong call, a bonus for a
+   secret kept, moving the first call, the prize for a made bid.
+4. Limits: the bots do not weigh a rule when they play a card (they play to
+   make their number), so a rule changes their calls and their bluffs only;
+   a habit is one rate for every hand; readers are told the table's rate,
+   which players must learn; 840 hands a run separates rates about four
+   points apart and hand scores about half a point apart, no finer.
+
+To reproduce: `npx tsx bench/under-the-rose-rules.ts --rule=right2
+--table=habit --q=0.5 --seed=1` (and `--json`); the header of the file lists
+the rules and tables. The rows of section 1 were run before the bench gave
+every hand its own seed, so a rerun deals other hands: expect the same
+figures within their intervals, not to the digit.
