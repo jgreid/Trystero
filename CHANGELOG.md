@@ -11,6 +11,24 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The other fifteen Under the Rose rules, and an Oh Hell control, on the
+  rule experiment** (`lab/rule-experiments.md`; `bench/experiments/oh-hell-control.ts`).
+  Fifteen rules against the shipped game, 100 deals on each of two seeds,
+  35,200 hands: one rule is supported on every hope, **a made bid worth 5
+  instead of 10** (bluffs caught 0.40 to 0.59 a hand, +0.19 ± 0.08;
+  callers fooled 0.16 to 0.27, +0.12 ± 0.05; honest bids caught unchanged
+  at 42 %; odd bids up from 34 % to 50 % of bids). A dearer wrong call
+  (two or three stakes) is contradicted: calls fall from 2.05 a hand to
+  0.92 and 0.58 and bluffs caught halve. Half stakes, a flat stake of 3 and
+  the two "points kept" rules are played card for card as shipped. The
+  shipped habits stay settled under all fifteen. The Oh Hell control
+  (seven cards, with and without "the bids may not add up", bids the bots
+  search): at 400 deals nothing clears the bar; at 4,000 deals (16,000
+  hands) the familiar answer is there among Experts, bids made 58.4 % to
+  59.7 % (+1.2 ± 0.4) and the dealer's 56.2 % to 59.4 % (+3.2 ± 1.0),
+  verdict "the bots support it". The Standard bots do not react at all.
+  No test: specs are data.
+
 - **Controls for the rule experiment: Hearts and Spades**
   (`npm run experiment -- hearts-control`, `-- spades-control`;
   `bench/experiments/`): two games people have loved for generations, each
