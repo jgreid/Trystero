@@ -232,7 +232,9 @@ still send.
 - **In the browser:** open the UI with `?feedback`
   (e.g. `https://trystero.tearsinrain.ai/?feedback`), paste the token, **load**.
   It shows totals, thumbs and "liked" per game and per table make-up (which
-  bots were playing), and every note, newest first; **download CSV** for a
+  bots were playing), a beta game's questions with each answer counted
+  (`src/ui/data/beta.ts`; an answer sent without a thumb is not a vote), and
+  every note, newest first; **download CSV** for a
   spreadsheet; **clear all** after a round of testing (download first).
 - **As one page of text:** on that page, **copy summary** puts the whole
   read on the clipboard (totals, a row per game and per build, every note
@@ -244,6 +246,7 @@ still send.
 export TRYSTERO_ADMIN_TOKEN=…        # PowerShell: $env:TRYSTERO_ADMIN_TOKEN = "…"
 npm run feedback -- --host=https://<worker-host>                       # prints the page
 npm run feedback -- --host=https://<worker-host> --since=2026-12-10 --game=hearts --out=feedback.md
+npm run feedback -- --host=https://<worker-host> --game=underTheRose   # a beta game: its questions, then its notes
 ```
 
   It leaves out the per-browser tester ids; a tester's name is there only if

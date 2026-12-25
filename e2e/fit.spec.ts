@@ -10,6 +10,7 @@
 // The summary is reached with a bot in every chair, so no game's play has to be scripted here.
 
 import { expect, test, type Page } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 const SETTINGS = {
   seats: ['human', 'forecaster', 'forecaster', 'forecaster'],
@@ -121,6 +122,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }])
 
 test('Settings at 1280 × 800: the Bots tab does not scroll', async ({ page }) => {
   await open(page, { gameId: 'whist', density: { whist: 'play' } }, { width: 1280, height: 800 });
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   await page.getByRole('button', { name: /settings/i }).first().click();

@@ -37,7 +37,7 @@ sideways has a one-screen table of its own.
 - **Twenty-four trick-taking games** (Sloppy Seconds, Whist, Cutthroat Whist, Oh
   Hell, Hearts, Maxwell's Demon, Diminishing Whist, Spades, Bridge, Duplicate Bridge (IMPs),
   Euchre, Knockout Whist, Ninety-Nine, Black Maria and Skat for three players, Five
-  Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle, Rook, Under the Rose, and The Muted Horn, where three to five play on one side) against bots, with a rules page and a per-game intro. The welcome screen opens on twelve of them; **The back room** on the same screen holds eleven more, and Duplicate Bridge is a choice on Bridge's own page. Settings (the **settings** button, or
+  Hundred, Romanian Whist, Contract Whist, Pitch, Bid Whist, Pinochle, Rook, Under the Rose, and The Muted Horn, where three to five play on one side) against bots, with a rules page and a per-game intro. The welcome screen opens on nine of them; **The back room** on the same screen holds fourteen more, and Duplicate Bridge is a choice on Bridge's own page. Settings (the **settings** button, or
   `,` on a keyboard) changes the game, the bots, the theme and the target
   score; **change game** in the header, or `?`, reopens the welcome screen.
 - **Play with friends** (one to three; up to five at a table of six), from a game's intro, beside **Play the bots**.
@@ -161,6 +161,28 @@ what fell flat) and press **send**. It is optional and never holds up the
 next hand, but it is the most useful thing you can give: it tells us which
 games are actually fun, which the bots alone cannot. Bugs still go through
 "report a problem" below.
+
+## Beta games
+
+A game marked **beta** on the home screen (Under the Rose is the first) is
+playable but its rules are still being tuned, and it asks for more than a
+thumb: after each hand its summary puts **one question**, with two or three
+answers to tap, about the thing we are least sure of (could you read the
+others' bids, was your call a read or a guess, did the hidden card matter),
+and one at the end of the match (would you play it again). One tap answers
+it; a line of your own after it is worth ten taps. The questions change as
+the rules do. They live in `src/ui/data/beta.ts`, one entry a game.
+
+A note to send with the link:
+
+> Under the Rose is a new card game of ours, in beta at
+> https://trystero.tearsinrain.ai (pick it on the first screen). Every hand
+> is face up but for one card each, every bid is a secret, and you win by
+> catching someone's bid out. A match with the bots takes about ten minutes;
+> "Play with friends" seats the four of us at one table. After each hand it
+> asks one question: please answer it, and say in the box under it anything
+> you would change. Tell me whether catching a bluff felt good, and whether
+> you ever felt like bluffing.
 
 ## How to report
 

@@ -24,7 +24,7 @@ export function CallPicker({ def, hand, viewerSeat, playerNames, onChallenge }: 
   const [open, setOpen] = useState(false);
   const offer = challengeOpen(def, hand, viewerSeat);
   if (!offer) return null;
-  const { stake, targets } = offer;
+  const { stake, wins, loses, targets } = offer;
   const most = def.bidding?.maxBid(hand.hands[viewerSeat].length + hand.completedTricks.length) ?? 0;
   const numbers = Array.from({ length: most + 1 }, (_, n) => n);
   if (!open) {
@@ -52,7 +52,7 @@ export function CallPicker({ def, hand, viewerSeat, playerNames, onChallenge }: 
       style={{ background: 'var(--t-panel)', borderColor: 'var(--t-border-mid)', boxShadow: '0 4px 12px rgba(0,0,0,0.35)' }}
     >
       <div className="text-sm" style={{ ...FONT, color: 'var(--t-text-2)' }}>
-        Right, they pay you <strong>{stake}</strong>. Wrong, you pay them {stake}.
+        Right, they pay you <strong>{wins}</strong>. Wrong, you pay them {loses}.
       </div>
       {targets.map((target) => (
         <div key={target} className="t-call-row flex items-center">

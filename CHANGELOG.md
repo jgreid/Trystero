@@ -34,6 +34,111 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the Euchre edge on both seeds, results independent of how work is cut,
   ratio counts, settling from one start and from two, the two-seed rule).
 
+- **Under the Rose: a house rule on trial, "A right call pays double"** (off
+  by default; Settings → Game). A right call wins twice the stake from the
+  player read; a wrong one still costs the stake once. Why: the simulations
+  below say it doubles the bluffs caught and the callers fooled, at the price
+  of calls deciding about half the hands, and only players can say whether
+  that is the game or noise. A friends' table plays the default rules, as
+  with every house rule. `ChallengeProtocol.odds` is now asked of the hand,
+  the engine stamps what a call moved on its record where that is not the
+  stake (`Challenge.pays`, absent as shipped; `challengePays`), and the call
+  picker, the goal bar, the summary and the text seat show that sum. The
+  bots call from a third sure under it. Tests:
+  `tests/underTheRoseTable.test.ts` (off as shipped, pays two and costs one,
+  a bot calls sooner), `tests/ui/callPicker.test.tsx` (the wording).
+- **Under the Rose: the Expert bluffs a hand in three.** It seals an odd bid
+  wherever that gives up under three points of the hand's expected score
+  (was one): about one hand in three, where it was one in five. Why: the
+  simulations below put the rate where bluffing stops paying near 40 % of
+  bids, and at the old rate a bluff was caught about once a match, so there
+  was little for a player to catch. Against three Standard bots on the same
+  deals the new habit scores +0.06 ± 0.13 points a hand over the old (3,360
+  hands), so its strength is unchanged (`lab/bot-experiments.md`,
+  `rose-bluff-a-third`). The Lab baselines' one Expert row was recorded
+  under the old habit and is inside that interval. Tests:
+  `tests/underTheRoseTable.test.ts` ("the Expert bluffs where it is cheap").
+- **Under the Rose: test rules played by the real game** (nothing a player
+  can reach changes). `bench/under-the-rose-rules.ts` plays the game under a
+  named test rule with the engine and the bots of the table: what a call
+  wins and loses, the stake's size, calls a seat, the first lead a call may
+  come at, what a made bid pays, a bonus for a bid never caught, the hand's
+  size. `underTheRoseWith(rules)` (`src/games/underTheRose.ts`) builds the
+  game with other numbers; `ChallengeProtocol.odds` says what a challenge
+  wins and loses when it is not one for one, and the Rose bots read it, and
+  what a made bid pays, from the def. Why: Jeff asked for more detailed
+  simulations under different rules while the game is out as a beta. What
+  they found is in `lab/under-the-rose.md`, "Test rules, played by the real
+  game": the bluff settles near 40 % of bids as shipped, a right call that
+  wins two stakes makes the most of the catch, and a costlier wrong call
+  ends it. Tests: `tests/underTheRoseTable.test.ts` (a test-rule game stakes
+  and scores as told, the shipped game carries no odds, a bot calls less
+  when a wrong call costs more).
+
+- **Beta games, and Under the Rose is the first.** A game listed in
+  `src/ui/data/beta.ts` wears a "beta" tag on its home tile and its intro
+  and, where the build has somewhere to send feedback, asks one question
+  after each hand with two or three answers to tap (Under the Rose: could
+  you tell what the others bid, was your call a read or a guess, does a bid
+  called right feel read or like a toll, did the hidden card matter, how
+  does catching a bid out feel, have you bid oddly to set a trap, could you
+  tell when a bot was bluffing, is an early call worth its risk, is seven
+  hands the right length; at the end of a match, would you play it again).
+  A question is asked until it is answered, then the next hand asks the
+  next (the place is kept in the browser, `trystero:beta:<game>`). Why: the bench cannot say whether catching a
+  bluff is fun, only players can, and a thumb does not say why. The question
+  leads the summary's foot in the text's own colour, the thumbs beside it
+  (on a phone it stands in for them), and never holds up Next hand. An
+  answer is sent at once, with the name of the rules in play
+  (`options.rules`: the shipped game's, plus each house rule switched on
+  at that table), as `answers` on the feedback entry (`src/wire/feedback.ts`;
+  verdict `'none'` when no thumb was tapped, which is not counted as a
+  vote); the `?feedback` page and `npm run feedback` count each question's
+  answers, and the CSV has them. A second game goes into beta by adding an
+  entry, and leaves by deleting it. Fixed on the way: feedback from a table
+  of five or six was refused (seats and scores were capped at four), so
+  Under the Rose, Oh Hell, Maxwell's Demon and Hearts at those sizes sent
+  nothing. The Worker deploys with the app. Tests: `tests/ui/beta.test.tsx`
+  (the registry against the catalog and the wire's limits, the turn of the
+  questions, the tag on the home screen), `tests/ui/feedbackPrompt.test.tsx`
+  (an answer without a thumb, then a thumb and a note on the same entry),
+  `tests/wire/feedback.test.ts` (six seats, the answers' bounds and their
+  count on the digest). `docs/TESTING.md` has the note to send to testers.
+
+- **A daily result worth texting, and one regular at every daily table.** Two things for friends who play the
+  same deal. (1) The text the share button copies was one long line, and the Bridge board's named the
+  contract and the score, which tells the next player what to bid. It is now a few short lines with no
+  contract, declarer, score or card in them: the standing (IMPs against the field; tables beaten), the tricks
+  as a row of squares (Bridge and Spades: green your side's, white theirs; Hearts: white a trick that cost
+  nothing, red one with hearts, black the queen's) and a link, "Same deal:", that names the day by its number
+  (`?daily&n=19`). Opened on a later day the link deals that day's hand, unscored and unstored, under a
+  banner that says which day it is and links to today's; a number that is today's or not a day yet is
+  today's deal as ever, so nobody plays tomorrow's hand early. The squares are stored with the result
+  (`tricks`, in this browser only; nothing new reaches a server), so results from before have none.
+  (2) The names at a daily table were already the same for everyone (drawn from the day's deal); now the
+  seat on your left at Bridge, Hearts and Spades is the same regular every day, Vibe, a needler by
+  temperament (Jeff: the shared villain is the Needler; the name is a first choice and one constant,
+  `DAILY_VILLAIN`). In name only so far: daily seats all play the same even game so the field stays a fair
+  comparison. The Muted Horn's dispatch seats partners and has no villain. `src/ui/data/dailyLink.ts`,
+  `dailyNames` in `names.ts`. Tests: `tests/ui/dailyLink.test.ts` (new), the share-line cases in
+  `dailyBoard`, `dailyHand`, `dailyStreak` and `hornDaily`, and `e2e/daily.spec.ts` (a friend's link).
+
+**Nine games up front, and Bridge opens against a field.** Twelve tiles were a lot to face cold, and the front
+page was in the order a stranger might know the games, not the order this table plays them.
+
+- **The front page is nine games** (`FRONT_PAGE` in `gameCatalog.tsx`), the ones played most here, in that
+  order: Hearts, Bridge, The Muted Horn, Under the Rose, Maxwell's Demon, Pinochle, Spades, Euchre and Sloppy
+  Seconds. Under the Rose comes up from the back room; Oh Hell, Whist, Five Hundred and Skat go behind its
+  door ("The back room · 14 more games"). Nobody loses a game: the door stands open for anyone with a record
+  at a game behind it, and a filter still searches every game.
+- **Bridge's tile opens on scoring against a field (IMPs)**, the scoring the daily board already uses; total
+  points is still one choice away on the same page. A player who has used one keeps it (`openingVariant`):
+  the tile opens on the Bridge at the table when there is one, else on the only scoring they have finished a
+  match of. The tile's "won 2 of 5" now counts matches scored either way.
+- Tests: `tests/ui/home.test.tsx` (the nine and their order, the four behind the door, Bridge's opening
+  scoring and the rule for a returning player). The Playwright specs that start a game of Whist open the back
+  room first (`e2e/backRoom.ts`). The 5.2 note on the home screen says both (`whatsNew.ts`).
+
 - **Under the Rose: one card of your choice face down** (wire v20; the Worker
   deploys with the app). Before the bidding each player looks at their own
   seven cards and turns one face down; only then are the other six of every

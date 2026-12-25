@@ -12,7 +12,7 @@ import type { GameId } from './gameCatalog.js';
 import { handNoun } from './handNoun.js';
 import { callLabel } from './auctionLedger.js';
 import type { Card, GameDef, HandState, SeatIndex } from '../../core/types.js';
-import { contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
+import { challengePays, contractTricks, controllerOf, playingSeats, teamOf } from '../../core/types.js';
 import { PITCH_PARTNERS, SMUDGE, pitchBidLabel, pitchPoints } from '../../modules/pitch.js';
 import { TRICK_POINTS, sideMeld, trickPoints } from '../../modules/pinochle.js';
 import { MAX_BID as ROOK_TOTAL, countersIn, rookPoints } from '../../modules/rook.js';
@@ -444,11 +444,11 @@ export function goalLine(input: GoalInput): GoalLine {
       const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
       moment =
         call.by === viewerSeat
-          ? { text: `${call.right ? 'Right' : 'Wrong'}: ${signed(call.right ? call.stake : -call.stake)}`, good: call.right }
+          ? { text: `${call.right ? 'Right' : 'Wrong'}: ${signed(call.right ? challengePays(call) : -challengePays(call))}`, good: call.right }
           : call.target === viewerSeat
             ? call.right
-              ? { text: `${by} read you: ${signed(-call.stake)}`, good: false }
-              : { text: `${by} guessed ${call.bid}: ${signed(call.stake)}`, good: true }
+              ? { text: `${by} read you: ${signed(-challengePays(call))}`, good: false }
+              : { text: `${by} guessed ${call.bid}: ${signed(challengePays(call))}`, good: true }
             : { text: `${by} ${call.right ? 'read' : 'misread'} ${them}`, good: true };
     }
   } else {

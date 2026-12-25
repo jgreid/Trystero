@@ -70,7 +70,7 @@ test('a day already settled opens on its result, with the share line and an unsc
   const card = page.getByRole('dialog', { name: /Daily dispatch #3 result/ });
   await expect(card).toBeVisible();
   await expect(card.getByText('Delivered at the second try', { exact: true })).toBeVisible();
-  await expect(card.getByText(/Trystero daily dispatch #3, lot 17 “The quota”: ✗✉· delivered at the second try/)).toBeVisible();
+  await expect(card.getByText(/Trystero dispatch #3, lot 17 “The quota”: ✗✉· delivered at the second try/)).toBeVisible();
   await card.getByRole('button', { name: /play it again/i }).click();
   await expect(page.getByText(/Replay, not scored/i)).toBeVisible();
 });

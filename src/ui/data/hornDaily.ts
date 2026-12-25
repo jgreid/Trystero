@@ -21,6 +21,7 @@ import { DAY_MS, dayNumber } from '../../wire/dayKeys.js';
 import { streakText, type Streak } from './dailyStreak.js';
 
 /** The first daily dispatch; its number is #1. */
+export const DISPATCH_LAUNCH = '2026-12-14';
 const LAUNCH = Math.round(Date.UTC(2026, 11, 14) / DAY_MS);
 
 /** Tries the table has at the day's deal. */
@@ -140,7 +141,7 @@ export function dispatchShareLine(r: DispatchResult, url: string, streak?: Strea
     r.delivered === null
       ? `returned to sender, ${r.ordersMet} of ${r.orders} orders met`
       : `delivered at the ${ORDINAL[r.delivered - 1] ?? `${r.delivered}th`} try`;
-  return `Trystero daily dispatch #${r.number}, lot ${r.lot} “${r.lotName}”: ${tryMarks(r)} ${how}.${run} ${url}`;
+  return `Trystero dispatch #${r.number}, lot ${r.lot} “${r.lotName}”: ${tryMarks(r)} ${how}.${run}\nSame deal: ${url}`;
 }
 
 /** Each stored day as the streak reads it (dailyStreak.ts wants a number a day): the try that delivered, 0 for none. */

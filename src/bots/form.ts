@@ -18,8 +18,10 @@
 //     chose (the same rule as the Bridge styles, tableStyles.ts);
 //   - the player's Coach, who has to be good at every game (the local table
 //     names the seat; a friends' table does not know who anyone's Coach is);
-//   - a seat with no regular's name (a seeded table, a guided hand, the daily
-//     boards and their fields).
+//   - a seat that does not play by a regular's name (a seeded table, a guided
+//     hand, the daily boards and their fields: a daily table's seats wear
+//     regulars' names, the villain's among them, and all play the same even
+//     game, so the comparison with the field and with friends stays fair).
 //
 // A game is on a list only where the Arena found the step down at both
 // levels (lab/bot-experiments.md, 2026-12-24); the pairings that did not show

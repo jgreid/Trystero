@@ -3,6 +3,8 @@
 import { GAME_CATALOG, VARIANT_CHOICE, variantsOf, type GameId } from '../../data/gameCatalog.js';
 import { GAME_COPY, type IntroHelpers } from '../../data/gameCopy.js';
 import { Modal } from './Modal.js';
+import { betaOf } from '../../data/beta.js';
+import { BetaTag } from '../BetaTag.js';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
@@ -117,6 +119,7 @@ export function IntroStage({
   }, []);
   const warnDiscard = matchInProgress;
   // Begin / Restart / Switch — three flavors of the primary CTA.
+  const beta = betaOf(c.id);
   let primaryLabel: string;
   // With a lobby the intro offers two equal ways in: the bots, or friends.
   if (!matchInProgress) primaryLabel = onPlayOnline ? 'Play the bots' : 'Begin';
@@ -155,6 +158,12 @@ export function IntroStage({
       >
         {c.tagline}
       </div>
+      {beta !== null && (
+        <p className="mb-3 text-center text-sm leading-snug" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+          <BetaTag />
+          {beta.pitch}
+        </p>
+      )}
       <p
         className={`mb-3 text-base leading-normal sm:text-lg${returning ? (roomy() ? ' t-hide-phone' : ' hidden') : ''}`}
         style={{ color: 'var(--t-text-2)', fontFamily: 'Cormorant Garamond, serif' }}

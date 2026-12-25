@@ -16,6 +16,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -84,6 +85,7 @@ test('after one visit the site opens and plays with the network off', async ({ p
   expect(await page.request.get(site.url).then(() => 'answered', () => 'gone')).toBe('gone');
   await page.reload();
 
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   await page.getByRole('button', { name: /^begin$/i }).click();
   const hand = page.getByLabel(/Your hand: \d+ cards?/);

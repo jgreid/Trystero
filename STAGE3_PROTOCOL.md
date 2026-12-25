@@ -232,7 +232,9 @@ Non-handshake messages don't include `wireVersion` (it's been negotiated).
   `bidding` phase's own `bids`; an optional `hands` on both views (every
   seat's cards, sent only when the hand is played face up); an optional
   `challenges` on both views (each call made: `by`, `target`, `bid`, `right`,
-  `stake`, `trick`; all public); and one move, `challenge` (`seat`, `target`,
+  `stake`, `trick`, and an optional `pays` where the points it moved are not
+  the stake itself, which no server sends today since a served table plays
+  the default rules; all public); and one move, `challenge` (`seat`, `target`,
   `bid`), legal for the seat about to lead while the def's challenge is open
   to it. A right call clears the target's `hiddenBids` flag. No v18 → v19
   shim: a v18 client does not know the move, so it reloads.

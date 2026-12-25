@@ -11,12 +11,20 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - **Under the Rose: what only play can say.** The game is at the table (the
   back room), with one card of each player's choice face down. The bench
   models that choice as always the strongest card; what players really hide,
-  and whether a caught bluff feels as good as it should, only play can say.
+  and whether a caught bluff feels as good as it should, only play can say:
+  the game is a beta (`src/ui/data/beta.ts`) and asks its players after each
+  hand. Read the answers (`npm run feedback -- --game=underTheRose`) before
+  the next rule change, and change the entry's `rules` name with it.
   The bots' choice is plain (strongest three hands in four) and unmeasured
   against alternatives. The edges between bots that search are fractions of
   a point on hands worth seven (`lab/bot-experiments.md`, `rose-cheap-bluff`):
-  the Expert leads by choosing when to bluff, not by playing the cards
-  better, and nothing tried raised the share of bids made. Not built: "how you were read" after a hand (the
+  the Expert leads by reading and calling, not by playing the cards
+  better, and nothing tried raised the share of bids made. Test rules played
+  by the real game (`lab/under-the-rose.md`, last section) say a right call
+  that wins two stakes would double the bluffs caught, at the price of calls
+  deciding half the hands: it is a house rule, off by default, for players to
+  judge. A friends' table cannot turn a house rule on (the server deals the
+  default rules), so only a table against bots can try it. Not built: "how you were read" after a hand (the
   table's belief about your bid, trick by trick) and a daily hand. On a phone the
   guided hand's first bid stands where the other seats' cards were (the coach
   counts them for you), and the open call picker covers the side seats'
@@ -59,6 +67,13 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   sentences name the first call and card that differ and do not say which
   line was better (double dummy could, for the card). Not yet tried by people:
   the trial with Jeff's Bridge players is its first measurement.
+- **The dailies' villain is one in name only.** Vibe sits on the player's left
+  at every daily table of Bridge, Hearts and Spades, and plays the same even
+  game as the other seats (the field must stay a fair comparison). Open: a
+  line from them at the end of a daily for players who have the Claude voices
+  on, and their record against you across the dailies. An earlier day's hand
+  opened from a friend's link is not scored against its field and cannot be
+  compared with the friend's play.
 - **The daily hand (Hearts, Spades).** The field's eight tables take about
   15 seconds to play on a laptop, on the other-table worker while the player
   plays; a hand played faster than that waits for them. The field seats bots

@@ -20,8 +20,10 @@ import { mulberry32 } from '../../modules/prng.js';
 import { crossImps, impsFromDiff } from '../../modules/scoring.js';
 import type { FieldRow } from './fieldResults.js';
 import { streakText, type Streak } from './dailyStreak.js';
+import { sideSquares } from './dailyLink.js';
 
 /** The first daily board; its number is #1. */
+export const DAILY_LAUNCH = '2026-12-05';
 const LAUNCH = Date.UTC(2026, 11, 5);
 const DAY_MS = 86_400_000;
 
@@ -141,6 +143,8 @@ export interface DailyResult {
   readonly field?: readonly FieldRow[];
   /** How the board was bid and played (wire/handRecord.ts), kept since 5.1 so a friend's play can be set beside it. */
   readonly play?: string;
+  /** The tricks in order, '1' where the player's side won (dailyLink.ts), kept since 5.2 for the share text's squares. */
+  readonly tricks?: string;
 }
 
 /** The result in the field's words ("1NT by W, 10 tricks"), so the player's line and the other tables' read alike. */
@@ -167,18 +171,20 @@ export function impsText(imps: number): string {
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /**
- * The line to paste in a group chat. No cards in it: it must not spoil the
- * deal. A streak of two days or more rides along at the end.
+ * The text to paste in a group chat. It says how the board went against the
+ * field and how many tricks fell which way, and nothing a friend who has not
+ * played could use: no contract, no declarer, no score, no card (the contract
+ * was in it until 5.2, and told the next player what to bid). The link deals
+ * this board whenever it is opened. A streak of two days or more rides along.
  */
 export function shareLine(r: DailyResult, url: string, streak?: Streak): string {
-  const played = r.contract === null ? 'passed out' : `${r.contract} ${r.result}`;
-  const run = streak !== undefined && streak.current >= 2 ? ` ${streakText(streak)}.` : '';
-  if (againstOf(r) === 'field') {
-    const tables = r.field?.length ?? 0;
-    const par = r.parImps === undefined ? '' : `, ${impsText(r.parImps)} vs par`;
-    return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)}, ${impsText(r.imps)} vs a ${tables}-table field (${verdict(r.imps, 'field')})${par}.${run} ${url}`;
-  }
-  return `Trystero daily bridge #${r.number}: ${played}, ${signed(r.nsScore)} vs par ${signed(r.parNs)}, ${impsText(r.imps)} (${verdict(r.imps)}).${run} ${url}`;
+  const how = againstOf(r) === 'field' ? `${impsText(r.imps)} vs the field` : `${impsText(r.imps)} vs par`;
+  const squares = sideSquares(r.tricks);
+  const lines = [`Trystero bridge #${r.number}: ${how} (${verdict(r.imps, againstOf(r))})`];
+  if (squares !== '') lines.push(`${squares} ${[...squares].filter((c) => c === '🟩').length} tricks`);
+  if (streak !== undefined && streak.current >= 2) lines.push(`${streakText(streak)}.`);
+  lines.push(`Same deal: ${url}`);
+  return lines.join('\n');
 }
 
 export { signed as signedScore };

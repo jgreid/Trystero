@@ -14,7 +14,8 @@
 import { useState, type FormEvent } from 'react';
 import { GAMES } from '../games/index.js';
 import type { FeedbackEntry, FeedbackGroup, FeedbackSummary } from '../wire/feedback.js';
-import { feedbackDigest, tableOf } from '../wire/feedback.js';
+import { feedbackDigest, tableOf, tallyAnswers } from '../wire/feedback.js';
+import { betaQuestionText } from './data/beta.js';
 import type { ErrorGroup } from '../wire/errorReport.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
 import { normalizeLobbyBase } from './data/lobby.js';
@@ -100,7 +101,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
   const copySummary = async () => {
     if (data === null) return;
     try {
-      await navigator.clipboard.writeText(feedbackDigest(data.entries, { gameName }));
+      await navigator.clipboard.writeText(feedbackDigest(data.entries, { gameName, question: betaQuestionText }));
       setCopied('yes');
     } catch {
       setCopied('failed');
@@ -128,6 +129,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
     if ((await call('DELETE')) !== null) await load();
   };
 
+  const asked = data === null ? [] : tallyAnswers(data.entries);
   const notes = data === null ? [] : [...data.entries].filter((e) => e.comment !== undefined).reverse();
 
   return (
@@ -171,6 +173,23 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
             </p>
             <GroupTable title="By game" rows={data.summary.byGame} />
             <GroupTable title="By game and table (who was playing)" rows={data.summary.byTable} withTable />
+            {asked.length > 0 && (
+              <section>
+                <h2 className="mb-2 text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
+                  Beta questions
+                </h2>
+                <ul className="flex flex-col gap-1 text-sm">
+                  {asked.map((q) => (
+                    <li key={`${q.game}:${q.question}`}>
+                      <span style={{ color: 'var(--t-text-muted)' }}>{gameName(q.game)} · </span>
+                      {betaQuestionText(q.game, q.question)}{' '}
+                      <strong>{q.answers.map(([a, c]) => `${a} ${c}`).join(' · ')}</strong>
+                      <span style={{ color: 'var(--t-text-muted)' }}> ({q.testers} tester{q.testers === 1 ? '' : 's'})</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <section>
               <h2 className="mb-2 text-xs uppercase tracking-[0.1em]" style={{ color: 'var(--t-gold)' }}>
                 Notes, newest first
@@ -182,7 +201,7 @@ export function FeedbackAdmin({ onLeave }: { readonly onLeave: () => void }) {
                   {notes.map((e) => (
                     <li key={e.id} className="rounded-sm border p-2" style={{ borderColor: 'var(--t-border-soft)' }}>
                       <div className="text-xs" style={{ color: 'var(--t-text-muted)' }}>
-                        {e.verdict === 'up' ? '👍' : '👎'} {gameName(e.game)} · {e.kind}
+                        {e.verdict === 'up' ? '👍' : e.verdict === 'down' ? '👎' : '·'} {gameName(e.game)} · {e.kind}
                         {e.hand !== undefined ? ` ${e.hand}` : ''} · {tableOf(e)} · {e.name ?? e.tester ?? 'anonymous'} ·{' '}
                         {new Date(e.ts).toLocaleString()}
                       </div>
