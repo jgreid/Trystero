@@ -5,14 +5,14 @@
 import { describe, expect, it } from 'vitest';
 import '../src/bots/allBotKits.js';
 import { randomBot, tacticianBot } from '../src/bots/index.js';
-import { cutthroatWhist, euchre } from '../src/games/index.js';
+import { cutthroatWhist, euchre, spades } from '../src/games/index.js';
 import { handCredit } from '../src/sim/lab.js';
 import { withHouseRules } from '../src/sim/runner.js';
 import { dealHand, makeMatch } from '../src/core/engine.js';
 import type { HandState } from '../src/core/types.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { playOut, standardRngPool } from '../src/sim/runner.js';
-import { findingOf, playFingerprint, renderExperiment, runExperiment, runJob, type ExperimentSpec, type Probe } from '../src/sim/experiment.js';
+import { findingOf, playFingerprint, renderExperiment, runExperiment, runJob, type ExperimentSpec, type JobRunner, type Probe } from '../src/sim/experiment.js';
 
 const dealerSide: Probe = {
   id: 'dealerSide',
@@ -170,5 +170,42 @@ describe('findingOf', () => {
     expect(findingOf({ mean: 0.5, se: 0.2, n: 100 }, [0.4, 0.6], 3)).toBe('no difference seen');
     // The 2026-12-24 lesson: a big number on one seed and nothing (or the reverse) on the next is not a finding.
     expect(findingOf({ mean: 0.62, se: 0.2, n: 100 }, [1.25, -0.01], 3)).toBe('not repeated');
+  });
+});
+
+describe('bids apart from play', () => {
+  // Hand-made rows (probe pair, bid fingerprint, play fingerprint): under the
+  // variant every deal is bid as under the baseline and played differently,
+  // which is what Spades without the sandbag penalty did on 2026-12-25.
+  const exec: JobRunner = (jobs) =>
+    Promise.resolve(
+      jobs.map((job) => ({
+        job,
+        rows: Array.from({ length: job.to - job.from }, (_, i) => [1, 1, 100 + job.from + i, job.variant === 'shipped' ? job.from + i : 1000 + job.from + i]),
+      })),
+    );
+  const spec = (movesBids: boolean): ExperimentSpec => ({
+    id: 'bids',
+    game: spades,
+    hunch: 'test',
+    variants: [{ id: 'shipped', label: 'As shipped' }, { id: 'rule', label: 'A rule', ...(movesBids ? { movesBids } : {}) }],
+    tables: [{ id: 't', label: 'A table', field: () => tacticianBot }],
+    probes: [{ id: 'one', label: 'One', measure: () => 1 }],
+    hopes: [{ probe: 'one', want: 'unchanged' }],
+  });
+
+  it('reports the share of deals bid as before beside the share played as before', async () => {
+    const r = await runExperiment(spec(false), { deals: 50 }, exec);
+    expect(r.tables[0]!.samePlay).toEqual([{ variant: 'rule', share: 0, bids: 1 }]);
+    expect(renderExperiment(r)).toMatch(/The bots bid as before under "A rule"/);
+    // A rule not meant to move the bidding is judged on its counts as usual.
+    expect(r.verdicts[0]!.verdict).toBe('supported');
+  });
+
+  it('will not judge a rule meant to move the bidding when the bids did not move', async () => {
+    const r = await runExperiment(spec(true), { deals: 50 }, exec);
+    expect(r.verdicts[0]!.verdict).toBe('cannot judge');
+    expect(r.verdicts[0]!.reasons.join(' ')).toMatch(/has not been tested/);
+    expect(renderExperiment(r)).toMatch(/cannot judge yet/);
   });
 });

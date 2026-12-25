@@ -232,3 +232,38 @@ Under "Jack of diamonds −10" 15 % of deals were played card for card as under 
 Note: Control, run again at twice the deals; the first entry's 'takes 13 or more' count was always true (the Q♠ is 13) and now reads 20 or more.
 
 Run: `npm run experiment -- hearts-control --deals=200`
+
+---
+
+## 2026-12-25 · `bdd3af8` · spades-control (spades)
+
+Hunch: Control: without the sandbag penalty, sides bid lower and take more overtricks.
+
+100 deals on each of 2 seeds, the same deals under every rule; 800 hands in all. A difference is given with its 95 % interval and counted only when it clears 3 standard errors on all the deals and points the same way on every seed.
+
+### Four Experts (Forecaster)
+
+| Rule | Overtricks a hand | Contracts made | Tricks bid for, of 13 | Nil bids a hand | Nil bids made |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 4.02 ± 0.16 | 95.0 % ± 2.1 | 9.10 ± 0.17 | 0.57 ± 0.08 | 63.2 % ± 8.6 |
+| No sandbag penalty | 4.02 ± 0.16 (no difference seen: +0.00 ± 0.06) | 94.5 % ± 2.2 (no difference seen: −0.5 % ± 2.7) | 9.10 ± 0.17 (no difference seen: +0.00 ± 0.00) | 0.57 ± 0.08 (no difference seen: +0.00 ± 0.00) | 71.1 % ± 8.4 (no difference seen: +7.9 % ± 9.2) |
+
+Under "No sandbag penalty" 1 % of deals were played card for card as under the shipped rules.
+**The bots bid as before under "No sandbag penalty"**: 100 % of deals were bid exactly as under the shipped rules, so whatever this rule does through the bidding is not in the row above.
+
+### Four Standard bots (Tactician)
+
+| Rule | Overtricks a hand | Contracts made | Tricks bid for, of 13 | Nil bids a hand | Nil bids made |
+| --- | --- | --- | --- | --- | --- |
+| As shipped | 5.69 ± 0.09 | 99.8 % ± 0.5 | 7.32 ± 0.09 | 0.12 ± 0.04 | 91.3 % ± 11.5 |
+| No sandbag penalty | 5.69 ± 0.09 (no difference seen: +0.00 ± 0.00) | 99.8 % ± 0.5 (no difference seen: +0.0 % ± 0.0) | 7.32 ± 0.09 (no difference seen: +0.00 ± 0.00) | 0.12 ± 0.04 (no difference seen: +0.00 ± 0.00) | 91.3 % ± 11.5 (no difference seen: +0.0 % ± 0.0) |
+
+**The bots did not react to "No sandbag penalty"**: 100 % of deals were played card for card as under the shipped rules, so the row above is the rule's arithmetic on unchanged play.
+
+### Verdict
+
+- **No sandbag penalty: cannot judge yet: the bots do not know how to answer this rule.** Overtricks a hand: no difference seen, hoped up; The bots bid 100 % of deals exactly as under the shipped rules, and this rule is meant to change the bidding: it has not been tested; Contracts made: unchanged, as hoped (to within the interval).
+
+Note: Control, run again now that bids are read apart from play: the rule is marked as one meant to move the bidding.
+
+Run: `npm run experiment -- spades-control --deals=100`

@@ -25,8 +25,14 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   made the overtricks are whatever was left unbid; the play changed on
   99 % of deals, so the "did the bots notice" line did not flag it. The
   control found a limit of the bots (their bids do not weigh bags), not of
-  the rule. Both entries are in `lab/rule-experiments.md`. No test: the
-  specs are data for the core `tests/experiment.test.ts` covers.
+  the rule. So the experiment now **reads the bids apart from the cards**:
+  each table reports the share of deals bid exactly as shipped beside the
+  share played as shipped, and a variant a spec marks `movesBids` (a rule
+  meant to change the bidding) whose bids did not move ends in a fourth
+  verdict, "cannot judge yet", instead of a finding. The Spades control
+  run again says exactly that. All entries are in
+  `lab/rule-experiments.md`; `tests/experiment.test.ts` covers the bid
+  share and the new verdict with hand-made rows.
 
 - **Under the Rose's test rules on the rule experiment**
   (`npm run experiment -- under-the-rose-rules --only=right2,calls2`,

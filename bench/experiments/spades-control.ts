@@ -45,10 +45,10 @@ const sides = (state: HandState): readonly { readonly bid: number; readonly took
 const spec: ExperimentSpec = {
   id: 'spades-control',
   game: spades,
-  hunch: 'Control: without the sandbag penalty, sides take more overtricks and nothing else about a hand of Spades changes much.',
+  hunch: 'Control: without the sandbag penalty, sides bid lower and take more overtricks.',
   variants: [
     { id: 'shipped', label: 'As shipped' },
-    { id: 'noBags', label: 'No sandbag penalty', apply: noBags },
+    { id: 'noBags', label: 'No sandbag penalty', apply: noBags, movesBids: true },
   ],
   tables: [
     { id: 'experts', label: 'Four Experts (Forecaster)', field: () => forecasterBot },
