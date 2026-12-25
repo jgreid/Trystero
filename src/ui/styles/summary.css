@@ -136,6 +136,15 @@
 .t-sum-go > .t-fb { margin: 0 0.75rem 0 0; align-items: flex-start; font-size: 1rem; }
 .t-sum-go > button { min-height: 3rem; white-space: nowrap; }
 @media (min-width: 700px) { .t-sum-go { flex-wrap: nowrap; } }
+/* On a phone a beta game's question stands in for the thumbs: one ask a hand, and the rows go to the score. */
+@media (max-width: 699.98px) { .t-fb[data-beta] > .t-fb-thumbs { display: none; } .t-sum-go > .t-fb[data-beta] { align-items: flex-start; } }
+/* A beta game's question (data/beta.ts) takes the foot's first row to itself, the way on under it. */
+.t-sum-go > .t-fb[data-beta] { flex-basis: 100%; margin: 0; }
+@media (min-width: 700px) {
+  .t-sum-go:has(> .t-fb[data-beta]) { flex-wrap: wrap; }
+  /* Wide enough, the thumbs stand after the question in its row. */
+  .t-sum-go > .t-fb[data-beta] { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; }
+}
 
 /* A phone: the summary gives its small label, some chart height and its margins to the figures. */
 @media (max-width: 699.98px) {

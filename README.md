@@ -287,7 +287,8 @@ src/
 │   ├── serialize.ts     — encode / decode (JSON + version negotiation)
 │   ├── reconstruct.ts   — PlayerView / SpectatorView → HandState (shared by Node + browser clients)
 │   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
-│   │                      the per-game summary and CSV, shared by the UI and the Worker
+│   │                      the per-game summary and CSV, a beta game's answers counted per question
+│   │                      (the questions: ui/data/beta.ts), shared by the UI and the Worker
 │   ├── regulars.ts      — Claude at the table (not the game protocol): the two requests a browser may send, their
 │   │                      validation, the cast's roles, the prompts and the prices; claudeSeat.ts is its two constants
 │   ├── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way

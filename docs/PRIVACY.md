@@ -31,7 +31,8 @@ you turn on one of the two Claude switches below. Both are off until you do.
   so a friend who has played the same deal can open your play beside theirs;
   nobody is sent them before playing it. Results older than 35 days are
   dropped, the plays with them (`KEEP_DAYS` in `src/wire/dailyLeague.ts`).
-- **"How was that hand?"** If you tap a thumb or write a note, it is stored
+- **"How was that hand?"** If you tap a thumb, answer a beta game's question
+  or write a note, it is stored
   with the game, the table's settings and the score, a random id this browser
   made up so two notes from one person can be read together, and the table
   name you chose if you set one. It is read by the person who runs the site,

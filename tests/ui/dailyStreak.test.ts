@@ -125,7 +125,7 @@ describe('the home tile and the share line', () => {
     };
     const today = '2026-12-20';
     expect(shareLine(r, 'u', computeStreak(run(today, 1), today))).not.toContain('🔥');
-    expect(shareLine(r, 'u', computeStreak(run(today, 5), today))).toContain('(matched par). 🔥 5 days in a row. u');
+    expect(shareLine(r, 'u', computeStreak(run(today, 5), today))).toContain('(matched par)\n🔥 5 days in a row.\nSame deal: u');
     expect(shareLine(r, 'u')).toBe(shareLine(r, 'u', undefined));
   });
 });

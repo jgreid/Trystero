@@ -11,7 +11,6 @@ import './styles/daily.css';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { BiddingAgreements, Call, Card, CompletedTrick, SeatIndex } from '../core/types.js';
 import { bridge, bridgeImps } from '../games/bridge.js';
-import { mulberry32 } from '../modules/prng.js';
 import { vulnerabilityForBoard } from '../modules/scoring.js';
 import { AppShell } from './components/AppShell.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
@@ -33,6 +32,7 @@ import {
   againstOf,
   contractText,
   dailyDeal,
+  DAILY_LAUNCH,
   dailyKey,
   impsText,
   impsVsField,
@@ -55,7 +55,8 @@ import { codeFromUrl, leagueBase } from './data/dailyLeague.js';
 import { recordOf } from './data/handCompare.js';
 import type { CompareSide } from './components/HandCompare.js';
 import type { TodayRow } from '../wire/dailyLeague.js';
-import { pickRandomBotNames } from './data/names.js';
+import { dailyNames } from './data/names.js';
+import { dailyLink, dayWords, linkedDay, sideTricks } from './data/dailyLink.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
 import { loadState, type MatchSnapshot } from './data/persistence.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
@@ -113,26 +114,37 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+/** The banner of a board from an earlier day (a friend's link): which day, and the way to today's. */
+function EarlierDay({ day }: { readonly day: string }) {
+  return (
+    <>
+      {dayWords(day)}’s deal, not scored ·{' '}
+      <a href={dailyUrl()} className="underline" style={{ color: 'var(--t-gold)' }}>
+        today’s board
+      </a>
+    </>
+  );
+}
+
 /** The page's own address without the query: where the share line points. */
 const dailyUrl = (): string => `${window.location.origin}${window.location.pathname}?daily`;
 
 export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
   // The daily board is Bridge: the French pack, whatever table was open before.
   setPack(null);
-  const deal = useMemo(() => dailyDeal(dailyKey(new Date())), []);
-  const names = useMemo<readonly [string, string, string, string]>(() => {
-    const rng = mulberry32(deal.seed);
-    const bots = pickRandomBotNames(() => rng.next());
-    return ['You', bots[1], bots[2], bots[3]];
-  }, [deal.seed]);
+  // The day: today's, or the earlier one a friend's link names (dailyLink.ts), which plays unscored.
+  const today = useMemo(() => dailyKey(new Date()), []);
+  const deal = useMemo(() => dailyDeal(linkedDay(window.location.search, today, DAILY_LAUNCH)), [today]);
+  const past = deal.key !== today;
+  const names = useMemo(() => dailyNames(deal.seed), [deal.seed]);
 
   const [saved, setSaved] = useState<DailyResult | null>(
-    () => readJson<Record<string, DailyResult>>(RESULTS_KEY)?.[deal.key] ?? null,
+    () => (past ? null : (readJson<Record<string, DailyResult>>(RESULTS_KEY)?.[deal.key] ?? null)),
   );
   // 'scored': today's first play, stored. 'done': already played today (the
   // result shows over the deal). 'replay': for fun, not stored. Fixed per
   // table, so finishing the scored play does not remount it.
-  const [mode, setMode] = useState<Mode>(() => (saved !== null ? 'done' : 'scored'));
+  const [mode, setMode] = useState<Mode>(() => (past ? 'replay' : saved !== null ? 'done' : 'scored'));
   const snapshot = useMemo<MatchSnapshot>(() => {
     const progress = readJson<{ key: string; snap: MatchSnapshot }>(PROGRESS_KEY);
     if (mode === 'scored' && progress && progress.key === deal.key) return progress.snap;
@@ -180,10 +192,10 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
   // The streak, from the stored results (dailyStreak.ts); recomputed when a result lands.
   const streak = useMemo<StreakView>(() => {
     const played = playedDays(store());
-    const s = computeStreak(played, deal.key);
-    return { ...s, week: weekMarks(played, deal.key, s) };
+    const s = computeStreak(played, today);
+    return { ...s, week: weekMarks(played, today, s) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
-  }, [deal.key, saved]);
+  }, [today, saved]);
   // Friends boards live on the lobby Worker; a build without one doesn't offer them.
   const base = useMemo(() => leagueBase(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')), []);
   const [invite, setInvite] = useState(() => codeFromUrl(window.location.search));
@@ -200,7 +212,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
     [saved],
   );
   const friends = (view: 'peek' | 'full') =>
-    base === null ? null : (
+    base === null || past ? null : (
       <Suspense fallback={null}>
         <FriendsBoard
           base={base}
@@ -231,6 +243,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
       names={names}
       snapshot={snapshot}
       mode={mode}
+      past={past}
       saved={saved}
       par={par}
       field={field}
@@ -267,6 +280,8 @@ interface DailyTableProps {
   readonly names: readonly [string, string, string, string];
   readonly snapshot: MatchSnapshot;
   readonly mode: Mode;
+  /** An earlier day's board, opened from a friend's link. */
+  readonly past: boolean;
   readonly saved: DailyResult | null;
   readonly par: { nsScore: number; contracts: readonly string[] } | null;
   readonly field: readonly FieldRow[] | null | undefined;
@@ -281,7 +296,7 @@ interface DailyTableProps {
 }
 
 function DailyTable(props: DailyTableProps) {
-  const { deal, names, snapshot, mode, saved, par, field, onLeave, onReplay, onResult, streak, friendsPeek, friendsFull } = props;
+  const { deal, names, snapshot, mode, past, saved, par, field, onLeave, onReplay, onResult, streak, friendsPeek, friendsFull } = props;
   const wide = useMediaQuery(WIDE_QUERY);
   // Tap-then-confirm on a touch screen (the daily board has no settings of its own).
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
@@ -326,6 +341,7 @@ function DailyTable(props: DailyTableProps) {
         ? { imps: parImps }
         : { imps: impsVsField(ns, field), scoredAgainst: 'field' as const, parImps, field }),
       ...(play !== null ? { play } : {}),
+      ...(contract ? { tricks: sideTricks(hand, [0, 2]) } : {}),
     };
   }, [over, par, field, hand, contract, deal]);
   useEffect(() => {
@@ -383,9 +399,9 @@ function DailyTable(props: DailyTableProps) {
       banners={
         <>
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={{ color: 'var(--t-text-muted)' }}>
-          {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : 'Replay, not scored'} ·
+          {mode === 'scored' ? "Today's deal, the same for everyone" : mode === 'done' ? 'Played today' : past ? <EarlierDay day={deal.key} /> : 'Replay, not scored'}
           {/* The dealer is marked at their seat and the goal bar says who is vulnerable: neither is said again here. */}
-          {' '}scored against a field of bot tables
+          {!past && ' · scored against a field of bot tables'}
           {dismissed && (shown !== null) && (
             <button type="button" onClick={() => setDismissed(false)} className="t-hover-text ml-2 min-h-11 px-2 uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>
               your result
@@ -497,7 +513,7 @@ function ResultCard({
   readonly onLeave: () => void;
   readonly onReplay: () => void;
 }) {
-  const line = shareLine(r, dailyUrl(), replay ? undefined : streak);
+  const line = shareLine(r, dailyLink(dailyUrl(), r.number), replay ? undefined : streak);
   const feedbackTo = ask ? feedbackEndpoint(effectiveLobbyUrl(loadState()?.settings.lobbyUrl ?? '')) : null;
   const good = r.imps > 0;
   const against = againstOf(r);
