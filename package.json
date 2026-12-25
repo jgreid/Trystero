@@ -37,7 +37,8 @@
     "worker:typecheck": "npm --prefix worker run typecheck",
     "check": "npm run typecheck && npm run worker:typecheck && npm run lint && npm run provenance:check && npm run version:check && npm run test:fast && npm run ui:build && npm run bundle:check",
     "arena": "tsx bin/arena.ts",
-    "play": "tsx bin/play.ts"
+    "play": "tsx bin/play.ts",
+    "experiment": "tsx bin/experiment.ts"
   },
   "dependencies": {
     "bridge-dds": "^1.4.0",
