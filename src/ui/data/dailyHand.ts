@@ -18,6 +18,7 @@ import { hearts } from '../../games/hearts.js';
 import { spades } from '../../games/spades.js';
 import { mulberry32 } from '../../modules/prng.js';
 import { DAY_MS, dayNumber } from '../../wire/dayKeys.js';
+import { pointSquares, pointTricks, sideSquares, sideTricks } from './dailyLink.js';
 import { streakText, type Streak } from './dailyStreak.js';
 
 export type DailyHandGame = 'hearts' | 'spades';
@@ -50,6 +51,7 @@ export const HOUSE = 'forecaster';
 export const FIELD_CHAIRS: readonly string[] = ['novice', 'novice', 'tactician', 'tactician', 'tactician', 'forecaster', 'forecaster', 'forecaster'];
 
 /** The first daily hand; its number is #1. */
+export const HAND_LAUNCH = '2026-12-18';
 const LAUNCH = Math.round(Date.UTC(2026, 11, 18) / DAY_MS);
 
 /** FNV-1a: a 32-bit seed from a string. */
@@ -122,6 +124,8 @@ export interface DailyHandResult {
   readonly beaten: number;
   readonly tied: number;
   readonly field: readonly number[];
+  /** The tricks in order (dailyLink.ts: `pointTricks` at Hearts, `sideTricks` at Spades), kept since 5.2 for the share text's squares. */
+  readonly tricks?: string;
 }
 
 /** The scored hand as the day's result against `field` (the field's scores in seat 0). */
@@ -145,6 +149,7 @@ export function resultOf(spec: DailyHandSpec, deal: Pick<DailyHandDeal, 'key' | 
     beaten: s.beaten,
     tied: s.tied,
     field: s.field,
+    tricks: partner !== null ? sideTricks(hand, [0, partner]) : pointTricks(spec.def, hand, 0),
   };
 }
 
@@ -171,14 +176,21 @@ export function tiedWords(r: Pick<DailyHandResult, 'tied' | 'field'>): string {
 }
 
 /**
- * The line to paste in a group chat. No cards in it: it must not spoil the
- * deal. A streak of two days or more rides along at the end.
+ * The text to paste in a group chat: the standing, the tricks as squares
+ * (Hearts: white a trick that cost nothing, red one with hearts in it, black
+ * the queen's; Spades: green the side's tricks) and what they came to. No
+ * card in it, so it does not spoil the deal, and the link deals this hand
+ * whenever it is opened. A streak of two days or more rides along.
  */
 export function handShareLine(spec: DailyHandSpec, r: DailyHandResult, url: string, streak?: Streak): string {
   const did = playedWords(spec, r).replace(/^You(r side)? /, '');
   const tied = tiedWords(r);
-  const run = streak !== undefined && streak.current >= 2 ? ` ${streakText(streak)}.` : '';
-  return `Trystero daily ${spec.title.toLowerCase()} #${r.number}: ${did}, ${standingWords(r).toLowerCase()}${tied ? `, ${tied}` : ''}.${run} ${url}`;
+  const squares = spec.lowWins ? pointSquares(r.tricks) : sideSquares(r.tricks);
+  const lines = [`Trystero ${spec.title.toLowerCase()} #${r.number}: ${standingWords(r).toLowerCase()}${tied ? `, ${tied}` : ''}`];
+  lines.push(squares === '' ? did : `${squares} ${did}`);
+  if (streak !== undefined && streak.current >= 2) lines.push(`${streakText(streak)}.`);
+  lines.push(`Same deal: ${url}`);
+  return lines.join('\n');
 }
 
 /** Each stored day's figure for the streak and the week strip (`margin`: above 0 beat more tables than it lost to). */

@@ -10,7 +10,6 @@ import './styles/dispatch.css';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Card, Claim, SeatIndex } from '../core/types.js';
 import { mutedHorn } from '../games/mutedHorn.js';
-import { mulberry32 } from '../modules/prng.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { AppShell } from './components/AppShell.js';
 import { OrdersBoard } from './components/CoopTable.js';
@@ -31,13 +30,15 @@ import {
   TRIES,
   dailyDispatch,
   dispatchDays,
+  DISPATCH_LAUNCH,
   dispatchShareLine,
   resultWords,
   tryMarks,
   type Dispatch,
   type DispatchResult,
 } from './data/hornDaily.js';
-import { pickRandomBotNames } from './data/names.js';
+import { dailyNames } from './data/names.js';
+import { dailyLink, dayWords, linkedDay } from './data/dailyLink.js';
 import type { MatchSnapshot } from './data/persistence.js';
 import { dimReason } from './data/playHints.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
@@ -92,17 +93,17 @@ const dispatchUrl = (): string => `${window.location.origin}${window.location.pa
 
 export function HornDailyApp({ onLeave }: { readonly onLeave: () => void }) {
   setPack(mutedHorn);
-  const deal = useMemo(() => dailyDispatch(dailyKey(new Date())), []);
-  const names = useMemo<readonly [string, string, string, string]>(() => {
-    const rng = mulberry32(deal.seed);
-    const bots = pickRandomBotNames(() => rng.next());
-    return ['You', bots[1], bots[2], bots[3]];
-  }, [deal.seed]);
+  // The day: today's, or the earlier one a friend's link names (dailyLink.ts), which plays unscored.
+  const today = useMemo(() => dailyKey(new Date()), []);
+  const deal = useMemo(() => dailyDispatch(linkedDay(window.location.search, today, DISPATCH_LAUNCH)), [today]);
+  const past = deal.key !== today;
+  // Partners, all three: the dailies' villain (names.ts) has no chair at a co-operative table.
+  const names = useMemo(() => dailyNames(deal.seed, false), [deal.seed]);
 
-  const [saved, setSaved] = useState<DispatchResult | null>(() => readJson<Results>(DISPATCH_RESULTS_KEY)?.[deal.key] ?? null);
+  const [saved, setSaved] = useState<DispatchResult | null>(() => (past ? null : (readJson<Results>(DISPATCH_RESULTS_KEY)?.[deal.key] ?? null)));
   // 'scored': today's tries, stored. 'done': already settled today (the result
   // shows over the deal). 'replay': for fun, not stored.
-  const [mode, setMode] = useState<Mode>(() => (saved !== null ? 'done' : 'scored'));
+  const [mode, setMode] = useState<Mode>(() => (past ? 'replay' : saved !== null ? 'done' : 'scored'));
   const [failed, setFailed] = useState(() => {
     const p = readJson<Progress>(DISPATCH_PROGRESS_KEY);
     return p && p.key === deal.key && Number.isInteger(p.failed) ? Math.min(TRIES - 1, Math.max(0, p.failed)) : 0;
@@ -117,9 +118,9 @@ export function HornDailyApp({ onLeave }: { readonly onLeave: () => void }) {
   }, [deal, mode, failed]);
 
   const streak = useMemo<Streak>(
-    () => computeStreak(dispatchDays(readJson<Results>(DISPATCH_RESULTS_KEY)), deal.key),
+    () => computeStreak(dispatchDays(readJson<Results>(DISPATCH_RESULTS_KEY)), today),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
-    [deal.key, saved],
+    [today, saved],
   );
 
   return (
@@ -129,6 +130,7 @@ export function HornDailyApp({ onLeave }: { readonly onLeave: () => void }) {
       names={names}
       snapshot={snapshot}
       mode={mode}
+      past={past}
       failed={failed}
       saved={saved}
       streak={streak}
@@ -167,6 +169,8 @@ interface DispatchTableProps {
   readonly names: readonly [string, string, string, string];
   readonly snapshot: MatchSnapshot;
   readonly mode: Mode;
+  /** An earlier day's deal, opened from a friend's link. */
+  readonly past: boolean;
   readonly failed: number;
   readonly saved: DispatchResult | null;
   readonly streak: Streak;
@@ -178,7 +182,7 @@ interface DispatchTableProps {
   readonly onRetry: () => void;
 }
 
-function DispatchTable({ deal, names, snapshot, mode, failed, saved, streak, onLeave, onReplay, onProgress, onEnd, onRetry }: DispatchTableProps) {
+function DispatchTable({ deal, names, snapshot, mode, past, failed, saved, streak, onLeave, onReplay, onProgress, onEnd, onRetry }: DispatchTableProps) {
   const def = mutedHorn;
   const wide = useMediaQuery(WIDE_QUERY);
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);
@@ -260,7 +264,7 @@ function DispatchTable({ deal, names, snapshot, mode, failed, saved, streak, onL
     />
   );
   const status =
-    mode === 'done' ? 'Settled today' : mode === 'replay' ? 'Replay, not scored' : `The same deal for everyone today · try ${failed + 1} of ${TRIES}`;
+    mode === 'done' ? 'Settled today' : past ? <>{dayWords(deal.key)}’s lot, not scored · <a href={dispatchUrl()} className="underline" style={{ color: 'var(--t-gold)' }}>today’s lot</a></> : mode === 'replay' ? 'Replay, not scored' : `The same deal for everyone today · try ${failed + 1} of ${TRIES}`;
   return (
     <AppShell
       announcement={announcement}
@@ -371,9 +375,9 @@ function DispatchTable({ deal, names, snapshot, mode, failed, saved, streak, onL
               </p>
             )}
             <pre className="mt-3 hidden whitespace-pre-wrap rounded-sm p-2 text-xs sm:block" style={{ background: 'var(--t-panel)', border: '1px solid var(--t-border-soft)', fontFamily: 'Outfit, sans-serif' }}>
-              {dispatchShareLine(result, dispatchUrl(), streak)}
+              {dispatchShareLine(result, dailyLink(dispatchUrl(), result.number), streak)}
             </pre>
-            <Buttons share={dispatchShareLine(result, dispatchUrl(), streak)} onReplay={onReplay} onLeave={onLeave} />
+            <Buttons share={dispatchShareLine(result, dailyLink(dispatchUrl(), result.number), streak)} onReplay={onReplay} onLeave={onLeave} />
             <p className="mt-3 text-center text-xs" style={MUTED}>
               A new lot every day at midnight. Monday's is the gentlest and Sunday's the hardest.
             </p>

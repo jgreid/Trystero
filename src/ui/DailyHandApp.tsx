@@ -9,7 +9,6 @@
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Card, SeatIndex } from '../core/types.js';
-import { mulberry32 } from '../modules/prng.js';
 import { ActionDock, PhasePickers } from './components/ActionDock.js';
 import { AppShell } from './components/AppShell.js';
 import { CopyButton } from './components/CopyButton.js';
@@ -32,6 +31,7 @@ import {
   fieldRow,
   handBoardBody,
   handDays,
+  HAND_LAUNCH,
   handShareLine,
   playedWords,
   resultOf,
@@ -45,7 +45,8 @@ import { codeFromUrl, leagueBase, type BoardSource } from './data/dailyLeague.js
 import { computeStreak, dailyKey, streakText, type Streak } from './data/dailyStreak.js';
 import { testerId } from './data/feedback.js';
 import { effectiveLobbyUrl } from './data/buildConfig.js';
-import { pickRandomBotNames } from './data/names.js';
+import { dailyNames } from './data/names.js';
+import { dailyLink, dayWords, linkedDay } from './data/dailyLink.js';
 import { loadState, type MatchSnapshot } from './data/persistence.js';
 import { dimReason } from './data/playHints.js';
 import { ReferenceRunner } from './data/referenceRunner.js';
@@ -97,17 +98,16 @@ const GOLD_STYLE = { borderColor: 'var(--t-gold)', color: 'var(--t-gold-bright)'
 export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
   const spec = DAILY_HANDS[dailyHandFromSearch(window.location.search) ?? 'hearts'];
   setPack(null);
-  const deal = useMemo(() => dailyHandDeal(spec, dailyKey(new Date())), [spec]);
-  const names = useMemo<Names>(() => {
-    const rng = mulberry32(deal.seed);
-    const bots = pickRandomBotNames(() => rng.next());
-    return ['You', bots[1], bots[2], bots[3]];
-  }, [deal.seed]);
+  // The day: today's, or the earlier one a friend's link names (dailyLink.ts), which plays unscored.
+  const today = useMemo(() => dailyKey(new Date()), []);
+  const deal = useMemo(() => dailyHandDeal(spec, linkedDay(window.location.search, today, HAND_LAUNCH)), [spec, today]);
+  const past = deal.key !== today;
+  const names = useMemo<Names>(() => dailyNames(deal.seed), [deal.seed]);
 
-  const [saved, setSaved] = useState<DailyHandResult | null>(() => readJson<Results>(spec.resultsKey)?.[deal.key] ?? null);
+  const [saved, setSaved] = useState<DailyHandResult | null>(() => (past ? null : (readJson<Results>(spec.resultsKey)?.[deal.key] ?? null)));
   // 'scored': today's first play, stored. 'done': already played today (the
   // result shows over the deal). 'replay': for fun, not stored.
-  const [mode, setMode] = useState<Mode>(() => (saved !== null ? 'done' : 'scored'));
+  const [mode, setMode] = useState<Mode>(() => (past ? 'replay' : saved !== null ? 'done' : 'scored'));
   const [replays, setReplays] = useState(0);
   const snapshot = useMemo<MatchSnapshot>(() => {
     const p = readJson<{ key: string; snap: MatchSnapshot }>(spec.progressKey);
@@ -135,9 +135,9 @@ export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
   }, [deal, needField, spec]);
 
   const streak = useMemo<Streak>(
-    () => computeStreak(handDays(readJson<Results>(spec.resultsKey)), deal.key),
+    () => computeStreak(handDays(readJson<Results>(spec.resultsKey)), today),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
-    [deal.key, saved, spec],
+    [today, saved, spec],
   );
 
   // Friends boards live on the lobby Worker; a build without one doesn't offer them. The
@@ -148,7 +148,7 @@ export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
   const source = useMemo<BoardSource<DailyHandResult>>(() => ({ game: spec.id, body: (r, name, run) => handBoardBody(spec, r, name, run, testerId()) }), [spec]);
   const words = useMemo(() => ({ today: (r: Parameters<typeof boardRowWords>[1]) => boardRowWords(spec, r), week: (r: { readonly imps: number }) => boardWeekWords(r.imps), unit: 'hand' }), [spec]);
   const friends = (view: 'peek' | 'full') =>
-    base === null ? null : (
+    base === null || past ? null : (
       <Suspense fallback={null}>
         <FriendsBoard
           base={base}
@@ -179,6 +179,7 @@ export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
       names={names}
       snapshot={snapshot}
       mode={mode}
+      past={past}
       saved={saved}
       field={field}
       streak={streak}
@@ -202,6 +203,8 @@ interface HandTableProps {
   readonly names: Names;
   readonly snapshot: MatchSnapshot;
   readonly mode: Mode;
+  /** An earlier day's deal, opened from a friend's link. */
+  readonly past: boolean;
   readonly saved: DailyHandResult | null;
   readonly field: readonly number[] | null | undefined;
   readonly streak: Streak;
@@ -214,7 +217,7 @@ interface HandTableProps {
   readonly friendsFull: ReactNode;
 }
 
-function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, onLeave, onReplay, onResult, friendsPeek, friendsFull }: HandTableProps) {
+function HandTable({ spec, deal, names, snapshot, mode, past, saved, field, streak, onLeave, onReplay, onResult, friendsPeek, friendsFull }: HandTableProps) {
   const def = spec.def;
   const wide = useMediaQuery(WIDE_QUERY);
   // Tap-then-confirm on a touch screen (the daily pages have no settings of their own).
@@ -298,7 +301,7 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
       banners={
         <>
         <p className="mb-3 text-center text-xs uppercase tracking-widest" style={MUTED}>
-          {mode === 'scored' ? "Today's deal, the same for everyone · one hand, scored against eight bot tables" : mode === 'done' ? 'Played today' : 'Replay, not scored'}
+          {mode === 'scored' ? "Today's deal, the same for everyone · one hand, scored against eight bot tables" : mode === 'done' ? 'Played today' : past ? <>{dayWords(deal.key)}’s deal, not scored · <a href={pageUrl(spec)} className="underline" style={{ color: 'var(--t-gold)' }}>today’s hand</a></> : 'Replay, not scored'}
           {dismissed && shown !== null && (
             <button type="button" onClick={() => setDismissed(false)} className="t-hover-text ml-2 min-h-11 px-2 uppercase tracking-widest" style={{ color: 'var(--t-gold)' }}>
               your result
@@ -370,7 +373,7 @@ function HandTable({ spec, deal, names, snapshot, mode, saved, field, streak, on
               )}
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {mode !== 'replay' && (
-                  <CopyButton text={handShareLine(spec, shown, pageUrl(spec), streak)} label="share" shareTitle={`Trystero daily ${spec.title}`} className={GOLD_BUTTON} style={GOLD_STYLE} />
+                  <CopyButton text={handShareLine(spec, shown, dailyLink(pageUrl(spec), shown.number), streak)} label="share" shareTitle={`Trystero daily ${spec.title}`} className={GOLD_BUTTON} style={GOLD_STYLE} />
                 )}
                 <button type="button" onClick={onReplay} className={QUIET_BUTTON} style={QUIET_STYLE}>
                   play again (not scored)
