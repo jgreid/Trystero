@@ -43,6 +43,7 @@
 //     felt above the hand, as tall as the hand's or taller, the page not scrolling.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openBackRoom } from './backRoom.js';
 
 const ROOM_PORT = Number(process.env['E2E_ROOM_PORT'] ?? 8788);
 
@@ -69,6 +70,7 @@ async function openFresh(page: Page, url = '/'): Promise<void> {
 async function startWhist(page: Page): Promise<void> {
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
   await noHorizontalScroll(page, 'welcome modal');
+  await openBackRoom(page);
   await page.getByRole('button', { name: /whist/i }).first().click();
   await noHorizontalScroll(page, 'welcome intro');
   await page.getByRole('button', { name: /^begin$/i }).click();
@@ -343,6 +345,7 @@ test.describe('phone layout', () => {
     // as it came and went, moving the trick under the eye.
     await openFresh(page);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await openBackRoom(page);
     await page.getByRole('button', { name: /whist/i }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     // The first-run question answered: under it (one hand, once a game) a phone this short still scrolls by its height.
@@ -522,6 +525,7 @@ test.describe('phone layout', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await openFresh(page);
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await openBackRoom(page);
     await page.getByRole('button', { name: /whist/i }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     const know = page.getByRole('button', { name: 'I know it' });
@@ -551,6 +555,7 @@ test.describe('phone layout', () => {
         }, look);
         await page.goto('/');
         await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+        await openBackRoom(page);
         await page.getByRole('button', { name: /whist/i }).first().click();
         await page.getByRole('button', { name: /^begin$/i }).click();
         await page.getByRole('button', { name: 'I know it' }).click();
@@ -771,6 +776,7 @@ test.describe('phone layout', () => {
     });
     await page.goto('/?seed=5');
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 10_000 });
+    await openBackRoom(page);
     await page.getByRole('button', { name: /^oh hell/i }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     await page.getByRole('button', { name: 'I know it' }).click();
@@ -872,6 +878,7 @@ test.describe('phone layout', () => {
       window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { bots: 3, gameId: 'fiveHundred', density: { fiveHundred: 'play' } } }));
     });
     await page.goto('/?seed=11');
+    await openBackRoom(page);
     await page.getByRole('dialog').getByRole('button', { name: /^Five Hundred/ }).first().click();
     await page.getByRole('button', { name: /^begin$/i }).click();
     const pass = page.getByRole('button', { name: /^Pass/ });
