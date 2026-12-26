@@ -152,10 +152,14 @@ export function Table({
     const place = (): void => {
       const box = f.getBoundingClientRect();
       const pod = f.querySelector('.t-pod[data-active]')?.getBoundingClientRect();
+      // The slip (Take back) stands in the felt's bottom left corner: the viewer's mark starts clear of it
+      // (on a laptop in the New York look the two met end to end).
+      const slip = f.parentElement?.querySelector('.t-slip')?.getBoundingClientRect();
+      const from = Math.max(box.width * 0.3, slip && slip.width > 0 && slip.left < box.left + box.width / 2 && slip.bottom > box.bottom - 40 ? slip.right - box.left + 16 : 0);
       const at = pod
         ? [pod.left - box.left, pod.top - box.top, pod.width, pod.height]
         : activeSeat === viewerSeat
-          ? [box.width * 0.3, box.height - 5, box.width * 0.4, 0]
+          ? [from, box.height - 5, Math.max(0, box.width * 0.7 - from), 0]
           : null;
       m.style.opacity = at ? '1' : '0';
       if (at) Object.assign(m.style, { left: `${at[0]! - f.clientLeft}px`, top: `${at[1]! - f.clientTop}px`, width: `${at[2]}px`, height: `${at[3]}px` });

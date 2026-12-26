@@ -11,6 +11,31 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **The Muted Horn's table says each thing once, and the trick has its
+  room back.** On a laptop the player's seat carried their own orders and
+  the whole table's, a sentence each, which took the trick's row: the led
+  card lay over the orders, and the score column listed every order a
+  second time and scrolled. Now the felt is the couriers (each seat its
+  orders and postcard, the player's own in a sentence) and the trick; the
+  column says what the felt does not: what everyone carries, in running
+  sentences with the card in the line, and the lot's rule. Its list of
+  couriers, its title and its count of lots (all three on the felt or the
+  goal bar already) are left to the sheets with no felt beside them (a
+  phone's Scores, the hand summary, the daily page). The goal bar says
+  "1 of 6 orders met" and the pips, not "1/6" as well; the header drops
+  "Target 7" for a sitting (the goal bar counts the lots to go). The
+  player's turn mark starts clear of Take back (every game: in the New York
+  look on a laptop the two met end to end). An upright tablet takes the
+  phone's felt, a row a courier, and a smaller hand (three seats abreast lay
+  over one another, and two rows of large cards left no trick in sight).
+  Over a phone's hand the table's orders are one short line ("An Ace or a
+  2 must win · 7♣ thrown away"), not four, and "Tap it again to play" no
+  longer lies over them; in the New York look the offer beside Take back
+  says "Send postcard". Tests in `tests/ui/mutedHornTable.test.tsx`: the
+  column's sentences and what it marks for hiding, the seat's one line,
+  the board with nothing of its own to say, and the goal bar's count said
+  without the figure.
+
 - **Under the Rose: "A made bid is worth 5", a second rule on trial**
   (Settings, house rules; off as shipped). Taking exactly your bid scores
   5 and a point a trick, not 10, so an odd bid gives up less. Chosen from

@@ -264,6 +264,9 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
 - The daily board's field takes 15 to 25 seconds to play its nine tables on a
   phone, behind the result card.
 - Per-match wins in the tournament harness's summary (it reports per hand).
+- The Muted Horn in play on a phone: in a heavy lot (every courier an order and a postcard, as in Lot 47) the
+  three couriers' rows are two lines each and the trick is partly under the hand; the page scrolls by 40 to 140 px
+  at 390 × 844. The hand summary's "How was that hand?" is cut at the left on an upright tablet.
 - From the fit review of 2026-12-21 (every dialog measured; `hooks/useFit.ts`), what still scrolls: The Muted
   Horn's briefing on a phone and an upright tablet when a lot's orders are new to the player (the page scrolls
   and the hand goes under the fold; from lot 30 by about 230 px); its intro on a phone (three questions; the
