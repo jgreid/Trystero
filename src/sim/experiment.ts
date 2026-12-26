@@ -39,12 +39,17 @@
 //   for card as it played the shipped rules. A rule that changes what things
 //   are worth while the bots play 100 % of deals unchanged has measured the
 //   rule's arithmetic, not its play: the bots have no way to respond to it,
-//   and the verdict says so instead of pretending.
+//   and the verdict says so instead of pretending. The bids are fingerprinted
+//   apart from the cards: a rule can change the card play on every deal and
+//   leave every bid where it was (Spades without the sandbag penalty did),
+//   and a rule a spec marks as meant to move the bidding (`movesBids`) is
+//   then "cannot judge yet", not a finding.
 // - A verdict. A spec says beforehand what the hunch hopes to see (`hopes`:
 //   this count up, that one unchanged). Each variant then ends in one of
 //   three: the bots support it, the bots contradict it, or the bots cannot
 //   say (they did not react, or the finding moved when they settled, or the
-//   run was too small), which is the cue to put it in front of people.
+//   run was too small, or one hope was met and another missed), which is the
+//   cue to put it in front of people.
 //
 // Pure and seeded: a report is a function of the spec and the options, in any
 // number of processes (work is cut into jobs whose results do not depend on
@@ -71,6 +76,13 @@ export interface Variant {
   readonly label: string;
   /** The game under this rule. Absent: the base game unchanged. */
   readonly apply?: (base: GameDef) => GameDef;
+  /**
+   * The rule is meant to change what gets bid (a penalty for bidding low, a
+   * bonus for a bold bid). If the bots then bid as they did before, the rule
+   * has not been tested, however differently the cards fell, and the verdict
+   * is "cannot judge yet".
+   */
+  readonly movesBids?: boolean;
 }
 
 /** Who sits at the table that plays the deals. */
@@ -230,9 +242,28 @@ const priorFor = (def: GameDef, d: number): MatchState => ({
 
 const dealSeedOf = (seed: number, d: number): number => seed * 2_147_483 + d * 1009;
 
-/** A 32-bit fingerprint of how a hand was played: its bids, its trump and every card in order (and any calls of a sealed bid). */
+/**
+ * A 32-bit fingerprint of what the players did in a hand: its bids, its trump,
+ * every card in order, and any calls of a sealed bid (who named whom, what
+ * number, at which trick). Only choices go in: what a call staked or a trick
+ * scored is the rule's doing, and a rule that changes nothing else must leave
+ * the fingerprint alone.
+ */
 export function playFingerprint(state: HandState): number {
-  const text = JSON.stringify([state.bids, state.trump.suit, state.completedTricks.map((t) => t.plays.map((p) => `${p.seat}${p.card.id}`)), state.challenges ?? []]);
+  const text = JSON.stringify([
+    state.bids,
+    state.trump.suit,
+    state.completedTricks.map((t) => t.plays.map((p) => `${p.seat}${p.card.id}`)),
+    (state.challenges ?? []).map((c) => [c.by, c.target, c.bid, c.trick]),
+  ]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** The same for the bids alone: a rule can change the card play and leave every bid where it was. */
+export function bidFingerprint(state: HandState): number {
+  const text = JSON.stringify(state.bids);
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -283,7 +314,7 @@ export async function runJob(spec: ExperimentSpec, job: Job): Promise<JobResult>
     const hero = heroBot ? seats[d % seats.length]! : undefined;
     const lineup = chairs.map((s) => (hero?.includes(s) ? heroBot! : fieldBot));
     const end = playOut(def, lineup, deal, standardRngPool(dealSeed + 7));
-    rows.push([...probes.flatMap((p) => pair(p.measure(def, end, hero))), playFingerprint(end)]);
+    rows.push([...probes.flatMap((p) => pair(p.measure(def, end, hero))), bidFingerprint(end), playFingerprint(end)]);
   }
   return { job, rows };
 }
@@ -352,11 +383,11 @@ export interface TableReport {
   readonly label: string;
   readonly probes: readonly ProbeTable[];
   /** Per variant: the share of deals this table played card for card as it played the baseline. */
-  readonly samePlay: readonly { readonly variant: string; readonly share: number }[];
+  readonly samePlay: readonly { readonly variant: string; readonly share: number; /** The share of deals bid exactly as the baseline was, in a game with bids. */ readonly bids?: number }[];
 }
 
 /** Where a variant ends: the bots bear the hunch out, speak against it, or cannot tell. */
-export type Verdict = 'supported' | 'contradicted' | 'ask people';
+export type Verdict = 'supported' | 'contradicted' | 'ask people' | 'cannot judge';
 
 export interface VariantVerdict {
   readonly variant: string;
@@ -460,13 +491,17 @@ function compare(
   });
 }
 
-/** The share of deals each variant was played exactly as the baseline was (the fingerprint is each row's last number). */
-function samePlay(variants: readonly Variant[], rowsOf: (variant: Variant) => readonly (readonly (readonly number[])[])[]): TableReport['samePlay'] {
+/**
+ * The share of deals each variant was played exactly as the baseline was,
+ * and, in a game with bids, the share bid exactly as it was (a row ends with
+ * its bid fingerprint and its play fingerprint).
+ */
+function samePlay(variants: readonly Variant[], rowsOf: (variant: Variant) => readonly (readonly (readonly number[])[])[], hasBids: boolean): TableReport['samePlay'] {
   const base = rowsOf(variants[0]!).flat();
   return variants.slice(1).map((v) => {
     const mine = rowsOf(v).flat();
-    const same = mine.filter((r, i) => r[r.length - 1] === base[i]?.[base[i]!.length - 1]).length;
-    return { variant: v.id, share: mine.length ? same / mine.length : 0 };
+    const same = (back: number): number => (mine.length ? mine.filter((r, i) => r[r.length - back] === base[i]?.[base[i]!.length - back]).length / mine.length : 0);
+    return { variant: v.id, share: same(1), ...(hasBids ? { bids: same(2) } : {}) };
   });
 }
 
@@ -488,6 +523,7 @@ function verdictsOf(
     let met = 0;
     let against = 0;
     let doubt = 0;
+    let untested = false;
     for (const hope of hopes) {
       const tableId = hope.table ?? (settled ? 'settled' : spec.tables[0]?.id);
       const table = tables.find((t) => t.table === tableId);
@@ -526,6 +562,10 @@ function verdictsOf(
         reasons.push(`The bots played ${(100 * unmoved.share).toFixed(0)} % of deals card for card as under the shipped rules: they did not react to this rule`);
         doubt++;
       }
+      if (v.movesBids && unmoved?.bids !== undefined && unmoved.bids >= UNMOVED && !reasons.some((r) => r.startsWith('The bots bid'))) {
+        reasons.push(`The bots bid ${(100 * unmoved.bids).toFixed(0)} % of deals exactly as under the shipped rules, and this rule is meant to change the bidding: it has not been tested`);
+        untested = true;
+      }
     }
     for (const d of dependsOnBots.filter((x) => x.variant === v.id && hopes.some((h) => h.probe === x.probe))) {
       reasons.push(`${d.probe}: ${d.asShipped} with the bots as shipped, ${d.settled} once they settled`);
@@ -542,7 +582,8 @@ function verdictsOf(
         doubt++;
       }
     }
-    const verdict: Verdict = against > 0 && doubt === 0 ? 'contradicted' : met === hopes.length && doubt === 0 ? 'supported' : 'ask people';
+    // Hopes met on one count and missed on another are a trade, and a trade is for people to weigh.
+    const verdict: Verdict = untested ? 'cannot judge' : doubt > 0 || (met > 0 && against > 0) ? 'ask people' : against > 0 ? 'contradicted' : 'supported';
     return { variant: v.id, verdict, reasons };
   });
 }
@@ -570,7 +611,7 @@ export async function runExperiment(spec: ExperimentSpec, options: ExperimentOpt
   const tableResults = await run(tableJobs);
   const tables: TableReport[] = spec.tables.map((t) => {
     const rowsOf = (v: Variant) => gather(tableResults, (j) => j.kind === 'table' && j.variant === v.id && j.table === t.id, seeds);
-    return { table: t.id, label: t.label, probes: compare(probesFor(spec, t.hero !== undefined), variants, rowsOf, opts.z), samePlay: samePlay(variants, rowsOf) };
+    return { table: t.id, label: t.label, probes: compare(probesFor(spec, t.hero !== undefined), variants, rowsOf, opts.z), samePlay: samePlay(variants, rowsOf, spec.game.bidding !== undefined) };
   });
 
   // 2. Let the habits settle under each variant, then count again at the settled table.
@@ -627,7 +668,7 @@ export async function runExperiment(spec: ExperimentSpec, options: ExperimentOpt
       table: 'settled',
       label: 'Every seat on the habit that settled under each rule',
       probes: compare(spec.probes, variants, settledRows, opts.z),
-      samePlay: samePlay(variants, settledRows),
+      samePlay: samePlay(variants, settledRows, spec.game.bidding !== undefined),
     };
     tables.push(settledTable);
 
@@ -705,6 +746,9 @@ export function renderExperiment(r: ExperimentReport, spec?: ExperimentSpec): st
           ? `**The bots did not react to "${label(x.variant)}"**: ${pct} of deals were played card for card as under the shipped rules, so the row above is the rule's arithmetic on unchanged play.`
           : `Under "${label(x.variant)}" ${pct} of deals were played card for card as under the shipped rules.`,
       );
+      if (x.bids !== undefined && x.bids >= UNMOVED && x.share < UNMOVED) {
+        lines.push(`**The bots bid as before under "${label(x.variant)}"**: ${(100 * x.bids).toFixed(0)} % of deals were bid exactly as under the shipped rules, so whatever this rule does through the bidding is not in the row above.`);
+      }
     }
     if (t.samePlay.length) lines.push('');
   }
@@ -728,7 +772,7 @@ export function renderExperiment(r: ExperimentReport, spec?: ExperimentSpec): st
     }
   }
   if (r.verdicts.length) {
-    const words: Record<Verdict, string> = { supported: 'the bots support it', contradicted: 'the bots speak against it', 'ask people': 'the bots cannot say: try it with people' };
+    const words: Record<Verdict, string> = { supported: 'the bots support it', contradicted: 'the bots speak against it', 'ask people': 'the bots cannot say: try it with people', 'cannot judge': 'cannot judge yet: the bots do not know how to answer this rule' };
     lines.push('### Verdict', '');
     for (const v of r.verdicts) lines.push(`- **${label(v.variant)}: ${words[v.verdict]}.** ${v.reasons.join('; ')}.`);
     lines.push('');
