@@ -28,7 +28,7 @@ import { STANDARD_52 } from '../modules/deck.js';
 import { intersectLegalMoves, mustFollowLead } from '../modules/legalMoves.js';
 import { leftOfDealer } from '../modules/firstLeader.js';
 import { challengePays } from '../core/types.js';
-import { ROSE_HAND, ROSE_MADE, ROSE_RIGHT_DOUBLE, roseScore, roseStake } from '../modules/underTheRose.js';
+import { ROSE_HAND, ROSE_MADE, ROSE_MADE_FIVE, ROSE_MADE_LOW, ROSE_RIGHT_DOUBLE, roseStake } from '../modules/underTheRose.js';
 
 /** Hands in a match, as designed: seven hands of seven tricks. */
 const ROSE_MATCH = 7;
@@ -59,13 +59,17 @@ export interface RoseRules {
 }
 export const ROSE_RULES: RoseRules = { hand: ROSE_HAND, made: ROSE_MADE, aTrick: 1, firstCall: 2, calls: 1, stake: (left) => left, right: 1, wrong: 1, kept: 0 };
 
+/** What making a bid is worth at this table: the house rule "a made bid is worth 5" lowers it, never raises it. */
+const madeWorth = (r: RoseRules, houseRules: Readonly<Record<string, boolean>> | undefined): number =>
+  houseRules?.[ROSE_MADE_FIVE] === true ? Math.min(r.made, ROSE_MADE_LOW) : r.made;
+
 const biddingAt = (n: number, r: RoseRules): BiddingProtocol => ({
   firstBidder: ({ dealer }) => (((dealer + 1) % n) as SeatIndex),
   // No hook: nobody hears a bid, so there is no total to forbid.
   hookRule: false,
   maxBid: (handSize) => handSize,
   // What a made bid pays, calls apart: the search bots' shortcut.
-  payoff: (tricks, bid) => (tricks === bid ? r.made + r.aTrick * tricks : 0),
+  payoff: (tricks, bid, houseRules) => (tricks === bid ? madeWorth(r, houseRules) + r.aTrick * tricks : 0),
   sealed: true,
 });
 
@@ -90,7 +94,7 @@ const scoringAt =
     const { calling, called } = rosePoints(state);
     const caught = (s: number): boolean => (state.challenges ?? []).some((c) => c.target === s && c.right);
     const score = (bid: number, took: number, s: number): number =>
-      r === ROSE_RULES ? roseScore(bid, took) : bid === took ? r.made + r.aTrick * took + (caught(s) ? 0 : r.kept) : 0;
+      bid === took ? madeWorth(r, state.houseRules) + r.aTrick * took + (caught(s) ? 0 : r.kept) : 0;
     const N = state.hands.length;
     const scores = fillSeats(N, (s) => {
       const bid = state.bids[s];
@@ -193,6 +197,13 @@ const make = (n: SeatCount, r: RoseRules = ROSE_RULES): GameDef => ({
       label: 'A right call pays double',
       description:
         'On trial: a right call wins twice the stake from the player you read. A wrong call still costs you the stake once. Expect more calls and more bluffs.',
+      default: false,
+    },
+    {
+      id: ROSE_MADE_FIVE,
+      label: 'A made bid is worth 5',
+      description:
+        'On trial: taking exactly your bid scores 5 and a point a trick, not 10. A bluff gives up less, so expect more of them, and more to catch.',
       default: false,
     },
   ],

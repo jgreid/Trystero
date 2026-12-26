@@ -11,6 +11,21 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **Under the Rose: "A made bid is worth 5", a second rule on trial**
+  (Settings, house rules; off as shipped). Taking exactly your bid scores
+  5 and a point a trick, not 10, so an odd bid gives up less. Chosen from
+  the rule experiment (`lab/rule-experiments.md`, 2026-12-25): of
+  eighteen test rules it is the one that had more bluffs caught (0.40 to
+  0.59 a hand, and 0.37 to 0.52 on fresh deals) with honest bids caught no
+  more often than now; "two calls a seat" catches as many bluffs but more
+  honest bids too. What the bots cannot say is whether a table still cares
+  about making its bid at that price, which is what the trial is for. The
+  bots weigh the rule (the bid's worth reaches them through
+  `bidding.payoff`'s house rules and the def's scoring). Tests in
+  `tests/underTheRoseTable.test.ts`: off by default, 5 and a point a
+  trick when on, and played by the bots bid for bid and card for card as
+  the test rule the experiment measured.
+
 - **The other fifteen Under the Rose rules, and an Oh Hell control, on the
   rule experiment** (`lab/rule-experiments.md`; `bench/experiments/oh-hell-control.ts`).
   Fifteen rules against the shipped game, 100 deals on each of two seeds,

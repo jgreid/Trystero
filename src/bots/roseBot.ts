@@ -332,7 +332,7 @@ function tableOf(ctx: Pick<BotContext, 'state' | 'def' | 'seat'>): { reading: Re
 export function roseBid(ctx: BotContext, level: RoseLevel, style: LevelStyle = ROSE_STYLES[level]): number {
   const { seen } = tableOf(ctx);
   // What making a bid pays: the def's own word where it gives one.
-  const pays = (b: number): number => ctx.def.bidding?.payoff(b, b) ?? ROSE_MADE + b;
+  const pays = (b: number): number => ctx.def.bidding?.payoff(b, b, ctx.state.houseRules) ?? ROSE_MADE + b;
   const natural = mostOften(seen.map((x) => x.bids.natural[ctx.seat] ?? 0));
   if (style.stray <= 0 || ctx.rng.next() >= style.stray) return natural;
   if (style.cheap !== undefined) {

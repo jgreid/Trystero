@@ -36,7 +36,7 @@ import { challengeOpen, faceDownBack, isCardBack, struckBid } from '../src/core/
 import { buildDeck } from '../src/modules/deck.js';
 import { underTheRose } from '../src/games/index.js';
 import { underTheRoseWith } from '../src/games/underTheRose.js';
-import { ROSE_RIGHT_DOUBLE } from '../src/modules/underTheRose.js';
+import { ROSE_MADE_FIVE, ROSE_RIGHT_DOUBLE } from '../src/modules/underTheRose.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { BOTS } from '../src/bots/index.js';
 import { actorOf } from '../src/sim/runner.js';
@@ -472,7 +472,7 @@ describe('Under the Rose: the house rule "a right call pays double"', () => {
   };
 
   it('is off as shipped and declared for a table to turn on', () => {
-    expect(def.houseRules?.map((r) => [r.id, r.default])).toEqual([[ROSE_RIGHT_DOUBLE, false]]);
+    expect(def.houseRules?.map((r) => [r.id, r.default])).toEqual([[ROSE_RIGHT_DOUBLE, false], [ROSE_MADE_FIVE, false]]);
     expect(makeMatch(def).houseRules?.[ROSE_RIGHT_DOUBLE]).toBe(false);
   });
 
@@ -532,6 +532,50 @@ describe('Under the Rose: whole matches', () => {
         hands++;
       }
       expect(hands).toBe(2);
+    }
+  });
+});
+
+describe('Under the Rose: the house rule "a made bid is worth 5"', () => {
+  /** A whole hand played by Experts under `d`, with the house rules given. */
+  const botsPlay = (d: GameDef, rules: Record<string, boolean>, seed: number): HandState => {
+    let s = dealHand(d, makeMatch(d, { houseRules: rules }), mulberry32(seed));
+    const rng = mulberry32(seed + 1);
+    while (s.phase.kind !== 'scoring') {
+      const { seat } = actorOf(s);
+      s = applyMove(d, s, chooseMoveForPhase(BOTS.forecaster!, { state: s, def: d, seat, rng })!);
+    }
+    return s;
+  };
+  const rows = (s: HandState): readonly { bid: number; tricks: number; made: boolean; bidPoints: number }[] => {
+    if (s.phase.kind !== 'scoring') throw new Error('hand did not finish');
+    return s.phase.result.breakdown as unknown as readonly { bid: number; tricks: number; made: boolean; bidPoints: number }[];
+  };
+
+  it('is off as shipped, and the shipped game still pays 10 and a point a trick', () => {
+    expect(makeMatch(def).houseRules?.[ROSE_MADE_FIVE]).toBe(false);
+    expect(def.bidding?.payoff(3, 3, {})).toBe(13);
+    for (const r of rows(botsPlay(def, {}, 4))) expect(r.bidPoints).toBe(r.made ? 10 + r.tricks : 0);
+  });
+
+  it('pays 5 and a point a trick for a made bid, and tells the bots so', () => {
+    expect(def.bidding?.payoff(3, 3, { [ROSE_MADE_FIVE]: true })).toBe(8);
+    expect(def.bidding?.payoff(3, 2, { [ROSE_MADE_FIVE]: true })).toBe(0);
+    const played = rows(botsPlay(def, { [ROSE_MADE_FIVE]: true }, 4));
+    expect(played.some((r) => r.made)).toBe(true);
+    for (const r of played) expect(r.bidPoints).toBe(r.made ? 5 + r.tricks : 0);
+  });
+
+  it('is played by the bots exactly as the test rule the experiment measured (a made bid at 5)', () => {
+    // The evidence for this rule was taken on `underTheRoseWith({ made: 5 })`; the
+    // house rule must be the same game to the bots, bid for bid and card for card.
+    const measured = underTheRoseWith({ made: 5 });
+    for (const seed of [2, 5]) {
+      const a = botsPlay(def, { [ROSE_MADE_FIVE]: true }, seed);
+      const b = botsPlay(measured, {}, seed);
+      expect(a.bids).toEqual(b.bids);
+      expect(a.completedTricks.map((t) => t.plays.map((p) => p.card.id))).toEqual(b.completedTricks.map((t) => t.plays.map((p) => p.card.id)));
+      expect(rows(a).map((r) => r.bidPoints)).toEqual(rows(b).map((r) => r.bidPoints));
     }
   });
 });
