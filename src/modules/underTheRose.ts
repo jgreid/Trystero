@@ -1,8 +1,8 @@
 // Under the Rose: the rules of a proposed game, as pure functions.
 //
-// An exact-bid trick game with every hand face up and every bid sealed. Seven
-// cards each from the standard pack, the next card turned for trump, the
-// player on the dealer's left leading. Once a hand, a player about to lead to
+// An exact-bid trick game with every hand face up, all but one card a player,
+// and every bid sealed. Seven cards each from the standard pack, the next card
+// turned for trump, the player on the dealer's left leading. Once a hand, a player about to lead to
 // any trick after the first may call another player's bid: right, the player
 // called pays the caller the stake and the bid lies face up; wrong, the caller
 // pays the stake to the player called. (As first proposed the bank paid a

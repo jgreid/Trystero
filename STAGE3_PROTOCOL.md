@@ -404,7 +404,11 @@ committed move closes the request. Granted, the hand rewinds to before the
 asker's newest remembered move — every move since goes with it — at a new,
 higher `stateVersion` (never an old one), and the ask counts against the
 asker. Never across a hand: the hand-ending move is final, and a new deal
-forgets the earlier hand. A request that doesn't apply (nothing to take
+forgets the earlier hand. Never past a look either: a move that showed its
+player something they could not see before (the opening lead that lays the
+dummy down, a kitty picked up, a blind hand looked at, a call of a sealed
+bid) is not remembered, and it clears the moves remembered before it
+(`toldMover`, src/wire/view.ts). A request that doesn't apply (nothing to take
 back, the hand's asks used, one already open, an answer nobody asked for)
 gets `take-back-unavailable`.
 

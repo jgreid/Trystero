@@ -63,6 +63,7 @@ import {
   validateMove,
 } from '../wire/index.js';
 import { sanitizeDisplayName } from '../wire/displayName.js';
+import { toldMover } from '../wire/view.js';
 import type {
   ClientAbandon,
   ClientJoin,
@@ -1113,12 +1114,17 @@ export class InProcessServer {
     }
     // Take-backs: any move closes a request in progress (the hand it would
     // rewind has moved on); a human's move that leaves the hand in play is
-    // remembered so its player can ask to take it back.
+    // remembered so its player can ask to take it back. Not one that showed
+    // its player something (a dummy, a kitty, the answer to a call): that move
+    // and everything before it stay played, whoever asks.
     this.cancelTakeBack();
     if (nextHand.phase.kind !== 'scoring' && nextHand.handNumber === this.hand.handNumber && !this.botDriven.has(msg.playerId)) {
       this.syncTakeBackHand();
-      this.takeBackRing.push({ before: this.hand, seat, stateVersion: this.stateVersion });
-      if (this.takeBackRing.length > TAKE_BACK_RING) this.takeBackRing.shift();
+      if (toldMover(this.hand, nextHand, seat)) this.takeBackRing = [];
+      else {
+        this.takeBackRing.push({ before: this.hand, seat, stateVersion: this.stateVersion });
+        if (this.takeBackRing.length > TAKE_BACK_RING) this.takeBackRing.shift();
+      }
     }
     this.hand = nextHand;
     this.match = nextMatch;

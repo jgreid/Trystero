@@ -407,8 +407,6 @@ export function saveState(state: PersistedState): void {
 
 // ─── Validation ────────────────────────────────────────────────────────────
 
-const VALID_PHASE_KINDS = new Set(['bidding', 'auction', 'trumpSelection', 'passing', 'playing', 'scoring']);
-
 function isValidGame(x: unknown): x is MatchSnapshot {
   // Garbage here would crash useMatch on the first applyMove, so reject early
   // and fall back to a fresh deal.
@@ -466,6 +464,9 @@ function isValidPhaseShape(phase: Record<string, unknown>): boolean {
     case 'trumpSelection':
       // `toAct` indexes seat tuples; `passes` is read by snapshotKey and the picker.
       return isSeat(phase.toAct) && Array.isArray(phase.passes) && (phase.round === 1 || phase.round === 2);
+    case 'briefing':
+      // A co-operative hand's claims and signals (The Muted Horn): `toAct` indexes seat tuples.
+      return isSeat(phase.toAct) && (phase.step === 'claim' || phase.step === 'signal');
     case 'passing': {
       // `pass.selections` (a 4-tuple) is iterated by snapshotKey and the UI.
       const pass = phase.pass;
@@ -499,7 +500,6 @@ function isValidHandShape(x: unknown): boolean {
   // an out-of-range value silently corrupts seat math rather than crashing loudly.
   if (!isSeat(x.dealer)) return false;
   if (!isObject(x.phase) || typeof x.phase.kind !== 'string') return false;
-  if (!VALID_PHASE_KINDS.has(x.phase.kind)) return false;
   if (!isValidPhaseShape(x.phase)) return false;
   if (!Array.isArray(x.hands) || !isChairs(x.hands.length)) return false;
   // Each seat's hand must itself be an array — a shape-valid-but-corrupt blob

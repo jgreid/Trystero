@@ -62,6 +62,7 @@ export const HELP: readonly HelpItem[] = [
         again at your next turn, a few times each hand.
       </>,
       <>On a daily deal only a slip of the finger can be taken back, in the moment after it, so that everyone plays the deal on equal terms.</>,
+      <>A move that showed you something stays played: a card that laid the dummy down, a kitty picked up, a bid you called.</>,
     ],
   },
   {
