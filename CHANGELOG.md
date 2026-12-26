@@ -17,7 +17,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   answer read, and the call taken back to name another number, for free and
   without limit; at Bridge a defender could lead, see the dummy, and take
   the lead back, on the scored daily board too; the same for a kitty picked
-  up (Five Hundred, Skat, Rook), cards passed to you, and a blind hand looked
+  up (Skat, Bid Whist), cards passed to you, and a blind hand looked
   at. A friends' table with nobody else to ask granted the same. Now such a
   move is final, by the free moment after a play, by a solo rewind and by a
   friends' table's ask alike, and it closes the moves before it.
