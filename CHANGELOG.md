@@ -36,6 +36,35 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   the board with nothing of its own to say, and the goal bar's count said
   without the figure.
 
+- **A take-back is for a slip, not for a look.** Found by an adversarial
+  review of the whole tree. A move that showed its player something could be
+  taken back and made again: at Under the Rose a call could be made, its
+  answer read, and the call taken back to name another number, for free and
+  without limit; at Bridge a defender could lead, see the dummy, and take
+  the lead back, on the scored daily board too; the same for a kitty picked
+  up (Skat, Bid Whist), cards passed to you, and a blind hand looked
+  at. A friends' table with nobody else to ask granted the same. Now such a
+  move is final, by the free moment after a play, by a solo rewind and by a
+  friends' table's ask alike, and it closes the moves before it.
+  `toldMover` (src/wire/view.ts) reads it off the seat's own view of the
+  hand before and after (a card named that was not, or a call answered), so
+  whatever a later game shows a seat is covered without a list. Help and
+  STAGE3_PROTOCOL.md say so. Tests: tests/ui/takeBack.test.tsx (a call at
+  Under the Rose, the dummy at Bridge), tests/server/takeBack.test.ts.
+- **A Muted Horn game reloaded during its briefing is kept.** The saved-game
+  check listed the phases a hand can be in by hand and never learned the
+  briefing (4.4), so a reload or a closed tab while taking orders or
+  signalling dealt a fresh hand. The list is gone (the phase check itself
+  refuses what it does not know), and tests/persistence.test.ts now reloads
+  every state of every game at every table size.
+- Tidying from the same review: an unused helper left `src/modules/mutedHorn.ts`,
+  and Under the Rose's header comments say the face-down card. The review
+  also played 1.25 million crafted moves against every game (the engine
+  refused each with an `InvalidMoveError`, never a crash), checked every
+  seat's and spectator's view at every step for another seat's hidden card
+  or sealed bid (none), and replayed every game through a save and restore
+  at every move (identical); nothing to fix there.
+
 - **Under the Rose: "A made bid is worth 5", a second rule on trial**
   (Settings, house rules; off as shipped). Taking exactly your bid scores
   5 and a point a trick, not 10, so an odd bid gives up less. Chosen from

@@ -201,6 +201,22 @@ export function projectForSpectator(state: HandState): SpectatorView {
   };
 }
 
+/**
+ * Whether a move showed `seat` something it could not see before: a card its
+ * view now names and did not (a kitty picked up, a dummy laid down, cards
+ * passed to it, a blind hand looked at), or the answer to a call of a sealed
+ * bid. A table that lets a move be taken back must not let this one: it would
+ * be a free look (useMatch). Read off the seat's own projection, so whatever
+ * a later game shows a seat is covered without being listed here.
+ */
+export function toldMover(before: HandState, after: HandState, seat: SeatIndex): boolean {
+  if ((after.challenges?.length ?? 0) > (before.challenges?.length ?? 0)) return true;
+  const named = (state: HandState): Set<string> => new Set(JSON.stringify(projectHandFor(state, seat)).match(/"id":"[^"]*"/g));
+  const known = named(before);
+  for (const id of named(after)) if (!known.has(id)) return true;
+  return false;
+}
+
 /** Build the public Match view (every seat/spectator sees this the same way). */
 export function projectMatch(match: MatchState): MatchView {
   return {

@@ -29,6 +29,7 @@ import type {
 } from '../../core/types.js';
 import { applyBotMoveWithFallback, fallbackMove } from '../../core/botMove.js';
 import { mulberry32 } from '../../modules/prng.js';
+import { toldMover } from '../../wire/view.js';
 import { unseededPrng } from '../data/unseededPrng.js';
 import { BOTS } from '../../bots/index.js';
 import type { BotStrategy } from '../../bots/types.js';
@@ -443,11 +444,13 @@ export function useMatch(opts: UseMatchOptions): UseMatchResult {
       try {
         const next = applyMove(def, hand, move);
         setHand(next);
-        // A move that ends the hand is final (no take-back across a hand boundary).
+        // A move that ends the hand is final (no take-back across a hand boundary),
+        // and so is one that showed its mover something: a dummy, a kitty, the answer to a call.
         const mover = def.controllerForSeat ? def.controllerForSeat(hand, move.seat) : move.seat;
-        setLastHumanMove(next.phase.kind === 'scoring' ? null : { before: hand, after: next, mover });
+        const final = next.phase.kind === 'scoring' || toldMover(hand, next, mover);
+        setLastHumanMove(final ? null : { before: hand, after: next, mover });
         setRewind((r) =>
-          next.phase.kind === 'scoring'
+          final
             ? { stack: [], used: r.used }
             : { stack: [...r.stack, { before: hand, handNumber: hand.handNumber }].slice(-SOLO_TAKE_BACKS), used: r.used },
         );
