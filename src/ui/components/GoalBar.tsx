@@ -29,7 +29,8 @@ export function GoalBar({ line, trick, compact = false, won, tricks = 0, sides =
   // (a phone hides the facts line, and used to hide trump with it).
   const trump = line.details.map((d) => TRUMP_FACT.exec(d)?.[1]).find((g) => g !== undefined);
   // Where the sentence already gives the count ("bid 4 · have 2") the graphic does not repeat it.
-  const said = progress !== null && new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title);
+  // ("1 of 6 orders met" says it too.)
+  const said = progress !== null && (new RegExp(`\\bha(ve|s) ${progress.have}\\b`).test(title) || title.includes(`${progress.have} of ${progress.need} `));
   const details = line.details.filter((d) => !TRUMP_FACT.test(d));
   // A count of orders met is the pips' own figure: a phone, short of width, lets the pips say it alone.
   const cut = title.endsWith(' met') ? title.lastIndexOf(' · ') : -1;
