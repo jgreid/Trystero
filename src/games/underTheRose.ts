@@ -1,10 +1,11 @@
-// Under the Rose: an exact-bid trick game with every hand face up and every
-// bid sealed. An original game of this table (lab/under-the-rose.md has the
+// Under the Rose: an exact-bid trick game with every hand face up, all but
+// one card a player, and every bid sealed. An original game of this table (lab/under-the-rose.md has the
 // two paper tests that priced it before it was built).
 //
 // Three to six players, the standard pack, seven cards each, the next card
-// turned for trump, the player on the dealer's left leading. Everyone can see
-// every card; nobody can see a bid. Each player writes down the exact number
+// turned for trump, the player on the dealer's left leading. Each player turns
+// one card of their choice face down, having seen only their own hand; the
+// rest lie open. Nobody can see a bid. Each player writes down the exact number
 // of tricks they will take. Taking exactly that many scores 10 and a point a
 // trick; a miss scores nothing.
 //
@@ -15,8 +16,9 @@
 // stake is the number of tricks still to play: an early call is a guess worth
 // a lot, a late one a near certainty worth little.
 //
-// So the cards hide nothing and the play says everything: every card you play
-// is evidence of the number you are playing toward. A match is seven hands.
+// So the cards hide almost nothing and the play says everything: every card
+// you play is evidence of the number you are playing toward. A match is seven
+// hands.
 //
 // The engine's part is three generic seams, none of them this game's alone:
 // sealed bids (`bidding.sealed`), open hands (`openHands`), and the challenge

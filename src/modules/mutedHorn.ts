@@ -517,6 +517,3 @@ export function judgeOrders(state: HandState): CoopState {
   const result = lost ? 'lost' : allDone ? 'won' : cardsOut ? 'lost' : 'open';
   return { ...coop, tasks, result };
 }
-
-/** What a postmark reads as. */
-export const markText = (mark: TaskMark): string => (mark === 'first' ? 'First' : mark === 'last' ? 'Last' : `No. ${mark}`);

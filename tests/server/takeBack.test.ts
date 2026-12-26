@@ -4,22 +4,25 @@
 // the timeout or any move closes the request. Granted, the hand rewinds to
 // before that move (every move since goes too) at a NEW stateVersion, and the
 // ask counts against the player's TAKE_BACKS_PER_HAND. Never across a hand;
-// the ring and counts survive a snapshot, a pending request does not.
+// the ring and counts survive a snapshot, a pending request does not. A move
+// that showed its player something (Bridge's opening lead lays the dummy down)
+// is not remembered, and nothing before it either.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { whist } from '../../src/games/index.js';
+import { bridge, whist } from '../../src/games/index.js';
+import { actorOf } from '../../src/sim/runner.js';
 import { InProcessServer } from '../../src/server/InProcessServer.js';
 import { mulberry32 } from '../../src/modules/prng.js';
 import { fallbackMove } from '../../src/core/botMove.js';
 import { TAKE_BACKS_PER_HAND, TAKE_BACK_ANSWER_MS, WIRE_VERSION } from '../../src/wire/types.js';
 import type { ServerMessage, ServerState } from '../../src/wire/types.js';
-import type { HandState, SeatIndex } from '../../src/core/types.js';
+import type { GameDef, HandState, Move, SeatIndex } from '../../src/core/types.js';
 
 type Inbox = ServerMessage[];
 const IDS = ['p0', 'p1', 'p2', 'p3'] as const;
 
-function table() {
-  const server = new InProcessServer({ def: whist, rng: mulberry32(7) });
+function table(def: GameDef = whist) {
+  const server = new InProcessServer({ def, rng: mulberry32(7) });
   const inboxes = new Map<string, Inbox>();
   const seqs = new Map<string, number>();
   for (const id of IDS) {
@@ -42,13 +45,21 @@ function table() {
     seqs.set(id, seq);
     server.handle({ kind: 'move', playerId: id, seq, basedOnStateVersion: version(), move });
   };
+  /** The seat on turn makes `move`, or any legal move (in any phase). */
+  const act = (move?: (seat: SeatIndex) => Move): void => {
+    const seat = actorOf(hand()).seat;
+    const id = IDS[seat]!;
+    const seq = seqs.get(id)! + 1;
+    seqs.set(id, seq);
+    server.handle({ kind: 'move', playerId: id, seq, basedOnStateVersion: version(), move: move ? move(seat) : fallbackMove(def, hand(), seat)! });
+  };
   const lastState = (id: string): ServerState => inboxes.get(id)!.filter((m): m is ServerState => m.kind === 'state').at(-1)!;
   const toPlay = (): SeatIndex => {
     const h = hand();
     if (h.phase.kind !== 'playing') throw new Error('not playing');
     return h.phase.currentPlayer;
   };
-  return { server, inboxes, hand, version, play, lastState, toPlay };
+  return { server, inboxes, hand, version, play, act, lastState, toPlay };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -155,6 +166,20 @@ describe('take-backs with consent', () => {
     t.server.handle({ kind: 'takeBackRequest', playerId: IDS[mover]! });
     expect(t.version()).toBe(v + 1);
     expect(t.inboxes.get(IDS[mover]!)!.at(-1)).toMatchObject({ kind: 'error', code: 'take-back-unavailable' });
+  });
+
+  it('a move that showed its player something stays played: the opening lead that laid the dummy down', () => {
+    const t = table(bridge);
+    t.act((seat) => ({ kind: 'call', seat, call: { kind: 'bid', level: 1, strain: 'notrump' } }));
+    while (t.hand().phase.kind === 'auction') t.act((seat) => ({ kind: 'call', seat, call: { kind: 'pass' } }));
+    const leader = t.toPlay();
+    for (const id of IDS) if (id !== IDS[leader]) t.server.disconnect(id);
+    const v = t.version();
+    t.act();
+    expect(t.hand().exposedSeat).toBeDefined();
+    t.server.handle({ kind: 'takeBackRequest', playerId: IDS[leader]! });
+    expect(t.version()).toBe(v + 1);
+    expect(t.inboxes.get(IDS[leader]!)!.at(-1)).toMatchObject({ kind: 'error', code: 'take-back-unavailable' });
   });
 
   it('never reaches into an earlier hand', () => {

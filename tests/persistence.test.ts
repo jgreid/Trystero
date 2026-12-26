@@ -19,8 +19,11 @@ import {
   type SettingsSnapshot,
 } from '../src/ui/data/persistence.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
-import { whist, hearts, bridge, spades, ohHell } from '../src/games/index.js';
+import { ALL_GAMES, whist, hearts, bridge, spades, ohHell } from '../src/games/index.js';
 import { tacticianBot } from '../src/bots/index.js';
+import { randomBot } from '../src/bots/random.js';
+import { botMove, standardRngPool } from '../src/sim/runner.js';
+import { chairCount, fillSeats } from '../src/core/types.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import type { HandState, MatchState, Move, SeatIndex } from '../src/core/types.js';
 
@@ -387,6 +390,28 @@ describe('persistence: deep hand-shape validation drops crash-inducing game blob
     const ohHellHand = dealHand(ohHell, makeMatch(ohHell, { targetScore: 50 }), mulberry32(4));
     expect(ohHellHand.phase.kind).toBe('bidding');
     expect(loadWithHand(ohHellHand)).toEqual(ohHellHand);
+  });
+
+  it('accepts every state of every game at every table size: no phase a game can stop in is thrown away on reload', () => {
+    // The list above was written by hand, and The Muted Horn's briefing was
+    // missed for eleven releases: a reload there dealt a fresh hand. So play
+    // each game out and reload at every step.
+    const dropped = new Set<string>();
+    for (const base of ALL_GAMES) {
+      for (const n of base.seatOptions ?? [undefined]) {
+        const def = n !== undefined && base.forSeats ? base.forSeats(n) : base;
+        const bots = fillSeats(chairCount(def), () => randomBot);
+        const rng = standardRngPool(9);
+        let state = dealHand(def, makeMatch(def), mulberry32(9));
+        for (;;) {
+          window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: DEFAULT_SETTINGS, game: { match: makeMatch(def), hand: state } }));
+          if (loadState()?.game === undefined) dropped.add(`${def.id} at ${chairCount(def)}: ${state.phase.kind}`);
+          if (state.phase.kind === 'scoring') break;
+          state = applyMove(def, state, botMove(def, bots, state, rng));
+        }
+      }
+    }
+    expect([...dropped]).toEqual([]);
   });
 
   it('rejects an out-of-range dealer', () => {
