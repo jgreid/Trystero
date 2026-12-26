@@ -25,6 +25,10 @@ export const ROSE_HAND = 7;
 export const ROSE_MADE = 10;
 /** House rule, off as shipped: a right call wins two stakes (a wrong one still loses one). */
 export const ROSE_RIGHT_DOUBLE = 'rightCallDouble';
+/** House rule, off as shipped: making a bid is worth 5 before the tricks, not 10, so an odd bid gives up less. */
+export const ROSE_MADE_FIVE = 'madeBidFive';
+/** What making a bid is worth under that rule. */
+export const ROSE_MADE_LOW = 5;
 /** The first trick a call may be made at the lead to (1 = the opening lead). */
 export const ROSE_FIRST_CALL = 2;
 
