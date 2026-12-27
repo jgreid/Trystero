@@ -11,6 +11,12 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A moon shot counts as a hand with the queen in the match line a regular is given.** The hand line writes a
+  moon as "shot the moon", so the match line's "you took the queen of spades in N of M hands" left it out, and a
+  regular could say the player kept clear of the queen all match when they had taken her to shoot. The count
+  now includes it and says how many were moons (`matchSummary` in `src/ui/data/regularsTalk.ts`). Found while
+  checking that a real greeting's claim came from counted facts (it did). No prompt changed. Test:
+  `tests/ui/regularsTalk.test.ts`.
 - **The Muted Horn's table says each thing once, and the trick has its
   room back.** On a laptop the player's seat carried their own orders and
   the whole table's, a sentence each, which took the trick's row: the led
