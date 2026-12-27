@@ -1104,13 +1104,15 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                   const tableDef = atSeats(GAME_CATALOG[id].def, players ?? settings.tableSize?.[id]);
                   const seats = tableDef.seatCount !== (GAME_CATALOG[id].def.seatCount ?? 4) ? tableDef.seatCount : undefined;
                   // lobby.ts stays in its lazy chunk: only this click needs it.
-                  const { createRemoteMatch } = await import('./data/lobby.js');
+                  const { createRemoteMatch, encodeHouseRules } = await import('./data/lobby.js');
                   const { wsUrl } = await createRemoteMatch(
                     effectiveLobbyUrl(settings.lobbyUrl),
                     id,
                     Math.max(0, playingSeats(tableDef).length - 1 - friends),
                     fetch,
                     seats,
+                    // The table plays this player's house rules for the game (Settings → Game), and says so to every seat.
+                    encodeHouseRules(tableDef, settings.houseRules?.[id]),
                   );
                   setSettings({ ...withGameSwitch(settings, id), mode: 'remote', remoteUrl: wsUrl, remoteRole: 'seated' });
                 },

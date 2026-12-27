@@ -273,6 +273,12 @@ export function HandSummaryModal({
               // (A co-operative lot is its orders, each met or missed: who took how many tricks is not its story.)
               <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
             )}
+            {/* The figures above follow the table's rules: a table that plays other than the game's own says which. */}
+            {def.houseRules?.some((r) => match.houseRules?.[r.id] === !r.default) && (
+              <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
+                House rules: {def.houseRules.filter((r) => match.houseRules?.[r.id] === !r.default).map((r) => r.label).join(' · ')}
+              </p>
+            )}
           </div>
           {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}
         </div>

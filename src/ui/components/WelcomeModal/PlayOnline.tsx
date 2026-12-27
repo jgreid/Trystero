@@ -12,6 +12,7 @@ export type FriendCount = 1 | 2 | 3 | 4 | 5;
 export function PlayOnline({
   gameName,
   otherSeats = 3,
+  rules = [],
   onCreate,
   name = '',
   onChangeName,
@@ -19,6 +20,8 @@ export function PlayOnline({
   readonly gameName: string;
   /** Chairs besides yours: 3 at a four-seat table, 2 at a three-player game. */
   readonly otherSeats?: number;
+  /** The house rules the table will play, in words (`houseRuleNames`); none for the game as shipped. */
+  readonly rules?: readonly string[];
   /** Create the table; rejects with a readable message when the lobby refuses. */
   readonly onCreate: (friends: FriendCount) => Promise<void>;
   /** The name the friends will see (R23), saved as it is typed. */
@@ -114,6 +117,12 @@ export function PlayOnline({
         {bots === 0 ? '.' : `; ${bots} bot${bots === 1 ? '' : 's'} fill the other seat${bots === 1 ? '' : 's'}.`} Next
         you get a link to send; the cards are dealt when everyone is in.
       </p>
+      {rules.length > 0 && (
+        <p className="m-0 w-full text-sm" style={{ color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' }}>
+          <strong style={{ color: 'var(--t-gold-bright)' }}>House rules: {rules.join(' · ')}.</strong> Everyone at the table sees them. Change them in
+          Settings → Game.
+        </p>
+      )}
       {error !== null && (
         <p role="alert" className="m-0 w-full text-xs" style={{ color: 'var(--t-rose, #c97070)' }}>
           Couldn&apos;t create the table: {error}

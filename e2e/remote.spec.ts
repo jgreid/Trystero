@@ -476,3 +476,40 @@ test('two friends at a table: the second makes the first their partner, either d
   await ada.context.close();
   await ben.context.close();
 });
+
+// ─── House rules at a friends' table ────────────────────────────────────────
+
+test('a friends\' table made with a house rule tells both friends, waiting and at the table', async ({ browser }) => {
+  // The room as create-match mints it for a host with "A made bid is worth 5" on (`?rules=`).
+  const ws = `${freshRoom('underTheRose')}?bots=2&rules=madeBidFive`;
+  const seatAs = async (name: string) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      if (window.sessionStorage.getItem('pw-fresh') !== null) return;
+      window.localStorage.clear();
+      window.sessionStorage.setItem('pw-fresh', '1');
+    });
+    await page.goto(inviteUrl(ws, 'underTheRose'));
+    await page.getByLabel('Your name').fill(name);
+    await page.getByRole('button', { name: 'join the table' }).click({ timeout: 10_000 });
+    return { context, page };
+  };
+  const ada = await seatAs('Ada');
+  const ben = await seatAs('Ben');
+  const rules = (page: Page) => page.getByLabel('House rules at this table');
+  // Before the deal, from the room's address; the other rule, which is off, is not named.
+  await expect(rules(ada.page)).toHaveText('House rules: A made bid is worth 5', { timeout: 10_000 });
+  await expect(rules(ben.page)).toHaveText('House rules: A made bid is worth 5', { timeout: 10_000 });
+
+  // At the table, from the match the server holds.
+  await ben.page.getByRole('button', { name: /^deal the cards$/i }).click();
+  for (const { page } of [ada, ben]) {
+    // Dealt: the hand opens with the card each player turns face down.
+    await expect(page.getByRole('button', { name: 'Turn it down' })).toBeVisible({ timeout: 10_000 });
+    // (A phone keeps the line with the scores, behind their button: there, not on the felt.)
+    await expect(rules(page)).toHaveText('House rules: A made bid is worth 5');
+  }
+  await ada.context.close();
+  await ben.context.close();
+});

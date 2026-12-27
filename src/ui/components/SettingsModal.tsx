@@ -243,6 +243,7 @@ export function SettingsModal({ settings, onChange, onClose, gameLocked, diagnos
               <NetworkTab
                 mode={settings.mode}
                 gameId={settings.gameId}
+                rules={settings.houseRules?.[settings.gameId]}
                 remoteUrl={settings.remoteUrl}
                 lobbyUrl={settings.lobbyUrl}
                 remoteRole={settings.remoteRole}

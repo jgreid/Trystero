@@ -73,7 +73,9 @@ const BUDGETS: readonly Budget[] = [
   // 4.6: each game's intro copy (data/gameCopy.tsx) and the intro page left for a chunk of their own, fetched
   // once the home index is up: 74.80 → 65.43 (a plain build). The budget stays; the room is for what 4.6 adds to the first
   // paint (the error reporter, the offline worker's registration).
-  { pattern: /^index-.*\.js$/, maxKbGz: 74.9, description: 'Main entry chunk (app code)' },
+  // 2026-12-27: house rules at a friends' table (the rules a created table sends, the served match's option,
+  // a "what's new" line): 74.80 → 74.86 here, 74.9 on CI's runner, which gzips a few hundredths larger. 74.9 → 75.
+  { pattern: /^index-.*\.js$/, maxKbGz: 75, description: 'Main entry chunk (app code)' },
   // The hand summary and every game's score breakdown: first needed when a
   // hand ends, fetched while the first hand is played. ~6.2 KB gz when it was
   // split out of the main chunk (2026-12-07); it grows a little with each game.
@@ -89,7 +91,8 @@ const BUDGETS: readonly Budget[] = [
   // 11.33 on main, 11.91 with Skat's hand story and the race in card points (2026-12-14; its breakdown
   // is a chunk of its own): 12. With the stories of an announced game lost: 12.01, budget 12.1.
   // A co-operative lot's summary (2026-12-14: its story, why it was lost, no seat columns), with Rook and Skat in: 12.55, budget 12.7.
-  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 12.7, description: 'Hand summary + score breakdowns (lazy)' },
+  // 2026-12-27: the line naming a table's house rules: 12.64 → 12.70. 12.7 → 12.8.
+  { pattern: /^HandSummaryModal-.*\.js$/, maxKbGz: 12.8, description: 'Hand summary + score breakdowns (lazy)' },
   // ~5.0 KB gz in CI; a deployed build inlines VITE_LOBBY_URL and keeps the
   // network tab's deployed branch, which put it 0.01 KB over a 5 KB budget and
   // failed the deploy of 2026-12-05. Budget what the deploy builds.

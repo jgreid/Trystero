@@ -22,7 +22,8 @@ Playing alone against the bots sends nothing about your play anywhere, unless
 you turn on one of the two Claude switches below. Both are off until you do.
 
 - **A friends' table.** The name you type, your seat and the cards you play go
-  to the table's server so the others can see them. The table is forgotten
+  to the table's server so the others can see them, and so do the house
+  rules of the table you create. The table is forgotten
   when the match ends, and at the latest a day after everyone has left
   (`PURGE_AFTER_MS` in `worker/src/MatchRoom.ts`).
 - **A daily friends board.** The name you gave, your result for the day and

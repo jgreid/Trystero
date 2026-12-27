@@ -92,6 +92,12 @@ export interface ServerOptions {
   readonly def: GameDef;
   readonly rng: PRNG;
   readonly targetScore?: number;
+  /**
+   * The house rules the table plays (ids of `def.houseRules`; the rest stand
+   * as the game ships them). They are fixed when the match is made and ride in
+   * the snapshot, so a restore needs none.
+   */
+  readonly houseRules?: Readonly<Record<string, boolean>>;
   /** If provided, called for every message — useful for the demo's tracing. */
   readonly onTrace?: (event: TraceEvent) => void;
   /**
@@ -256,7 +262,10 @@ export class InProcessServer {
   } | null = null;
 
   constructor(private readonly opts: ServerOptions) {
-    this.match = makeMatch(opts.def, opts.targetScore !== undefined ? { targetScore: opts.targetScore } : undefined);
+    this.match = makeMatch(opts.def, {
+      ...(opts.targetScore !== undefined ? { targetScore: opts.targetScore } : {}),
+      ...(opts.houseRules !== undefined ? { houseRules: opts.houseRules } : {}),
+    });
     this.takeBackUsed = this.chairs().map(() => 0) as [number, number, number, number];
   }
 

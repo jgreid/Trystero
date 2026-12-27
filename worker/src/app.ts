@@ -4,7 +4,7 @@
 //
 // Endpoints:
 //   GET  /healthz                                  → 200 { ok, version, sha, ts }
-//   GET  /api/lobby/create-match?game=X&bots=N     → { matchId, url, game, bots }
+//   GET  /api/lobby/create-match?game=X&bots=N[&seats=S][&rules=R] → { matchId, url, game, bots }
 //   GET  /match/:gameId/:matchId/ws?playerId=…     → WebSocket upgrade
 //   POST /admin/purge?game=X&match=Y               → 204 (Bearer ADMIN_TOKEN; absent without it)
 //   POST /api/feedback                             → 204 (a tester's thumbs up/down, src/wire/feedback.ts)
@@ -23,6 +23,10 @@
 // seats that many bots after the first human joins, so a lone browser can
 // play. It rides in the returned room URL (`?bots=N`), which is what invite
 // links share — every participant carries the same room config.
+// `rules` names the house rules the table plays where they are not the
+// game's own (`rules=madeFive`, a rule switched off with a minus; ids the
+// game does not declare are dropped). It rides in the room URL the same way,
+// and every seat sees the rules in force on its match view.
 //
 // Origins (D2): the Worker serves only the UI origins in ALLOWED_ORIGINS —
 // CORS echoes an allowlisted Origin and the WebSocket upgrade refuses any
@@ -52,7 +56,7 @@
 // Logs (D6): one structured line per create-match and per upgrade (see
 // log.ts); the room logs sockets and handshakes. docs/RUNBOOK.md reads them.
 
-import { MatchRoom, parseBotCount, parseSeats } from './MatchRoom.js';
+import { MatchRoom, parseBotCount, parseRules, parseSeats } from './MatchRoom.js';
 import { FeedbackLog } from './FeedbackLog.js';
 import { DailyLeague } from './DailyLeague.js';
 import {
@@ -390,7 +394,8 @@ async function upgradeOutcome(
   // propagate path params).
   const bots = parseBotCount(url.searchParams.get('bots'));
   const seats = parseSeats(gameId, url.searchParams.get('seats'));
-  const seatsParam = seats !== undefined ? `&seats=${seats}` : '';
+  const rules = parseRules(gameId, url.searchParams.get('rules'));
+  const seatsParam = `${seats !== undefined ? `&seats=${seats}` : ''}${rules !== undefined ? `&rules=${encodeURIComponent(rules)}` : ''}`;
   // `role=spectator` puts the socket on the room's spectator allowance (D5).
   const role = url.searchParams.get('role') === 'spectator' ? '&role=spectator' : '';
   const forwarded = new Request(
@@ -426,6 +431,8 @@ async function handleCreateMatch(
   // `seats`: the table size, for a game that offers others (Oh Hell at six). The bots fill what the friends leave.
   const seats = parseSeats(game, url.searchParams.get('seats'));
   const players = seats ?? gameById(game)?.seatCount ?? 4;
+  // `rules`: the house rules the table plays, where they are not the game's own. Every seat is told them (the match view).
+  const rules = parseRules(game, url.searchParams.get('rules'));
   const bots = Math.min(parseBotCount(url.searchParams.get('bots')), players - 1);
   // Random 12-char ID. crypto.randomUUID is available in Workers; we slice
   // it for a friendlier URL. Collisions over 48 bits are extraordinarily
@@ -436,7 +443,7 @@ async function handleCreateMatch(
   const stub = env.MATCH_ROOM.get(env.MATCH_ROOM.idFromName(`${game}:${matchId}`));
   const issued = await stub.fetch(
     new Request(
-      `https://do/issue?gameId=${encodeURIComponent(game)}&matchId=${encodeURIComponent(matchId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}`,
+      `https://do/issue?gameId=${encodeURIComponent(game)}&matchId=${encodeURIComponent(matchId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}${rules !== undefined ? `&rules=${encodeURIComponent(rules)}` : ''}`,
       { method: 'POST' },
     ),
   );
@@ -453,11 +460,15 @@ async function handleCreateMatch(
   });
   // Bot fill rides in the room URL so every client that shares the invite
   // carries the same config (the issued marker is what the DO trusts).
-  const query = [...(bots > 0 ? [`bots=${bots}`] : []), ...(seats !== undefined ? [`seats=${seats}`] : [])];
+  const query = [
+    ...(bots > 0 ? [`bots=${bots}`] : []),
+    ...(seats !== undefined ? [`seats=${seats}`] : []),
+    ...(rules !== undefined ? [`rules=${encodeURIComponent(rules)}`] : []),
+  ];
   const wsUrl = `${url.origin.replace(/^http/, 'ws')}/match/${game}/${matchId}/ws${
     query.length > 0 ? `?${query.join('&')}` : ''
   }`;
-  return jsonResponse({ matchId, url: wsUrl, game, bots, ...(seats !== undefined ? { seats } : {}) }, 200, cors);
+  return jsonResponse({ matchId, url: wsUrl, game, bots, ...(seats !== undefined ? { seats } : {}), ...(rules !== undefined ? { rules } : {}) }, 200, cors);
 }
 
 /**
