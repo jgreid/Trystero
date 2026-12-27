@@ -41,6 +41,23 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   `tests/ui/houseRulesShown.test.tsx`, and a two-browser case in
   `e2e/remote.spec.ts`.
 
+## 5.2.1 — 2026-12-27
+
+A small release for the tables already playing 5.2.0: Under the Rose gets a second rule on trial ("A made
+bid is worth 5", Settings → Game), a take-back no longer gives a free look, a Muted Horn game survives a
+reload during its briefing, the Muted Horn's table is tidied, and a regular no longer says you kept clear
+of the queen of spades in a match where you took her to shoot the moon. Still wire v20; the table server
+changed (a move that shows its player something is final), so the Worker deploys with the app (the
+`v5.2.1` tag does both). No Durable Object migration.
+
+- **The match line a regular is given says how often the queen of spades cost the player points.** It said
+  "you took the queen of spades in N of M hands", and a hand where the player shot the moon (written "shot the
+  moon" on its hand line) was not in N, so a regular could say the player kept clear of the queen when they had
+  taken her to shoot. Jeff: "maybe 'never got points from taking the queen'". The line now reads "the queen of
+  spades cost you points in N of M hands" and names a moon apart, as the queen taken at no cost (`matchSummary`
+  in `src/ui/data/regularsTalk.ts`). Found while checking that a real greeting's claim came from counted facts
+  (it did). No prompt changed. Test: `tests/ui/regularsTalk.test.ts`.
+
 - **The Muted Horn's table says each thing once, and the trick has its
   room back.** On a laptop the player's seat carried their own orders and
   the whole table's, a sentence each, which took the trick's row: the led
