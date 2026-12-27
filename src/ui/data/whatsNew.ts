@@ -20,6 +20,10 @@ export interface News {
 /** Newest first. Only the first is ever shown. */
 export const WHATS_NEW: readonly News[] = [
   {
+    id: '5.2.1',
+    items: ['Under the Rose: try a 5-point bid', 'Take back is for slips, not peeks', 'A tidier table in The Muted Horn'],
+  },
+  {
     id: '5.2',
     items: ['Under the Rose, a beta: hide a card', 'Dailies: a result to text a friend', 'Regulars have games they play worse', 'Nine games up front; Bridge on IMPs'],
   },
