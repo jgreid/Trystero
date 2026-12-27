@@ -2,6 +2,7 @@
 // open as buttons, the postcard choice with what each card would say and the
 // way out above the cards), the orders by each seat and in the score column,
 // the viewer's own orders written out at their seat and a postcard drawn as one,
+// what the whole table carries said once (sentences in the column, a short line at the seat),
 // the goal bar's words through a lot, the hand summary for a lot cleared and
 // a lot lost (no seat columns, the right way on), the stage a table has
 // reached in the saved settings, and the lot's postcard sentence under the
@@ -11,6 +12,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Briefing, OrdersBoard, SeatOrders } from '../../src/ui/components/CoopTable.js';
+import { GoalBar } from '../../src/ui/components/GoalBar.js';
 import { HandSummaryModal } from '../../src/ui/components/HandSummaryModal.js';
 import { goalLine, seatStat, type GoalInput } from '../../src/ui/data/goalLine.js';
 import { handStory } from '../../src/ui/data/handStory.js';
@@ -228,7 +230,39 @@ describe('orders at the table', () => {
     render(<OrdersBoard def={mutedHorn} hand={playing} playerNames={NAMES} viewerSeat={owner} sitting={{ cleared: 2, target: 7, attempt: 3 }} />);
     const board = screen.getByRole('region', { name: 'Orders' });
     expect(within(board).getByText('you')).toBeTruthy();
-    expect(within(board).getByText('2 of 7 lots cleared this sitting · attempt 3')).toBeTruthy();
+    // The count of lots is the list's own (the goal bar says it beside the felt, play.css): one line, in two parts.
+    expect(board.querySelector('p:last-child')!.textContent).toBe('2 of 7 lots cleared this sitting · attempt 3');
+  });
+
+  it('the goal bar says the count of orders in words and pips, not in a figure as well', () => {
+    const { container } = render(<GoalBar line={goalLine(input(playing, owner))} trick="trick 1 / 10" />);
+    expect(container.textContent).toContain('0 of 1 order met');
+    expect(container.textContent).not.toContain('0/1');
+  });
+
+  it("what the whole table carries is said once: sentences in the score column, a short line at the player's seat", () => {
+    // A lot that deals an order to the whole table (hand delivery, small change, dead drop: found by name of kind, not by number).
+    const lot = LOTS.findIndex((l, i) => i > 0 && run(deal(5, { aux: mutedHorn.coop!.stages!.startAt(i + 1) }).hand, (h) => h.phase.kind === 'playing').coop!.tasks.some((t) => t.owner === null && !t.claimable)) + 1;
+    expect(lot).toBeGreaterThan(0);
+    const hand = run(deal(5, { aux: mutedHorn.coop!.stages!.startAt(lot) }).hand, (h) => h.phase.kind === 'playing');
+    const shared = hand.coop!.tasks.filter((t) => t.owner === null && !t.claimable);
+    const { container } = render(<OrdersBoard def={mutedHorn} hand={hand} playerNames={NAMES} viewerSeat={0} sitting={{ cleared: 0, target: 7, attempt: 1 }} />);
+    // The column: one heading, a sentence an order; the list of couriers and the count of lots carry the class the column hides.
+    const everyone = within(container.querySelector('.t-ob-everyone') as HTMLElement).getByRole('list', { name: 'For the whole table' });
+    expect(everyone.children).toHaveLength(shared.length);
+    expect(everyone.textContent).toContain(orderAsk(shared[0]!)[1] || orderAsk(shared[0]!)[0]);
+    expect(container.querySelector('ul.t-ob-list')).not.toBeNull();
+    expect(container.querySelector('.t-orders-board')!.hasAttribute('data-own')).toBe(true);
+    // The seat: the player's own orders, then one line for the table, marked for the column to hide.
+    const seat = render(<SeatOrders hand={hand} seat={0} tricks={0} own />).container;
+    expect(seat.querySelectorAll('.t-everyone')).toHaveLength(1);
+    expect(seat.querySelectorAll('.t-everyone [data-status]')).toHaveLength(shared.length);
+  });
+
+  it('a lot with nothing for the whole table and no rule of its own gives the column nothing to say', () => {
+    const { container } = render(<OrdersBoard def={mutedHorn} hand={playing} playerNames={NAMES} viewerSeat={owner} sitting={{ cleared: 0, target: 7, attempt: 1 }} />);
+    expect(container.querySelector('.t-ob-everyone')).toBeNull();
+    expect(container.querySelector('.t-orders-board')!.hasAttribute('data-own')).toBe(Boolean(mutedHorn.coop!.brief!(playing)[2]));
   });
 });
 

@@ -154,12 +154,11 @@ export function SeatOrders({ hand, seat, tricks, own = false }: { readonly hand:
 }
 
 /** One order written out to the courier who must meet it: mark, words, the cards it names, words. */
-function Ask({ task, tricks, label, quiet = false, all }: { readonly task: Task; readonly tricks?: number; readonly label?: string; readonly quiet?: boolean; readonly all?: readonly Task[] }) {
+function Ask({ task, tricks, all }: { readonly task: Task; readonly tricks?: number; readonly all?: readonly Task[] }) {
   const [before, after] = orderAsk(task, tricks, all);
-  const colour = task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : quiet ? 'var(--t-text)' : 'var(--t-gold-bright)';
+  const colour = task.status === 'failed' ? 'var(--t-red)' : task.status === 'done' ? 'var(--t-text-2)' : 'var(--t-gold-bright)';
   return (
     <li className="flex flex-wrap items-center justify-center gap-x-1 font-semibold leading-tight" data-status={task.status} style={{ ...OUTFIT, color: colour }}>
-      {label && <span className="text-sm uppercase" style={{ color: 'var(--t-text-2)', letterSpacing: '0.08em' }}>{label}</span>}
       {before && <span>{before}</span>}
       {task.card && <Chip card={task.card} faded={task.status === 'done'} />}
       {task.also && <Chip card={task.also} faded={task.status === 'done'} />}
@@ -171,9 +170,10 @@ function Ask({ task, tricks, label, quiet = false, all }: { readonly task: Task;
 
 /**
  * At the viewer's own seat during play: what they must do this lot, in whole
- * sentences, and what the whole table carries. The one place a courier reads
- * their own orders, so it is on the felt at every width (a phone draws the
- * viewer's seat for this and nothing else).
+ * sentences. The one place a courier reads their own orders, so it is on the
+ * felt at every width (a phone draws the viewer's seat for this and nothing
+ * else). Where there is no score column (a phone, an upright tablet) it says
+ * what the whole table carries too; beside the column, the board there does.
  */
 export function MyOrders({ hand, seat }: { readonly hand: HandState; readonly seat: SeatIndex }) {
   const coop = hand.coop;
@@ -190,9 +190,23 @@ export function MyOrders({ hand, seat }: { readonly hand: HandState; readonly se
       ) : (
         mine.map((t, i) => <Ask key={i} task={t} tricks={tricks} all={coop.tasks} />)
       )}
-      {table.map((t, i) => (
-        <Ask key={`t${i}`} task={t} quiet label="Everyone" />
-      ))}
+      {/* What the whole table carries, in one line of few words ("An Ace or a 2 must win · 7♣ thrown away"): a
+          sentence each stood four lines tall over a phone's hand and pushed the trick under it. Beside the score
+          column the board there says these, in sentences, and this line is not drawn (play.css). */}
+      {table.length > 0 && (
+        <li className="t-everyone flex flex-wrap items-center justify-center gap-x-2 font-semibold leading-tight" style={{ ...OUTFIT, color: 'var(--t-text)' }}>
+          <span className="text-sm uppercase" style={{ color: 'var(--t-text-2)', letterSpacing: '0.08em' }}>Everyone</span>
+          {table.map((t, i) => (
+            <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap" data-status={t.status} title={orderMeaning(t)} style={{ color: t.status === 'failed' ? 'var(--t-red)' : t.status === 'done' ? 'var(--t-text-2)' : undefined }}>
+              {i > 0 && <span aria-hidden="true">·</span>}
+              {t.card && <Chip card={t.card} faded={t.status === 'done'} />}
+              {t.also && <Chip card={t.also} faded={t.status === 'done'} />}
+              {beside(t)}
+              {t.status !== 'open' && <span aria-label={t.status === 'done' ? 'met' : 'lost'} role="img">{STATUS_MARK[t.status]}</span>}
+            </span>
+          ))}
+        </li>
+      )}
     </ul>
   );
 }
@@ -481,21 +495,30 @@ export function PostcardInPlay({ def, hand, viewerSeat, live, onSignal }: { read
   );
 }
 
-/** The score column's board: the lot, every order with its courier, and the sitting so far. */
+/**
+ * The score column's board. Beside the felt it says what the felt does not:
+ * what the whole table carries, in sentences, and the lot's rule. The
+ * couriers' own orders are at their seats, so the column does not list them
+ * again (play.css; 2026-12-26, "each thing once"). A sheet with no felt
+ * beside it (a phone's Scores, the hand summary, the daily page) is the whole
+ * list: every order with its courier, and the sitting so far.
+ */
 export function OrdersBoard({ def, hand, playerNames, viewerSeat, sitting, bare = false }: { readonly bare?: boolean; readonly def: GameDef; readonly hand: HandState; readonly playerNames: Names; readonly viewerSeat: SeatIndex; readonly sitting?: { readonly cleared: number; readonly target: number; readonly attempt: number } }) {
   const coop = hand.coop;
   if (!coop) return null;
   const [title, , rule] = def.coop?.brief?.(hand) ?? [];
   const owner = (t: Task): string => (t.owner === null ? (t.claimable ? 'open' : 'the table') : t.owner === viewerSeat ? 'you' : (playerNames[t.owner] ?? ''));
+  const shared = coop.tasks.filter((t) => t.owner === null && !t.claimable);
+  const says = !bare && hand.phase.kind !== 'briefing';
   return (
-    <section className="t-orders-board rounded-lg border p-3" aria-label="Orders" style={{ background: 'var(--t-panel-soft)', borderColor: 'var(--t-border-soft)' }}>
-      <h3 className="text-sm font-semibold uppercase" style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em', ...OUTFIT }}>
+    <section className="t-orders-board rounded-lg border p-3" aria-label="Orders" data-own={shared.length > 0 || (rule !== undefined && rule !== '') || (sitting?.attempt ?? 1) > 1 ? '' : undefined} style={{ background: 'var(--t-panel-soft)', borderColor: 'var(--t-border-soft)' }}>
+      <h3 className="t-ob-list text-sm font-semibold uppercase" style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em', ...OUTFIT }}>
         {title ?? 'Orders'}
       </h3>
       {/* An order a line, read from its card: the card, whose it is beside it, what was asked of it, and how it
           stands. The card is the order, so it leads and is never faded; the courier's name is next to it, not
           across the box; "wins" is not said on every line (the key on the briefing says what a letter asks). */}
-      <ul className="t-orders mt-2 grid items-center" style={{ gridTemplateColumns: 'auto auto auto auto', justifyContent: 'start', columnGap: '0.6rem', rowGap: '0.3rem' }}>
+      <ul className="t-orders t-ob-list mt-2 grid items-center" style={{ gridTemplateColumns: 'auto auto auto auto', justifyContent: 'start', columnGap: '0.6rem', rowGap: '0.3rem' }}>
         {coop.tasks.map((t, i) => {
           const words = beside(t, coop.tasks);
           const cards = [t.card, t.also].filter((c): c is Card => c !== undefined);
@@ -516,17 +539,39 @@ export function OrdersBoard({ def, hand, playerNames, viewerSeat, sitting, bare 
           );
         })}
       </ul>
+      {/* Beside the felt: what everyone carries, a sentence each, under one heading. */}
+      {says && shared.length > 0 && (
+        <div className="t-ob-everyone">
+          <h3 className="text-sm font-semibold uppercase" style={{ color: 'var(--t-gold-bright)', letterSpacing: '0.08em', ...OUTFIT }}>
+            Everyone
+          </h3>
+          <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0 text-base" aria-label="For the whole table">
+            {shared.map((t, i) => {
+              // One running sentence, its card in the line ("6♣ must be thrown away on a trick led in another suit"):
+              // the column is narrow, and a card on a line of its own read as a second order.
+              const [before, after] = orderAsk(t);
+              return (
+                <li key={i} className="font-semibold leading-snug" data-status={t.status} style={{ ...OUTFIT, color: t.status === 'failed' ? 'var(--t-red)' : t.status === 'done' ? 'var(--t-text-2)' : 'var(--t-text)' }}>
+                  {before} {[t.card, t.also].map((c) => c && <span key={c.id} className="inline-flex align-middle"><MiniCard card={c} faded={t.status === 'done'} /></span>)} {after}
+                  {t.status !== 'open' && <span className="whitespace-nowrap"> {t.status === 'done' ? '✓ met' : '✗ lost'}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {!bare && coop.aside && <div className="mt-2"><DeadLetter coop={coop} /></div>}
       {/* While the briefing is on the felt it says the lot's rule; the board says it once the briefing has gone. */}
-      {rule && !bare && hand.phase.kind !== 'briefing' && (
-        <p className="mt-2 text-sm" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
+      {rule && says && (
+        <p className="t-ob-rule mt-2 text-base leading-snug" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
           {rule}
         </p>
       )}
       {sitting && (
         <p className="mt-2 text-sm" style={{ color: 'var(--t-text-2)', ...OUTFIT }}>
-          {sitting.target > 1 ? `${sitting.cleared} of ${sitting.target} lots cleared this sitting` : 'One lot'}
-          {sitting.attempt > 1 ? ` · attempt ${sitting.attempt}` : ''}
+          {/* The goal bar counts the lots still to go: the column leaves the count to it and says only a second attempt. */}
+          <span className="t-ob-list">{sitting.target > 1 ? `${sitting.cleared} of ${sitting.target} lots cleared this sitting` : 'One lot'}{sitting.attempt > 1 ? ' · ' : ''}</span>
+          {sitting.attempt > 1 ? `attempt ${sitting.attempt}` : ''}
         </p>
       )}
     </section>

@@ -877,7 +877,7 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
           notice={newToGame}
           sheet={[
             ['Sheet', `${handNoun(def) === 'board' ? 'Board' : 'Hand'} ${hand.handNumber}${def.matchLength === 'hands' ? ` of ${match.targetScore}` : ''}`],
-            ...(def.matchLength !== 'hands' && match.targetScore > 0 ? [['Target', `${match.targetScore}${def.lowScoreWins ? ', low wins' : ''}`] as const] : []),
+            ...(def.matchLength !== 'hands' && match.targetScore > 0 && !def.coop ? [['Target', `${match.targetScore}${def.lowScoreWins ? ', low wins' : ''}`] as const] : []),
             ['Dealt by', playerNames[hand.dealer]],
           ]}
         >
