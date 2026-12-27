@@ -9,7 +9,13 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.2.1 — 2026-12-27
+
+A small release for the tables already playing 5.2.0: Under the Rose gets a second rule on trial ("A made
+bid is worth 5", Settings → Game), a take-back no longer gives a free look, a Muted Horn game survives a
+reload during its briefing, and the Muted Horn's table is tidied. Still wire v20; the table server changed
+(a move that shows its player something is final), so the Worker deploys with the app (the `v5.2.1` tag
+does both). No Durable Object migration.
 
 - **The Muted Horn's table says each thing once, and the trick has its
   room back.** On a laptop the player's seat carried their own orders and
