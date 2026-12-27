@@ -1,5 +1,5 @@
-// The daily hand (`?daily=hearts`, `?daily=spades`): reached from the game
-// picker's Today row; a bid made there survives a reload (so a look and a
+// The daily hand (`?daily=hearts`, `?daily=spades`): reached from the game's
+// own opening page ("Today's hand"); a bid made there survives a reload (so a look and a
 // reload is not a second go); a day already played opens on its result, with
 // every table's score in a row and an unscored replay; and a hand played to
 // its end is scored against the field, which the other-table worker plays.
@@ -12,7 +12,7 @@ const todayKey = () => {
 };
 const progress = (page: Page) => page.evaluate(() => window.localStorage.getItem('trystero:daily-spades:progress'));
 
-test('the picker opens today\'s Spades hand, and a bid made there survives a reload', async ({ page }) => {
+test('the Spades page opens today\'s Spades hand, and a bid made there survives a reload', async ({ page }) => {
   await page.addInitScript(() => {
     if (!window.sessionStorage.getItem('cleared')) {
       window.localStorage.clear();
@@ -20,6 +20,7 @@ test('the picker opens today\'s Spades hand, and a bid made there survives a rel
     }
   });
   await page.goto('/');
+  await page.getByRole('dialog').getByRole('button', { name: /^Spades/ }).click();
   await page.getByRole('link', { name: /Today's Spades hand/ }).click();
   await expect(page).toHaveURL(/\?daily=spades$/);
   await expect(page.getByText(/Daily Spades #\d+/)).toBeVisible();

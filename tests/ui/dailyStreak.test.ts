@@ -2,15 +2,14 @@
 // (src/wire/dayKeys.ts): days in a row from the stored results, a rest day
 // banked per 7 days played (up to 2) that covers a missed day, today never
 // counting against you, the seven-day strip (dailyWeek.ts), Monday week starts, day steps
-// across DST, the home tile's line, and the share line's streak.
+// across DST, and the share line's streak (the home screen's band: today.test.ts).
 
 import { describe, expect, it } from 'vitest';
-import { computeStreak, DAILY_RESULTS_KEY, playedDays, streakText } from '../../src/ui/data/dailyStreak.js';
+import { computeStreak, playedDays, streakText } from '../../src/ui/data/dailyStreak.js';
 import { weekMarks } from '../../src/ui/data/dailyWeek.js';
 
 const week = (played: Record<string, number>, today: string) => weekMarks(played, today, computeStreak(played, today));
 import { addDays, weekStart } from '../../src/wire/dayKeys.js';
-import { dailyTileText } from '../../src/ui/components/WelcomeModal/PickerStage.js';
 import { shareLine, type DailyResult } from '../../src/ui/data/dailyBoard.js';
 
 /** `n` consecutive played days ending on `last`, each worth `imps`. */
@@ -98,27 +97,7 @@ describe('stored results', () => {
   });
 });
 
-describe('the home tile and the share line', () => {
-  it('says nothing until the first play, then shows the streak without nagging', () => {
-    const store = new Map<string, string>();
-    const fake = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-    const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
-    Object.defineProperty(globalThis, 'window', { value: { localStorage: fake }, configurable: true });
-    try {
-      const now = new Date(2026, 11, 20, 12);
-      expect(dailyTileText(now)).toBe('');
-      store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-18': { imps: 1 }, '2026-12-19': { imps: -3 } }));
-      expect(dailyTileText(now)).toBe("🔥 2 days in a row, today's deal is waiting");
-      store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-19': { imps: 1 }, '2026-12-20': { imps: 1 } }));
-      expect(dailyTileText(now)).toBe('🔥 2 days in a row');
-      store.set(DAILY_RESULTS_KEY, JSON.stringify({ '2026-12-01': { imps: 1 } }));
-      expect(dailyTileText(now)).not.toMatch(/miss|lost|broke/i);
-    } finally {
-      if (original) Object.defineProperty(globalThis, 'window', original);
-      else delete (globalThis as { window?: unknown }).window;
-    }
-  });
-
+describe('the share line', () => {
   it('adds a streak of two or more to the share line', () => {
     const r: DailyResult = {
       key: '2026-12-20', number: 16, contract: '4♠ by S', result: '=', nsScore: 420, parNs: 420, parContracts: ['4S-NS'], imps: 0,

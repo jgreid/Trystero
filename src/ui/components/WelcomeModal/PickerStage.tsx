@@ -1,8 +1,8 @@
 // The home screen (3.1 redesign step 5), the first stage of the welcome modal:
-// Continue the match in progress, Today's board, play the bots or friends,
+// Continue the match in progress, today's puzzles, play the bots or friends,
 // and the game library with filters (players, partners, bidding, length).
 
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { COMING_NEXT, type GameId } from '../../data/gameCatalog.js';
 import { markNewsSeen, unseenNews } from '../../data/whatsNew.js';
 import { Brand } from './Brand.js';
@@ -10,30 +10,11 @@ import { GameLibrary } from './GameLibrary.js';
 import { Modal } from './Modal.js';
 import { TESTING_GUIDE_URL, reportTarget } from '../../data/reportProblem.js';
 import { BUILT_IN_REPORT_TO } from '../../data/buildConfig.js';
-import { computeStreak, dailyKey, playedDays, streakText } from '../../data/dailyStreak.js';
 
 // The tester guide lives in the repository, so it is linked only from a build
 // that reports to GitHub (a deployment for friends of a private repository
 // sets VITE_REPORT_TO and would otherwise link a 404).
 const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
-
-/**
- * What the daily board's button adds once you have played one: your streak, or
- * that today's deal is waiting. An invitation, not a warning: nothing here
- * counts days missed. Empty until then (the board explains itself when opened).
- */
-export function dailyTileText(now: Date = new Date()): string {
-  let storage: Storage | null = null;
-  try {
-    storage = window.localStorage ?? null;
-  } catch {
-    /* blocked: nothing to add */
-  }
-  const s = computeStreak(playedDays(storage), dailyKey(now));
-  if (s.total === 0) return '';
-  if (s.playedToday) return streakText(s) || 'Played today';
-  return s.current > 0 ? `${streakText(s)}, today's deal is waiting` : "Today's deal is waiting";
-}
 
 const localStore = (): Storage | null => {
   try {
@@ -43,16 +24,9 @@ const localStore = (): Storage | null => {
   }
 };
 
-const DAILY_CLASS = 't-daily t-hover-tile flex min-h-11 items-center justify-center whitespace-nowrap rounded-md text-sm font-semibold';
-const DAILY_STYLE = { minWidth: 0, paddingInline: '0.4rem', border: '1px solid var(--t-gold)', color: 'var(--t-gold-bright)', fontFamily: 'Outfit, sans-serif', textDecoration: 'none' } as const;
-
-/** The daily pages: the address, the button's word, and the link's whole name. */
-const DAILIES = [
-  ['?daily', 'Bridge', "Today's Bridge board"],
-  ['?daily=hearts', 'Hearts', "Today's Hearts hand"],
-  ['?daily=spades', 'Spades', "Today's Spades hand"],
-  ['?daily=horn', 'Muted Horn', "Today's Muted Horn lot"],
-] as const;
+// Today's puzzles (TodayBand.tsx): a chunk of its own with its styles, because the main chunk and the main
+// stylesheet are both at their budgets. Its row keeps its height while the chunk arrives, so nothing moves.
+const TodayBand = lazy(() => import('./TodayBand.js'));
 
 export function PickerStage({
   onSelect,
@@ -118,25 +92,10 @@ export function PickerStage({
         )}
         </div>
         {!friends && (
-          <div className="t-home-acts" style={{ alignItems: 'center' }}>
-          {/* Today's deals: one word and a short button each, so four fit where two stood. The streak is the Bridge board's (its own result card has the rest). */}
-          <span className="text-sm font-semibold" style={{ flex: 'none', color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }} aria-hidden="true">
-            Today
-          </span>
-          {DAILIES.map(([href, name, label]) => {
-            const tile = href === '?daily' ? dailyTileText() : '';
-            return (
-              <a key={href} href={href} className={DAILY_CLASS} style={DAILY_STYLE} aria-label={tile === '' ? label : `${label} · ${tile}`} title={tile === '' ? label : `${label} · ${tile}`}>
-                {name === 'Muted Horn' ? (
-                  <>
-                    <span className="t-who-x">Muted&nbsp;</span>Horn
-                  </>
-                ) : (
-                  name
-                )}
-              </a>
-            );
-          })}
+          <div className="t-home-acts" style={{ width: '100%', minHeight: '4rem' }}>
+            <Suspense fallback={null}>
+              <TodayBand />
+            </Suspense>
           </div>
         )}
       </div>

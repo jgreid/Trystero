@@ -39,6 +39,12 @@ const introHelpers: IntroHelpers = {
   ),
 };
 
+/**
+ * The games with a daily hand of their own (DailyHandApp), and its address. Their door is here, on the game's
+ * own page: the home screen's Today band is for the day's puzzles (data/today.ts).
+ */
+const DAILY_HAND: Partial<Record<GameId, string>> = { hearts: '?daily=hearts', spades: '?daily=spades' };
+
 export function IntroStage({
   gameId,
   isSameAsCurrent,
@@ -328,6 +334,16 @@ export function IntroStage({
                   {label as string}
                 </button>
               ),
+          )}
+          {DAILY_HAND[gameId] !== undefined && (
+            <a
+              href={DAILY_HAND[gameId]}
+              aria-label={`Today's ${c.def.name} hand`}
+              className="t-hover-outline flex min-h-11 items-center rounded-md border px-4 py-2 text-xs font-semibold uppercase tracking-widest transition-colors"
+              style={{ color: 'var(--t-gold-bright)', borderColor: 'var(--t-gold)', fontFamily: 'Outfit, sans-serif', letterSpacing: '0.08em', textDecoration: 'none' }}
+            >
+              Today&apos;s hand
+            </a>
           )}
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:flex-row">
