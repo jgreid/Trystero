@@ -26,6 +26,35 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   and the help page says so. Checked in a browser at 320 to 1920 px wide, each state: the home screen still
   fits wherever it did. Tests: `tests/ui/today.test.ts` (new), `e2e/dailyHand.spec.ts` (the Spades page's door),
   `e2e/daily.spec.ts` and `e2e/hornDaily.spec.ts` (the band's links, unchanged names).
+- **A friends' table plays house rules.** A house rule (Under the Rose's
+  "A made bid is worth 5" and "A right call pays double", Euchre's dealer's
+  partner, The Muted Horn's levels, any game's) only ever reached a table
+  against bots: a room's server made its match with none, so a group could
+  not try a rule together. Now the table a player creates plays that
+  player's house rules for the game (Settings → Game), and says so: the
+  friends box names them before the table is made, the waiting table names
+  them to everyone who opens the invite, and the score column names them
+  through the match (a line that is absent at a table playing the game as
+  shipped). Two places that said
+  nothing of a rule in play now do, at any table: the game's intro card,
+  whose words are the game as shipped ("for 10 and a point a trick"), adds
+  what each rule that is on changes, and the hand summary names the rules
+  its figures follow. `create-match` takes
+  `rules` (only the rules that differ from the game's own, an unknown id
+  dropped), the room's issued marker holds them, and the room URL carries
+  them, so "Play again" keeps them; a room's address cannot change the
+  rules of a room already issued. No wire version change (the match view
+  has carried `houseRules` since v7), but the Worker must be deployed with
+  the app: an older Worker ignores `rules` and deals the game as shipped
+  (its URL then names no rules, so no screen claims otherwise). Two size
+  budgets rise by 0.1 KB, both chunks having been at their limits before
+  this: the main chunk 74.9 to 75 and the hand summary 12.7 to 12.8. Tests:
+  `tests/houseRulesText.test.ts`, `tests/server/houseRulesTable.test.ts`
+  (a made bid scores 5 at a served table), the house-rules cases in
+  `tests/worker/matchRoom.test.ts`, `fetchHandler.test.ts` and
+  `routing.test.ts`, `tests/ui/lobby.test.ts`,
+  `tests/ui/houseRulesShown.test.tsx`, and a two-browser case in
+  `e2e/remote.spec.ts`.
 
 ## 5.2.1 — 2026-12-27
 

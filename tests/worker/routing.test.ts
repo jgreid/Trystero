@@ -5,7 +5,7 @@
 // rejects bad input before spawning a DO.
 
 import { describe, expect, it } from 'vitest';
-import { parseBotCount } from '../../worker/src/MatchRoom.js';
+import { parseBotCount, parseRules } from '../../worker/src/MatchRoom.js';
 // Import the REAL router pattern/parser so drift in the worker's routing is
 // caught here instead of silently diverging from a test-local copy.
 import { MATCH_PATH_RE, parseMatchPath } from '../../worker/src/app.js';
@@ -79,5 +79,20 @@ describe('worker: parseBotCount (bot-fill seat reservation)', () => {
     expect(parseBotCount('abc')).toBe(0);
     expect(parseBotCount('2.5')).toBe(0);
     expect(parseBotCount('NaN')).toBe(0);
+  });
+});
+
+describe('worker: parseRules (a room\'s house rules)', () => {
+  it('keeps the rules the game declares, in the game\'s order', () => {
+    expect(parseRules('underTheRose', 'madeBidFive')).toBe('madeBidFive');
+    expect(parseRules('underTheRose', 'madeBidFive,rightCallDouble')).toBe('rightCallDouble,madeBidFive');
+  });
+
+  it('is undefined for the game as shipped, an unknown rule or an unknown game', () => {
+    expect(parseRules('underTheRose', null)).toBeUndefined();
+    expect(parseRules('underTheRose', '')).toBeUndefined();
+    expect(parseRules('underTheRose', 'freeAces')).toBeUndefined();
+    expect(parseRules('whist', 'madeBidFive')).toBeUndefined();
+    expect(parseRules('nope', 'madeBidFive')).toBeUndefined();
   });
 });

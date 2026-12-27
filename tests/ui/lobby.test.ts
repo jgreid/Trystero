@@ -8,6 +8,7 @@ import {
   createMatchUrl,
   createRemoteMatch,
   normalizeLobbyBase,
+  rulesFromRoomUrl,
 } from '../../src/ui/data/lobby.js';
 
 describe('normalizeLobbyBase', () => {
@@ -47,6 +48,19 @@ describe('createMatchUrl', () => {
     expect(createMatchUrl('http://127.0.0.1:8787', 'ohHell', 3)).toBe(
       'http://127.0.0.1:8787/api/lobby/create-match?game=ohHell&bots=3',
     );
+  });
+
+  it('adds the table size and the house rules when the table has them', () => {
+    expect(createMatchUrl('http://h', 'underTheRose', 2, 5, 'rightCallDouble,madeBidFive')).toBe(
+      'http://h/api/lobby/create-match?game=underTheRose&bots=2&seats=5&rules=rightCallDouble%2CmadeBidFive',
+    );
+    expect(createMatchUrl('http://h', 'underTheRose', 2, undefined, '')).toBe('http://h/api/lobby/create-match?game=underTheRose&bots=2');
+  });
+
+  it('reads the rules back from the room URL, for "Play again" and the waiting table', () => {
+    expect(rulesFromRoomUrl('wss://w.example/match/underTheRose/abc/ws?bots=2&rules=rightCallDouble%2CmadeBidFive')).toBe('rightCallDouble,madeBidFive');
+    expect(rulesFromRoomUrl('wss://w.example/match/underTheRose/abc/ws?bots=2')).toBeUndefined();
+    expect(rulesFromRoomUrl('not a url')).toBeUndefined();
   });
 });
 

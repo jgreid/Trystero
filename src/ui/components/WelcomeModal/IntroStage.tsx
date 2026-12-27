@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 import type { GameDef } from '../../../core/types.js';
+import { changedHouseRules, houseRuleNames } from '../../../core/houseRulesText.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -176,6 +177,16 @@ export function IntroStage({
       >
         {copy.renderIntro(introHelpers)}
       </p>
+      {/* The words above are the game as shipped: a house rule that is on says what it changes (a game with levels names its level below). */}
+      {!def.levels && changedHouseRules(def, rules).length > 0 && (
+        <p className="mb-3 text-sm leading-snug" aria-label="House rules that are on" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+          {changedHouseRules(def, rules).map((rule) => (
+            <span key={rule.id} className="block">
+              <strong style={{ color: 'var(--t-gold-bright)' }}>House rule{rule.default ? ' off' : ''}: {rule.label}.</strong> {rule.description}
+            </span>
+          ))}
+        </p>
+      )}
       {/* The steps as a ruled list, two columns where the dialog is wide enough. On a phone they
           fold under one line, so the pitch and the way in share the first screen. */}
       <details open={stepsOpen} onToggle={(e) => setStepsOpen(e.currentTarget.open)} className="mb-3">
@@ -388,6 +399,7 @@ export function IntroStage({
         <PlayOnline
           gameName={c.def.name}
           otherSeats={playingSeats(def).length - 1}
+          rules={houseRuleNames(def, rules)}
           onCreate={onPlayOnline}
           {...(remoteName !== undefined ? { name: remoteName } : {})}
           {...(onChangeRemoteName ? { onChangeName: onChangeRemoteName } : {})}
