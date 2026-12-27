@@ -4,7 +4,8 @@
 // from its own, so an address typed by hand cannot invent a rule.
 
 import { describe, expect, it } from 'vitest';
-import { changedHouseRules, decodeHouseRules, encodeHouseRules, houseRuleNames, resolveHouseRules } from '../src/core/engine.js';
+import { resolveHouseRules } from '../src/core/engine.js';
+import { changedHouseRules, decodeHouseRules, encodeHouseRules, houseRuleNames } from '../src/core/houseRulesText.js';
 import { ALL_GAMES, mutedHorn, underTheRose, whist } from '../src/games/index.js';
 import { ROSE_MADE_FIVE, ROSE_RIGHT_DOUBLE } from '../src/modules/underTheRose.js';
 import type { GameDef } from '../src/core/types.js';
@@ -51,11 +52,10 @@ describe('house rules in a room address', () => {
     expect(decodeHouseRules(whist, ROSE_MADE_FIVE)).toBeUndefined();
   });
 
-  it('names the rules a table changed, and a game with levels by its level', () => {
+  it('names the rules a table changed', () => {
     expect(houseRuleNames(underTheRose, {})).toEqual([]);
     expect(changedHouseRules(underTheRose, { [ROSE_MADE_FIVE]: true }).map((r) => r.id)).toEqual([ROSE_MADE_FIVE]);
     expect(houseRuleNames(underTheRose, { [ROSE_MADE_FIVE]: true })).toEqual(['A made bid is worth 5']);
-    const level = mutedHorn.levels!.find((l) => encodeHouseRules(mutedHorn, l.rules) !== '')!;
-    expect(houseRuleNames(mutedHorn, level.rules)).toEqual([`${level.name} level`]);
+    expect(houseRuleNames(mutedHorn, { hard: true })).toEqual(['Expert: two postcards for the table']);
   });
 });

@@ -27,7 +27,6 @@ import { BlackMariaBreakdown, BlackMariaMoonNote } from './HandSummaryModal/Blac
 import { NameColumn, ScoreColumns, Sheet } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
-import { houseRuleNames } from '../../core/engine.js';
 import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
@@ -275,9 +274,9 @@ export function HandSummaryModal({
               <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
             )}
             {/* The figures above follow the table's rules: a table that plays other than the game's own says which. */}
-            {houseRuleNames(def, match.houseRules).length > 0 && (
+            {def.houseRules?.some((r) => match.houseRules?.[r.id] === !r.default) && (
               <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
-                House rules: {houseRuleNames(def, match.houseRules).join(' · ')}
+                House rules: {def.houseRules.filter((r) => match.houseRules?.[r.id] === !r.default).map((r) => r.label).join(' · ')}
               </p>
             )}
           </div>

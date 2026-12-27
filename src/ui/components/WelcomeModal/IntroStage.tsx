@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 import type { GameDef } from '../../../core/types.js';
-import { changedHouseRules, houseRuleNames } from '../../../core/engine.js';
+import { changedHouseRules, houseRuleNames } from '../../../core/houseRulesText.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (

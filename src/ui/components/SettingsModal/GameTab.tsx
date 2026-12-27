@@ -122,7 +122,7 @@ export function GameTab({
             <Toggle
               key={rule.id}
               label={rule.label}
-              hint={`${rule.description} ${rule.default ? 'On by default.' : 'Off by default.'} Starts with the next new match, and at a friends’ table you create.`}
+              hint={`${rule.description} ${rule.default ? 'On by default.' : 'Off by default.'} Starts with the next new match.`}
               value={houseRules?.[rule.id] ?? rule.default}
               onChange={(on) => onChangeHouseRule(rule.id, on)}
             />

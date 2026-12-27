@@ -63,7 +63,8 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { decodeHouseRules, finalizeHand, houseRuleNames } from '../core/engine.js';
+import { finalizeHand } from '../core/engine.js';
+import { decodeHouseRules, houseRuleNames } from '../core/houseRulesText.js';
 import {
   GAME_CATALOG,
   type GameId,
@@ -893,7 +894,14 @@ function RemoteBoard({
             className="space-y-3"
             {...(agreements ? { agreements } : {})}
             aids={showsAids(tableHelp.density)}
-          />
+          >
+            {/* A table that plays other than the game's own rules says which, to every seat (from the match the server holds). */}
+            {houseRuleNames(def, match.houseRules).length > 0 && (
+              <div className="px-3 text-sm" aria-label="House rules at this table" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+                House rules: <span style={{ color: 'var(--t-text)' }}>{houseRuleNames(def, match.houseRules).join(' · ')}</span>
+              </div>
+            )}
+          </Sidebar>
         }
       />
     </>

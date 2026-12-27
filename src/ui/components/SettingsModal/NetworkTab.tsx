@@ -5,9 +5,8 @@ import { useState } from 'react';
 import type { GameId } from '../../data/gameCatalog.js';
 import { GAME_CATALOG } from '../../data/gameCatalog.js';
 import { playingSeats } from '../../../core/types.js';
-import { encodeHouseRules } from '../../../core/engine.js';
 import { buildInviteLink } from '../../data/inviteLink.js';
-import { createRemoteMatch } from '../../data/lobby.js';
+import { createRemoteMatch, encodeHouseRules } from '../../data/lobby.js';
 import { BUILT_IN_LOBBY_URL, effectiveLobbyUrl } from '../../data/buildConfig.js';
 import { isLocalOnlyOrigin } from '../../data/share.js';
 import { CopyButton } from '../CopyButton.js';
@@ -32,7 +31,7 @@ const pickerButtonStyle = (active: boolean): React.CSSProperties => ({
 export function NetworkTab({
   mode,
   gameId,
-  houseRules,
+  rules,
   remoteUrl,
   lobbyUrl,
   remoteRole,
@@ -49,7 +48,7 @@ export function NetworkTab({
   readonly mode: MatchMode;
   readonly gameId: GameId;
   /** This player's house rules for the game (Settings → Game): a table created here plays them. */
-  readonly houseRules?: Readonly<Record<string, boolean>>;
+  readonly rules?: Readonly<Record<string, boolean>> | undefined;
   readonly remoteUrl: string;
   readonly lobbyUrl: string;
   readonly remoteRole: RemoteRole;
@@ -92,7 +91,7 @@ export function NetworkTab({
     setInvite(null);
     setWatchLink(null);
     try {
-      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCount, fetch, undefined, encodeHouseRules(GAME_CATALOG[gameId].def, houseRules));
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCount, fetch, undefined, encodeHouseRules(GAME_CATALOG[gameId].def, rules));
       // Point remote mode at the fresh room, but DON'T flip the mode here —
       // flipping unmounts this modal (App swaps to RemoteApp) and would
       // vanish the invite link before it can be copied. Creating a match

@@ -74,7 +74,7 @@ import {
 import { mulberry32 } from '../../src/modules/prng.js';
 import { gameById } from '../../src/games/index.js';
 import { atSeats, seatChoices } from '../../src/core/types.js';
-import { decodeHouseRules, encodeHouseRules } from '../../src/core/engine.js';
+import { decodeHouseRules, encodeHouseRules } from '../../src/core/houseRulesText.js';
 import type { SeatCount } from '../../src/core/types.js';
 import type { GameDef } from '../../src/core/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';

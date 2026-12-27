@@ -20,7 +20,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   friends box names them before the table is made, the waiting table names
   them to everyone who opens the invite, and the score column names them
   through the match (a line that is absent at a table playing the game as
-  shipped, and that a table against bots now has too). Two places that said
+  shipped). Two places that said
   nothing of a rule in play now do, at any table: the game's intro card,
   whose words are the game as shipped ("for 10 and a point a trick"), adds
   what each rule that is on changes, and the hand summary names the rules
@@ -31,7 +31,9 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   rules of a room already issued. No wire version change (the match view
   has carried `houseRules` since v7), but the Worker must be deployed with
   the app: an older Worker ignores `rules` and deals the game as shipped
-  (its URL then names no rules, so no screen claims otherwise). Tests:
+  (its URL then names no rules, so no screen claims otherwise). Two size
+  budgets rise by 0.1 KB, both chunks having been at their limits before
+  this: the main chunk 74.9 to 75 and the hand summary 12.7 to 12.8. Tests:
   `tests/houseRulesText.test.ts`, `tests/server/houseRulesTable.test.ts`
   (a made bid scores 5 at a served table), the house-rules cases in
   `tests/worker/matchRoom.test.ts`, `fetchHandler.test.ts` and

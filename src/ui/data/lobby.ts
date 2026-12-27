@@ -144,3 +144,6 @@ export function rulesFromRoomUrl(roomUrl: string): string | undefined {
     return undefined;
   }
 }
+
+// The text `rules` takes, for a caller that loads this module only when a table is made.
+export { encodeHouseRules } from '../../core/houseRulesText.js';

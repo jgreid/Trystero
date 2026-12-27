@@ -46,7 +46,7 @@ import {
 } from '../src/server/index.js';
 import { gameById } from '../src/games/index.js';
 import { atSeats, playingSeats, type GameDef } from '../src/core/types.js';
-import { decodeHouseRules } from '../src/core/engine.js';
+import { decodeHouseRules } from '../src/core/houseRulesText.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../src/wire/serialize.js';
 
