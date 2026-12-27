@@ -1,6 +1,5 @@
 // The home screen's "Today" band: the day's puzzles as one set.
 
-import { dailyKey } from '../../data/dailyStreak.js';
 import { todaysPuzzles } from '../../data/today.js';
 import '../../styles/today.css';
 
@@ -10,14 +9,14 @@ import '../../styles/today.css';
  * The fill is the count of what is left, so no number repeats it. An
  * invitation, not a warning: nothing here counts days missed.
  */
-export default function TodayBand() {
+export default function TodayBand({ today }: { /** The day, as `dailyKey` writes it. */ readonly today: string }) {
   let storage: Storage | null = null;
   try {
     storage = window.localStorage ?? null;
   } catch {
     /* blocked: nothing played, as far as this page can tell */
   }
-  const { puzzles, streak } = todaysPuzzles(storage, dailyKey(new Date()));
+  const { puzzles, streak } = todaysPuzzles(storage, today);
   return (
     <div className="t-today" role="group" aria-label="Today's puzzles">
       <div>

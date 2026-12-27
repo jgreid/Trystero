@@ -20,7 +20,7 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   `src/ui/data/today.ts`, read from the results the daily pages already keep; each page's own streak is
   unchanged). No count of puzzles played: the fills say it. The band is a chunk and a stylesheet of its own
   (`TodayBand.tsx`, `styles/today.css`), since the main chunk and the main stylesheet are at their budgets;
-  its row keeps its height while it arrives (the main chunk is 0.8 KB lighter for it).
+  its row keeps its height while it arrives (the main chunk is 0.2 KB lighter for it).
   The daily hands of Hearts and Spades keep their pages, their fields and their friends' boards; their door
   moved from the home screen to each game's own opening page ("Today's hand", `DAILY_HAND` in `IntroStage`),
   and the help page says so. Checked in a browser at 320 to 1920 px wide, each state: the home screen still

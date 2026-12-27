@@ -10,6 +10,7 @@ import { GameLibrary } from './GameLibrary.js';
 import { Modal } from './Modal.js';
 import { TESTING_GUIDE_URL, reportTarget } from '../../data/reportProblem.js';
 import { BUILT_IN_REPORT_TO } from '../../data/buildConfig.js';
+import { dailyKey } from '../../data/dailyStreak.js';
 
 // The tester guide lives in the repository, so it is linked only from a build
 // that reports to GitHub (a deployment for friends of a private repository
@@ -94,7 +95,7 @@ export function PickerStage({
         {!friends && (
           <div className="t-home-acts" style={{ width: '100%', minHeight: '4rem' }}>
             <Suspense fallback={null}>
-              <TodayBand />
+              <TodayBand today={dailyKey(new Date())} />
             </Suspense>
           </div>
         )}
