@@ -130,7 +130,10 @@ describe('what the Coach may speak of', () => {
 
   it('adds the match up for the Coach, from the hand lines', () => {
     expect(matchSummary('hearts', ['Hand 1. You: took the queen of spades, +19. A: 0. You took 2 tricks with points while holding a lower card that ducks.', 'Hand 2. You: +3. A: took the queen of spades, +16. You ducked a point trick you could have won.']))
-      .toBe('Over the match: you took the queen of spades in 1 of 2 hands, took 2 point tricks you could have ducked, and ducked 1 you could have won.');
+      .toBe('Over the match: the queen of spades cost you points in 1 of 2 hands, you took 2 point tricks you could have ducked, and ducked 1 you could have won.');
+    // The count is of hands where the queen cost points: a moon shot took her at no cost, and is told apart.
+    expect(matchSummary('hearts', ['Hand 1. You: shot the moon, 0. A: +26.', 'Hand 2. You: +3. A: took the queen of spades, +16.']))
+      .toBe('Over the match: the queen of spades cost you points in 0 of 2 hands, you took 0 point tricks you could have ducked, and ducked 0 you could have won. You shot the moon in 1, taking the queen at no cost.');
     expect(matchSummary('spades', ['Hand 1. You: bid 3, took 5, +32. A: bid 4, took 4.', 'Hand 2. You: bid 4, took 3, -40.', 'Hand 3. You: bid nil, took 0, +100.']))
       .toBe('Over the match: you made your own bid in 2 of 3 hands and missed it in 1; in 1 you took two or more tricks over it.');
     expect(matchSummary('spades', ['Hand 1. You: +4.'])).toBeNull();
