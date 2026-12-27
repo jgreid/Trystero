@@ -17,6 +17,13 @@ reload during its briefing, and the Muted Horn's table is tidied. Still wire v20
 (a move that shows its player something is final), so the Worker deploys with the app (the `v5.2.1` tag
 does both). No Durable Object migration.
 
+- **The match line a regular is given says how often the queen of spades cost the player points.** It said
+  "you took the queen of spades in N of M hands", and a hand where the player shot the moon (written "shot the
+  moon" on its hand line) was not in N, so a regular could say the player kept clear of the queen when they had
+  taken her to shoot. Jeff: "maybe 'never got points from taking the queen'". The line now reads "the queen of
+  spades cost you points in N of M hands" and names a moon apart, as the queen taken at no cost (`matchSummary`
+  in `src/ui/data/regularsTalk.ts`). Found while checking that a real greeting's claim came from counted facts
+  (it did). No prompt changed. Test: `tests/ui/regularsTalk.test.ts`.
 - **The Muted Horn's table says each thing once, and the trick has its
   room back.** On a laptop the player's seat carried their own orders and
   the whole table's, a sentence each, which took the trick's row: the led

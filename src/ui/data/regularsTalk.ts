@@ -277,14 +277,18 @@ export function matchSummary(gameId: string, hands: readonly string[]): string |
   const count = (m: RegExpMatchArray | null) => (m === null ? 0 : m[1] === undefined ? 1 : Number(m[1]));
   if (gameId === 'hearts') {
     let queens = 0;
+    let moons = 0;
     let avoidable = 0;
     let ducked = 0;
     for (const h of hands) {
+      // Jeff, 2026-12-27: the fact is "never got points from taking the queen". A moon is written "shot the
+      // moon" on the hand line: the queen was taken there, on purpose and at no cost, so it is told apart.
+      if (h.includes('You: shot the moon')) moons++;
       if (h.includes('You: took the queen of spades')) queens++;
       avoidable += count(h.match(/You took (?:a trick|(\d+) tricks) with points/));
       ducked += count(h.match(/You ducked (?:a point trick|(\d+) point tricks)/));
     }
-    return plainLine(`Over the match: you took the queen of spades in ${queens} of ${hands.length} hands, took ${avoidable} point trick${avoidable === 1 ? '' : 's'} you could have ducked, and ducked ${ducked} you could have won.`, MAX_HAND_LINE_LENGTH);
+    return plainLine(`Over the match: the queen of spades cost you points in ${queens} of ${hands.length} hands, you took ${avoidable} point trick${avoidable === 1 ? '' : 's'} you could have ducked, and ducked ${ducked} you could have won.${moons > 0 ? ` You shot the moon in ${moons}, taking the queen at no cost.` : ''}`, MAX_HAND_LINE_LENGTH);
   }
   if (gameId === 'spades') {
     let bids = 0;
