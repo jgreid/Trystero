@@ -184,6 +184,14 @@ A note to send with the link:
 > you would change. Tell me whether catching a bluff felt good, and whether
 > you ever felt like bluffing.
 
+**Trying a test rule together.** A rule on trial is a house rule: turn it on
+in Settings → Game (Under the Rose: "A made bid is worth 5", "A right call
+pays double") and then create the table with "Play with friends". The table
+plays the rules of whoever created it; the friends box names them before the
+table is made, and everyone sees "House rules: …" while the table waits and
+beside the scores during play. Answers to the beta questions are tagged with
+the rules that were on.
+
 ## How to report
 
 1. **Settings → Rules → report a problem** opens a new GitHub issue (sign in

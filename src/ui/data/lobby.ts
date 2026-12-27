@@ -42,8 +42,8 @@ export function normalizeLobbyBase(input: string): string | null {
 }
 
 /** The create-match endpoint URL for a normalized base. */
-export function createMatchUrl(base: string, gameId: string, bots: number, seats?: number): string {
-  return `${base}/api/lobby/create-match?game=${encodeURIComponent(gameId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}`;
+export function createMatchUrl(base: string, gameId: string, bots: number, seats?: number, rules?: string): string {
+  return `${base}/api/lobby/create-match?game=${encodeURIComponent(gameId)}&bots=${bots}${seats !== undefined ? `&seats=${seats}` : ''}${rules !== undefined && rules !== '' ? `&rules=${encodeURIComponent(rules)}` : ''}`;
 }
 
 /**
@@ -57,12 +57,14 @@ export async function createRemoteMatch(
   fetchImpl: typeof fetch = fetch,
   /** The table size, for a game played at more than one (absent: the game's own). */
   seats?: number,
+  /** The table's house rules where they are not the game's own (`encodeHouseRules`); absent or empty: the game as shipped. */
+  rules?: string,
 ): Promise<CreatedMatch> {
   const base = normalizeLobbyBase(lobbyBase);
   if (base === null) {
     throw new Error(`invalid lobby server address: "${lobbyBase}"`);
   }
-  const res = await fetchImpl(createMatchUrl(base, gameId, bots, seats));
+  const res = await fetchImpl(createMatchUrl(base, gameId, bots, seats, rules));
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`create-match failed (${res.status}): ${body || res.statusText}`);
@@ -123,6 +125,21 @@ export function seatsFromRoomUrl(roomUrl: string): number | undefined {
     const raw = new URL(roomUrl.trim()).searchParams.get('seats');
     const n = Number(raw);
     return raw !== null && Number.isInteger(n) && n >= 3 && n <= 6 ? n : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The house rules a room was created with (the `rules` param create-match
+ * echoes into the URL), as `encodeHouseRules` writes them; undefined for the
+ * game as shipped. What the table is waiting to play: once a hand is dealt
+ * the match view says what the server holds.
+ */
+export function rulesFromRoomUrl(roomUrl: string): string | undefined {
+  try {
+    const raw = new URL(roomUrl.trim()).searchParams.get('rules');
+    return raw !== null && raw !== '' ? raw : undefined;
   } catch {
     return undefined;
   }

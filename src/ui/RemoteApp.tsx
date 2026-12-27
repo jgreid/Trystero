@@ -63,7 +63,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { finalizeHand } from '../core/engine.js';
+import { decodeHouseRules, finalizeHand, houseRuleNames } from '../core/engine.js';
 import {
   GAME_CATALOG,
   type GameId,
@@ -88,7 +88,7 @@ import { ReportButton } from './components/ReportButton.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 import { PHONE_MEDIA_QUERY, useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
-import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom, seatsFromRoomUrl } from './data/lobby.js';
+import { botCountFromRoomUrl, createRemoteMatch, lobbyBaseForRoom, rulesFromRoomUrl, seatsFromRoomUrl } from './data/lobby.js';
 import { botNamesFor } from './data/names.js';
 import { SeatChooser } from './components/SeatChooser.js';
 import { remoteActionState, remoteSeatNames, remoteSeatStrategies } from './data/remoteView.js';
@@ -939,6 +939,8 @@ function WaitingPanel({
   // the chairs in play.
   const tableDef = atSeats(GAME_CATALOG[gameId].def, seatsFromRoomUrl(remoteUrl));
   const inPlay = new Set<number>(playingSeats(tableDef));
+  // The house rules the room was made with: what every seat is about to play.
+  const rules = houseRuleNames(tableDef, decodeHouseRules(tableDef, rulesFromRoomUrl(remoteUrl)));
   const empty = presence === null ? null : presence.filter((p, i) => inPlay.has(i) && p === 'empty').length;
   const headline = !connected
     ? 'Connecting to the server…'
@@ -977,6 +979,11 @@ function WaitingPanel({
       <p className="font-serif text-2xl italic" style={{ color: 'var(--t-gold-bright)' }}>
         {headline}
       </p>
+      {rules.length > 0 && (
+        <p className="mt-2 text-base font-semibold" aria-label="House rules at this table" style={{ color: 'var(--t-text)', fontFamily: 'Outfit, sans-serif' }}>
+          House rules: {rules.join(' · ')}
+        </p>
+      )}
       {remoteUrl === '' ? (
         <p className="mt-3 max-w-prose" style={{ color: 'var(--t-text-muted)' }}>
           No room URL set. Open Settings → Network to create a match (with bot
@@ -1346,7 +1353,7 @@ function PlayAgain({
     setBusy(true);
     setError(null);
     try {
-      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCountFromRoomUrl(remoteUrl), fetch, seatsFromRoomUrl(remoteUrl));
+      const { wsUrl } = await createRemoteMatch(lobby, gameId, botCountFromRoomUrl(remoteUrl), fetch, seatsFromRoomUrl(remoteUrl), rulesFromRoomUrl(remoteUrl));
       onChangeRoom(wsUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

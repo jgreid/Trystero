@@ -212,7 +212,7 @@ function newRoom(storage: FakeStorage, env: { DEV_MODE?: string } = {}, state = 
 }
 
 /** create-match's `POST /issue` for ROOM with `bots` — what every real room gets first (D3). */
-async function issue(room: MatchRoom, bots = '3', match = ROOM): Promise<void> {
+async function issue(room: MatchRoom, bots = '3', match: { readonly gameId: string; readonly matchId: string } = ROOM): Promise<void> {
   const req = {
     url: `https://do/issue?gameId=${match.gameId}&matchId=${match.matchId}&bots=${bots}`,
     method: 'POST',
@@ -1321,5 +1321,58 @@ describe('MatchRoom: socket hygiene (F2)', () => {
     await flush();
     expect(sock.received().filter((m) => m.kind === 'pong')).toHaveLength(2);
     expect(sock.closed).toBeNull();
+  });
+});
+
+describe('MatchRoom: a room plays the house rules it was issued with', () => {
+  const ROSE = { gameId: 'underTheRose', matchId: 'r1' } as const;
+  const issueWith = async (room: MatchRoom, rules: string): Promise<void> => {
+    const req = { url: `https://do/issue?gameId=${ROSE.gameId}&matchId=${ROSE.matchId}&bots=3&rules=${encodeURIComponent(rules)}`, method: 'POST', headers: new Headers() } as unknown as Request;
+    expect(((await room.fetch(req)) as unknown as FakeResponse).status).toBe(204);
+  };
+  const join = async (room: MatchRoom, playerId: string, extra: Record<string, string> = {}): Promise<FakeSocket> => {
+    const res = (await room.fetch(upgradeRequest({ ...ROSE, playerId, bots: '3', ...extra }))) as unknown as FakeResponse;
+    expect(res.status).toBe(101);
+    const sock = lastPair!.server;
+    sock.deliver({ kind: 'join', wireVersion: WIRE_VERSION, playerId });
+    await flush();
+    return sock;
+  };
+  const rulesSeen = (sock: FakeSocket) => {
+    const msgs = sock.received().filter((m) => m.kind === 'state' || m.kind === 'welcome');
+    return msgs[msgs.length - 1]!.match.houseRules;
+  };
+
+  it('every seat is told the rules, a rule the game does not have is dropped, and a restart keeps them', async () => {
+    const storage = new FakeStorage();
+    const room1 = newRoom(storage);
+    await issueWith(room1, 'madeBidFive,freeAces');
+    expect((await storage.get<{ rules?: string }>(ISSUED_STORAGE_KEY))!.rules).toBe('madeBidFive');
+    const sock1 = await join(room1, 'human');
+    expect(rulesSeen(sock1)).toEqual({ madeBidFive: true, rightCallDouble: false });
+    const rec = (await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!;
+    expect(rec.rules).toBe('madeBidFive');
+    expect(rec.snapshot.match.houseRules).toEqual({ madeBidFive: true, rightCallDouble: false });
+
+    const room2 = newRoom(storage);
+    const sock2 = await join(room2, 'human');
+    expect(rulesSeen(sock2)).toEqual({ madeBidFive: true, rightCallDouble: false });
+  });
+
+  it('the address of an issued room cannot change its rules', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await issueWith(room, 'madeBidFive');
+    const sock = await join(room, 'human', { rules: 'rightCallDouble' });
+    expect(rulesSeen(sock)).toEqual({ madeBidFive: true, rightCallDouble: false });
+  });
+
+  it('a room issued with no rules plays the game as shipped', async () => {
+    const storage = new FakeStorage();
+    const room = newRoom(storage);
+    await issue(room, '3', ROSE);
+    const sock = await join(room, 'human');
+    expect(rulesSeen(sock)).toEqual({ madeBidFive: false, rightCallDouble: false });
+    expect((await storage.get<PersistedRoom>(ROOM_STORAGE_KEY))!.rules).toBeUndefined();
   });
 });

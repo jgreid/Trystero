@@ -116,7 +116,7 @@ import type {
 } from '../core/types.js';
 import { atSeats, chairCount, challengeOpen, playingSeats, recommendedBot, usesBiddingSystems } from '../core/types.js';
 import { tableStyles } from '../bots/tableStyles.js';
-import { finalizeHand } from '../core/engine.js';
+import { encodeHouseRules, finalizeHand } from '../core/engine.js';
 import { setPack } from './data/cardLabels.js';
 
 // App owns settings and routes between modes. Each branch is a distinct
@@ -1111,6 +1111,8 @@ function LocalApp({ settingsResult, onDismissInvalidInvite }: LocalAppProps) {
                     Math.max(0, playingSeats(tableDef).length - 1 - friends),
                     fetch,
                     seats,
+                    // The table plays this player's house rules for the game (Settings → Game), and says so to every seat.
+                    encodeHouseRules(tableDef, settings.houseRules?.[id]),
                   );
                   setSettings({ ...withGameSwitch(settings, id), mode: 'remote', remoteUrl: wsUrl, remoteRole: 'seated' });
                 },

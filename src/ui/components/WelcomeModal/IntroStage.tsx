@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PlayOnline, type FriendCount } from './PlayOnline.js';
 import { atSeats, playingSeats, seatChoices } from '../../../core/types.js';
 import type { GameDef } from '../../../core/types.js';
+import { houseRuleNames } from '../../../core/engine.js';
 
 const introHelpers: IntroHelpers = {
   name: (text) => (
@@ -372,6 +373,7 @@ export function IntroStage({
         <PlayOnline
           gameName={c.def.name}
           otherSeats={playingSeats(def).length - 1}
+          rules={houseRuleNames(def, rules)}
           onCreate={onPlayOnline}
           {...(remoteName !== undefined ? { name: remoteName } : {})}
           {...(onChangeRemoteName ? { onChangeName: onChangeRemoteName } : {})}

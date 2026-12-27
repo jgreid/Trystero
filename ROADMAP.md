@@ -23,8 +23,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   by the real game (`lab/under-the-rose.md`, last section) say a right call
   that wins two stakes would double the bluffs caught, at the price of calls
   deciding half the hands: it is a house rule, off by default, for players to
-  judge. A friends' table cannot turn a house rule on (the server deals the
-  default rules), so only a table against bots can try it. Not built: "how you were read" after a hand (the
+  judge. Not built: "how you were read" after a hand (the
   table's belief about your bid, trick by trick) and a daily hand. On a phone the
   guided hand's first bid stands where the other seats' cards were (the coach
   counts them for you), and the open call picker covers the side seats'
@@ -34,8 +33,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   in the room). The dead letter (three players) is shown at the briefing and
   in the score column, not on the felt. The guided hand is lot 1, which is
   often one trick. The intro's "From?" lists the circuits; what each
-  lot took (attempts) and a lot-by-lot map are kept nowhere. A friends' table plays the Standard level whatever
-  the intro says (remote rooms play the default house rules). On a phone the
+  lot took (attempts) and a lot-by-lot map are kept nowhere. On a phone the
   intro's Begin is a scroll down (about 170 px on a 393×660 screen). A lot that has failed three deals is dealt with more
   postcards; a bot sends its second only in the first trick, by the same
   list as its first (a postcard chosen later, from what the play has shown,

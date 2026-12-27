@@ -840,10 +840,10 @@ Routing:
 
 ```
 GET  /healthz                                       → 200 { ok, version, sha, ts }
-GET  /api/lobby/create-match?game=:gameId&bots=:n[&seats=:m]
-                                                    → { matchId, url, game, bots[, seats] }
+GET  /api/lobby/create-match?game=:gameId&bots=:n[&seats=:m][&rules=:r]
+                                                    → { matchId, url, game, bots[, seats][, rules] }
                                                        (issues the room: POST /issue to its DO)
-GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&seats=:m][&role=spectator]
+GET  /match/:gameId/:matchId/ws?playerId=[&bots=:n][&seats=:m][&rules=:r][&role=spectator]
                                                     → 101 WebSocket upgrade
                                                        (403 foreign origin or a fill bot's id, 400 missing or
                                                        over-long playerId, 404 unknown game or unissued room,
@@ -870,7 +870,14 @@ it returns the URL. A Durable Object with neither that marker nor a saved
 match answers an upgrade with `404` and stores nothing, so a typo'd or
 scripted room URL invokes a Durable Object that writes no record and arms
 no alarm. The marker's
-bot count is the room's; the URL's `bots` is only a hint. A room that holds
+bot count is the room's; the URL's `bots` is only a hint. The same holds
+for the table size (`seats`) and the house rules (`rules`: the ids of the
+rules the table plays other than as the game ships them, comma-separated, a
+rule switched off written with a minus; an id the game does not declare is
+dropped). The rules are fixed when the room's match is made, ride in its
+snapshot, and reach every seat as the match view's `houseRules`; the
+creating client sends its player's own house rules for the game, and the
+room URL carries them so "Play again" makes the next table the same. A room that holds
 no seat (spectators only, or its last seat left before the deal) writes no
 record. The marker lives until the room has been idle for
 `PURGE_AFTER_MS`, counted from the end of its last match, or from its

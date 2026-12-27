@@ -46,6 +46,7 @@ import {
 } from '../src/server/index.js';
 import { gameById } from '../src/games/index.js';
 import { atSeats, playingSeats, type GameDef } from '../src/core/types.js';
+import { decodeHouseRules } from '../src/core/engine.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { decodeClient, encodeServer, KEEPALIVE_REQUEST, KEEPALIVE_RESPONSE } from '../src/wire/serialize.js';
 
@@ -68,7 +69,7 @@ interface Room {
 const rooms = new Map<string, Room>();
 const ROUTE = /^\/match\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)\/ws$/;
 
-function roomFor(gameId: string, roomId: string, seedParam: string | null = null, botsParam: string | null = null, seatsParam: string | null = null): Room | null {
+function roomFor(gameId: string, roomId: string, seedParam: string | null = null, botsParam: string | null = null, seatsParam: string | null = null, rulesParam: string | null = null): Room | null {
   const key = `${gameId}:${roomId}`;
   const existing = rooms.get(key);
   if (existing) return existing;
@@ -90,6 +91,8 @@ function roomFor(gameId: string, roomId: string, seedParam: string | null = null
     def,
     rng: mulberry32(seed),
     handSummaryMs: HAND_SUMMARY_MS,
+    // `?rules=a,b` on the first connection: the table's house rules, as the Worker's rooms read them.
+    ...(decodeHouseRules(def, rulesParam) !== undefined ? { houseRules: decodeHouseRules(def, rulesParam)! } : {}),
     ...(friends
       ? {
           seating: true,
@@ -173,7 +176,7 @@ http.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'), url.searchParams.get('bots'), url.searchParams.get('seats'));
+  const room = roomFor(match[1]!, match[2]!, url.searchParams.get('seed'), url.searchParams.get('bots'), url.searchParams.get('seats'), url.searchParams.get('rules'));
   if (room === null) {
     socket.destroy();
     return;

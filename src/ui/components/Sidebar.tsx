@@ -3,7 +3,7 @@
 // Extra panels (the local shortcuts legend) go in as children.
 
 import { Suspense, lazy, type ReactNode } from 'react';
-import { matchShape } from '../../core/engine.js';
+import { houseRuleNames, matchShape } from '../../core/engine.js';
 import { handNoun } from '../data/handNoun.js';
 import type { BiddingAgreements, GameDef, HandState, MatchState, SeatIndex } from '../../core/types.js';
 import { playingSeats } from '../../core/types.js';
@@ -161,6 +161,12 @@ export function Sidebar({ def, gameId, hand, match, playerNames, viewerSeat, cla
         countsHands={def.matchLength === 'hands'}
         noun={handNoun(def)}
       />
+      )}
+      {/* A table that plays other than the game's own rules says which, to every seat (a game with levels: the level). */}
+      {houseRuleNames(def, match.houseRules).length > 0 && (
+        <div className="t-house-rules px-3 text-sm" aria-label="House rules at this table" style={{ color: 'var(--t-text-muted)', fontFamily: 'Outfit, sans-serif' }}>
+          House rules: <span style={{ color: 'var(--t-text)' }}>{houseRuleNames(def, match.houseRules).join(' · ')}</span>
+        </div>
       )}
       <Suspense fallback={null}>
         <TrickLog state={hand} playerNames={playerNames} seats={playingSeats(def)} lastOnly={!aids} />

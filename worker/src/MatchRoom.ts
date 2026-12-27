@@ -74,6 +74,7 @@ import {
 import { mulberry32 } from '../../src/modules/prng.js';
 import { gameById } from '../../src/games/index.js';
 import { atSeats, seatChoices } from '../../src/core/types.js';
+import { decodeHouseRules, encodeHouseRules } from '../../src/core/engine.js';
 import type { SeatCount } from '../../src/core/types.js';
 import type { GameDef } from '../../src/core/types.js';
 import type { ServerMessage } from '../../src/wire/types.js';
@@ -102,6 +103,19 @@ export function parseSeats(gameId: string, raw: string | null): number | undefin
   const n = Number(raw);
   if (def === null || raw === null || !Number.isInteger(n)) return undefined;
   return n !== (def.seatCount ?? 4) && seatChoices(def).includes(n as SeatCount) ? n : undefined;
+}
+
+/**
+ * Parse a `rules` query value into the house rules a room plays, as the same
+ * short text put in order (`encodeHouseRules`): only rules the game declares,
+ * only where they differ from its own. Undefined for the game as shipped.
+ * Shared by the lobby and the DO like `parseSeats`.
+ */
+export function parseRules(gameId: string, raw: string | null): string | undefined {
+  const def = gameById(gameId);
+  if (def === null) return undefined;
+  const text = encodeHouseRules(def, decodeHouseRules(def, raw));
+  return text === '' ? undefined : text;
 }
 
 /** The game a room plays: the registry's, at the room's table size. */
@@ -185,6 +199,8 @@ export interface IssuedRoom {
   readonly botCount: number;
   /** The table size, when it is not the game's own (a room of five or six, or three). */
   readonly seats?: number;
+  /** The house rules the table plays, where they are not the game's own (`parseRules`). */
+  readonly rules?: string;
   /** Issue time, then refreshed whenever a match in the room ends; drives the purge. */
   readonly lastUsed: number;
 }
@@ -212,6 +228,8 @@ export interface PersistedRoom {
   readonly botCount: number;
   /** The table size, when it is not the game's own (a room of five or six, or three). */
   readonly seats?: number;
+  /** The house rules the table plays, where they are not the game's own (`parseRules`). */
+  readonly rules?: string;
   /** Ids of the server-side bots already bound to seats (resume via `rejoin`). */
   readonly botIds: readonly string[];
   /**
@@ -256,6 +274,8 @@ export interface SocketAttachment {
   readonly botCount: number;
   /** The table size, when it is not the game's own (a room of five or six, or three). */
   readonly seats?: number;
+  /** The house rules the table plays, where they are not the game's own (`parseRules`). */
+  readonly rules?: string;
 }
 
 function attachmentOf(ws: WebSocket): SocketAttachment | null {
@@ -312,6 +332,8 @@ export class MatchRoom implements DurableObject {
   private botCount = 0;
   /** The room's table size when it is not the game's own; fixed when the room is issued. */
   private seats: number | undefined = undefined;
+  /** The room's house rules (`parseRules`); undefined for the game as shipped. */
+  private rules: string | undefined = undefined;
   private botFill: BotFillHandle | null = null;
   /** Grace timers and stand-ins for away seats; lives and dies with the live room. */
   private steward: SeatStewardHandle | null = null;
@@ -446,6 +468,7 @@ export class MatchRoom implements DurableObject {
       matchId,
       botCount: this.botCount,
       ...(this.seats !== undefined ? { seats: this.seats } : {}),
+      ...(this.rules !== undefined ? { rules: this.rules } : {}),
     };
     server.serializeAttachment(attachment);
     this.openSocket(server, playerId, asSpectator);
@@ -480,9 +503,11 @@ export class MatchRoom implements DurableObject {
       if (issued !== undefined && issued.gameId === gameId && issued.matchId === matchId) {
         this.botCount = issued.botCount;
         this.seats = issued.seats;
+        this.rules = issued.rules;
       } else if (this.adHocRooms) {
         this.botCount = parseBotCount(url.searchParams.get('bots'));
         this.seats = parseSeats(gameId, url.searchParams.get('seats'));
+        this.rules = parseRules(gameId, url.searchParams.get('rules'));
       } else {
         logEvent('room-refused', { room: `${gameId}:${matchId}`, reason: 'not issued' });
         return new Response('unknown room', { status: 404 });
@@ -661,6 +686,7 @@ export class MatchRoom implements DurableObject {
       // never joined). The sockets were admitted, so no marker check.
       this.botCount = first.botCount;
       this.seats = first.seats;
+      this.rules = first.rules;
       this.bootServer(first.gameId, first.matchId);
     }
     // (`this.server` was set by the restore or the boot above.)
@@ -714,6 +740,7 @@ export class MatchRoom implements DurableObject {
       matchId,
       botCount: parseBotCount(url.searchParams.get('bots')),
       ...(parseSeats(gameId, url.searchParams.get('seats')) !== undefined ? { seats: parseSeats(gameId, url.searchParams.get('seats'))! } : {}),
+      ...(parseRules(gameId, url.searchParams.get('rules')) !== undefined ? { rules: parseRules(gameId, url.searchParams.get('rules'))! } : {}),
       lastUsed: Date.now(),
     };
     await this.state.storage.put(ISSUED_STORAGE_KEY, marker);
@@ -814,6 +841,7 @@ export class MatchRoom implements DurableObject {
     this.def = def;
     this.botCount = saved.botCount;
     this.seats = saved.seats;
+    this.rules = saved.rules;
     this.lastActivity = saved.lastActivity;
     this.server = server;
     this.botIds = saved.botIds;
@@ -879,6 +907,8 @@ export class MatchRoom implements DurableObject {
       def,
       rng: mulberry32(crypto.getRandomValues(new Uint32Array(1))[0]!),
       handSummaryMs: HAND_SUMMARY_MS,
+      // A fresh room plays the house rules it was issued with; a restored one keeps its snapshot's.
+      ...(this.rules !== undefined ? { houseRules: decodeHouseRules(def, this.rules) ?? {} } : {}),
       onCommit: () => {
         this.noteBotEngine(def);
         this.persist();
@@ -985,6 +1015,7 @@ export class MatchRoom implements DurableObject {
       matchId: this.matchId,
       botCount: this.botCount,
       ...(this.seats !== undefined ? { seats: this.seats } : {}),
+      ...(this.rules !== undefined ? { rules: this.rules } : {}),
       botIds: this.botIds,
       standIns: this.steward?.expiredAway() ?? [],
       lastActivity: this.lastActivity,

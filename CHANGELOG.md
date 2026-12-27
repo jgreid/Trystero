@@ -11,6 +11,29 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 
 ## Unreleased
 
+- **A friends' table plays house rules.** A house rule (Under the Rose's
+  "A made bid is worth 5" and "A right call pays double", Euchre's dealer's
+  partner, The Muted Horn's levels, any game's) only ever reached a table
+  against bots: a room's server made its match with none, so a group could
+  not try a rule together. Now the table a player creates plays that
+  player's house rules for the game (Settings → Game), and says so: the
+  friends box names them before the table is made, the waiting table names
+  them to everyone who opens the invite, and the score column names them
+  through the match (a line that is absent at a table playing the game as
+  shipped, and that a table against bots now has too). `create-match` takes
+  `rules` (only the rules that differ from the game's own, an unknown id
+  dropped), the room's issued marker holds them, and the room URL carries
+  them, so "Play again" keeps them; a room's address cannot change the
+  rules of a room already issued. No wire version change (the match view
+  has carried `houseRules` since v7), but the Worker must be deployed with
+  the app: an older Worker ignores `rules` and deals the game as shipped
+  (its URL then names no rules, so no screen claims otherwise). Tests:
+  `tests/houseRulesText.test.ts`, `tests/server/houseRulesTable.test.ts`
+  (a made bid scores 5 at a served table), the house-rules cases in
+  `tests/worker/matchRoom.test.ts`, `fetchHandler.test.ts` and
+  `routing.test.ts`, `tests/ui/lobby.test.ts`, and a two-browser case in
+  `e2e/remote.spec.ts`.
+
 - **The Muted Horn's table says each thing once, and the trick has its
   room back.** On a laptop the player's seat carried their own orders and
   the whole table's, a sentence each, which took the trick's row: the led

@@ -97,6 +97,22 @@ describe('create-match issues the room (D3)', () => {
     expect(calls[0]!.url).toBe(`https://do/issue?gameId=hearts&matchId=${body.matchId}&bots=2`);
   });
 
+  it('carries the table\'s house rules to the room and into the URL friends share, less any the game does not have', async () => {
+    const { env, calls } = fakeEnv({ ALLOWED_ORIGINS: UI });
+    const res = await worker.fetch(
+      new Request('https://w.example/api/lobby/create-match?game=underTheRose&bots=2&rules=madeBidFive%2CfreeAces', { headers: { Origin: UI } }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { matchId: string; url: string; rules?: string };
+    expect(body.rules).toBe('madeBidFive');
+    expect(body.url).toBe(`wss://w.example/match/underTheRose/${body.matchId}/ws?bots=2&rules=madeBidFive`);
+    expect(calls[0]!.url).toBe(`https://do/issue?gameId=underTheRose&matchId=${body.matchId}&bots=2&rules=madeBidFive`);
+    // A game with no such rule gets none.
+    const plain = await worker.fetch(new Request('https://w.example/api/lobby/create-match?game=whist&rules=madeBidFive', { headers: { Origin: UI } }), env);
+    expect(((await plain.json()) as { url: string }).url).not.toContain('rules');
+  });
+
   it('a failed issue is a 500, not a URL to a room that does not exist', async () => {
     const { env } = fakeEnv({ ALLOWED_ORIGINS: UI }, 500);
     const res = await worker.fetch(new Request('https://w.example/api/lobby/create-match?game=whist'), env);
