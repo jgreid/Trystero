@@ -27,6 +27,7 @@ import { BlackMariaBreakdown, BlackMariaMoonNote } from './HandSummaryModal/Blac
 import { NameColumn, ScoreColumns, Sheet } from './HandSummaryModal/primitives.js';
 import { NinetyNineBreakdown } from './HandSummaryModal/NinetyNineBreakdown.js';
 import { playingSeats } from '../../core/types.js';
+import { houseRuleNames } from '../../core/engine.js';
 import { SpadesBreakdown, SpadesColumns } from './HandSummaryModal/SpadesBreakdown.js';
 import { SuitsBreakdown } from './HandSummaryModal/SuitsBreakdown.js';
 import { Suspense, lazy, useEffect } from 'react';
@@ -272,6 +273,12 @@ export function HandSummaryModal({
             ) : def.coop ? null : (
               // (A co-operative lot is its orders, each met or missed: who took how many tricks is not its story.)
               <TrickChart def={def} playerNames={playerNames} seats={seats} viewerSeat={viewerSeat} {...(hand ? { hand } : {})} />
+            )}
+            {/* The figures above follow the table's rules: a table that plays other than the game's own says which. */}
+            {houseRuleNames(def, match.houseRules).length > 0 && (
+              <p className="m-0 text-sm" style={{ color: 'var(--t-text-muted)' }}>
+                House rules: {houseRuleNames(def, match.houseRules).join(' · ')}
+              </p>
             )}
           </div>
           {hand !== undefined && <HandRecap hand={hand} playerNames={playerNames} viewerSeat={viewerSeat} players={seats.length as 3 | 4 | 5 | 6} {...(gameId === 'pitch' ? { declarerWord: 'pitcher' } : gameId === 'bidWhist' || gameId === 'pinochle' || gameId === 'rook' ? { declarerWord: 'bidder' } : {})} nest={gameId === 'rook'} />}

@@ -20,7 +20,11 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   friends box names them before the table is made, the waiting table names
   them to everyone who opens the invite, and the score column names them
   through the match (a line that is absent at a table playing the game as
-  shipped, and that a table against bots now has too). `create-match` takes
+  shipped, and that a table against bots now has too). Two places that said
+  nothing of a rule in play now do, at any table: the game's intro card,
+  whose words are the game as shipped ("for 10 and a point a trick"), adds
+  what each rule that is on changes, and the hand summary names the rules
+  its figures follow. `create-match` takes
   `rules` (only the rules that differ from the game's own, an unknown id
   dropped), the room's issued marker holds them, and the room URL carries
   them, so "Play again" keeps them; a room's address cannot change the
@@ -31,7 +35,8 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
   `tests/houseRulesText.test.ts`, `tests/server/houseRulesTable.test.ts`
   (a made bid scores 5 at a served table), the house-rules cases in
   `tests/worker/matchRoom.test.ts`, `fetchHandler.test.ts` and
-  `routing.test.ts`, `tests/ui/lobby.test.ts`, and a two-browser case in
+  `routing.test.ts`, `tests/ui/lobby.test.ts`,
+  `tests/ui/houseRulesShown.test.tsx`, and a two-browser case in
   `e2e/remote.spec.ts`.
 
 - **The Muted Horn's table says each thing once, and the trick has its
