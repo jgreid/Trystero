@@ -1,0 +1,10 @@
+/* Today's puzzles (TodayBand.tsx): the streak, then a card a puzzle. Waiting is filled; played is an outline with the result. */
+.t-today { flex: 1 1 auto; display: flex; gap: 8px; min-width: 0; font-family: Outfit, sans-serif; line-height: 1.25; }
+.t-today > * { display: flex; flex-direction: column; justify-content: center; min-height: 4rem; }
+.t-today > div { color: var(--t-text-muted); white-space: nowrap; }
+.t-today > div strong { font-size: 1.15rem; color: var(--t-gold-bright); }
+.t-today > a { flex: 1 1 0; min-width: 0; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--t-gold); background: var(--t-gold-bright); color: var(--t-bg); font-weight: 600; text-decoration: none; }
+.t-today > a strong { font-size: 1.1rem; }
+.t-today > a[data-done='true'] { background: none; color: var(--t-text); }
+.t-today > a[data-done='true'] span { color: var(--t-gold-bright); }
+@media (max-width: 699.98px) { .t-today > a { padding-inline: 8px; } .t-today > a strong { font-size: 1rem; } }

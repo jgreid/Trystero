@@ -119,9 +119,11 @@ export const HELP: readonly HelpItem[] = [
     q: 'What are the deals under “Today”?',
     a: [
       <>
-        One deal a day of Bridge, Hearts, Spades and The Muted Horn. Everyone who plays that day gets the same cards. In Bridge, Hearts
-        and Spades you are scored against other tables playing those cards, so a poor hand played well still scores well.
+        One deal a day of Bridge and of The Muted Horn. Everyone who plays that day gets the same cards. A card is filled until you have
+        played it, then shows how you did. In Bridge you are scored against other tables playing those cards, so a poor hand played well
+        still scores well.
       </>,
+      <>Hearts and Spades have a daily hand too, scored the same way: pick the game, then <B>Today’s hand</B>.</>,
       <>Play on consecutive days and it keeps count; a friends’ board compares your week with your friends’.</>,
     ],
   },
