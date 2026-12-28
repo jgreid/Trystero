@@ -9,6 +9,18 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
+## Unreleased
+
+- **The coverage job on main stops failing on a slow runner.** It failed on five of the seven pushes to main
+  from 2026-12-26 to 2026-12-27, each time on the same tests timing out, never on a coverage floor: the bot
+  trajectory record (`tests/botTrajectory.test.ts`) and the two "no bot reads a sealed bid" cases of
+  `tests/underTheRoseTable.test.ts`. They take 3 to 5 s plain, but instrumented they took 12 to 21 s on the
+  runs that passed (about 15 minutes for the suite) and went past the default 30 s on the runs that failed
+  (about 27 minutes: the same image on a host half as quick). The three now carry `budget(30_000)`, the
+  helper the other long tests use (four times the figure under coverage), so a slow host no longer fails
+  a test that passes. No test was loosened and no floor changed. Not a required check, and it gates no
+  deploy.
+
 ## 5.3.0 — 2026-12-27
 
 The day's puzzles lead the home screen and a friends' table can play house rules. The Bridge board and

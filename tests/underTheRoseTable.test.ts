@@ -43,6 +43,7 @@ import { actorOf } from '../src/sim/runner.js';
 import { projectForSpectator, projectHandFor } from '../src/wire/view.js';
 import { reconstructStateFromPlayerView } from '../src/wire/reconstruct.js';
 import { parseClientMessage } from '../src/wire/schema.js';
+import { budget } from './fixtures.js';
 
 const def = underTheRose;
 /** The hand as dealt: every seat has yet to turn a card face down. */
@@ -343,6 +344,8 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
     });
   });
 
+  // This case and the sealed-bids one below carry a budget: 2 to 3 s plain, but under coverage 12 and 17 s on a
+  // quick CI runner and past the default 30 s on a slow one (the Forecaster's sampling is the instrumented part).
   it('every level bids, plays and calls the same whatever the other seats hold face down', () => {
     for (const id of ['novice', 'tactician', 'forecaster'] as const) {
       const bot = BOTS[id]!;
@@ -357,7 +360,7 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
         }
       }
     }
-  });
+  }, budget(30_000));
 
   it('a bot turns down a card of its own, chosen on its own hand alone', () => {
     for (let seed = 1; seed <= 20; seed++) {
@@ -393,7 +396,7 @@ describe('Under the Rose: no bot reads a sealed bid', () => {
         }
       }
     }
-  });
+  }, budget(30_000));
 });
 
 describe('Under the Rose: the Expert bluffs where it is cheap', () => {
