@@ -105,7 +105,7 @@ import { InProcessServer, LocalClient } from '../src/server/index.js';
 import { mulberry32 } from '../src/modules/prng.js';
 import { runTournamentSync } from '../src/ui/data/tournament.js';
 import { runBotRequest } from '../src/ui/workers/botProtocol.js';
-import { nextMove, playHand } from './fixtures.js';
+import { budget, nextMove, playHand } from './fixtures.js';
 
 /** FNV-1a over a JSON rendering: a short, stable fingerprint of a trajectory. */
 function fingerprint(value: unknown): string {
@@ -559,5 +559,6 @@ describe('a bot without chooseBid, on the Oh Hell dealer seat, bids 1 in every d
 describe('bot driver trajectories are unchanged (C3 / C4)', () => {
   it('every game × bot mix × driver plays the recorded moves', () => {
     expect(trajectories()).toEqual(GOLDEN);
-  });
+    // 5 s plain; under coverage 21 s on a quick CI runner and past the default 30 s on a slow one.
+  }, budget(30_000));
 });
