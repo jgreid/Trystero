@@ -9,7 +9,13 @@ Older releases: [3.5.0 and 3.6.0](./docs/history/CHANGELOG-3.5-to-3.6.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.3.0 — 2026-12-27
+
+The day's puzzles lead the home screen and a friends' table can play house rules. The Bridge board and
+The Muted Horn's lot stand as two large cards with one streak for the set (the daily hands of Hearts and
+Spades are now reached from each game's opening page), and the table a player creates plays that player's
+house rules, named to everyone at it. Still wire v20; the table server changed (`create-match` takes
+`rules`), so the Worker deploys with the app (the `v5.3.0` tag does both). No Durable Object migration.
 
 - **The home screen puts the day's puzzles up front, as one set.** Jeff: "How can we highlight the 'daily
   puzzle'". The "Today" row was a word and four small buttons, and said nothing of what was played. It is now a
