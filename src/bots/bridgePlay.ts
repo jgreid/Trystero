@@ -31,7 +31,7 @@
 import type { Card, HandState, SeatIndex, StandardSuit } from '../core/types.js';
 import { isStandardSuit, SEATS } from '../core/types.js';
 import { auctionConstraints, drawLayout, drawRebidLayout, isSpot, playLikelihood, playedBySeat, signalsHigh } from './bridgeInference.js';
-import { plainBridgeBidder } from './bridgeBidder.js';
+import { bridgeBidder } from './bridgeBidder.js';
 import { computeTableMemory } from '../modules/memory.js';
 import { chooseBridgeLead } from './bridgeLead.js';
 import { chooseDeclarerLead, chooseDeclarerFollow } from './bridgeDeclarer.js';
@@ -241,7 +241,7 @@ export function pimcAnalyze(ctx: BotContext, config: PimcConfig = DEFAULT_PIMC_C
       break;
     }
     const world = rebids > 0 && constraints.length > 0
-      ? drawRebidLayout(def, state, seat, rng, constraints, played, hidden, { draws, repairs, attempts: rebids, bidder: plainBridgeBidder, agreements: ctx.agreements })
+      ? drawRebidLayout(def, state, seat, rng, constraints, played, hidden, { draws, repairs, attempts: rebids, bidder: bridgeBidder, agreements: ctx.agreements })
       : drawLayout(def, state, seat, rng, constraints, played, draws, hidden, repairs);
     if (!world) continue;
     const weight = inference ? playLikelihood(state, world, played, hidden) : 1;

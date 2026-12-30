@@ -59,10 +59,10 @@ export interface Temperament {
   readonly tempo?: number;
 }
 
-/** `bot` playing with `temperament`: the same skill, another disposition. */
-export function withTemperament(bot: BotStrategy, temperament: Temperament): BotStrategy {
+/** `bot` with every decision made in the context `change` gives: the one place that lists a bot's decisions. */
+export function withContext(bot: BotStrategy, change: (ctx: BotContext) => BotContext): BotStrategy {
   const wrap = <R>(f: ((ctx: BotContext) => R) | undefined): ((ctx: BotContext) => R) | undefined =>
-    f ? (ctx) => f(ctx.temperament ? ctx : { ...ctx, temperament }) : undefined;
+    f ? (ctx) => f(change(ctx)) : undefined;
   const opt = <K extends 'chooseBid' | 'choosePass' | 'chooseDiscard' | 'chooseCall' | 'chooseTrumpCall' | 'chooseClaim' | 'chooseSignal' | 'chooseChallenge'>(k: K): Pick<BotStrategy, K> | object => {
     const f = wrap(bot[k] as ((ctx: BotContext) => unknown) | undefined);
     return f ? { [k]: f } : {};
@@ -80,6 +80,10 @@ export function withTemperament(bot: BotStrategy, temperament: Temperament): Bot
     ...opt('chooseChallenge'),
   } as BotStrategy;
 }
+
+/** `bot` playing with `temperament`: the same skill, another disposition. */
+export const withTemperament = (bot: BotStrategy, temperament: Temperament): BotStrategy =>
+  withContext(bot, (ctx) => (ctx.temperament ? ctx : { ...ctx, temperament }));
 
 export interface BotStrategy {
   readonly id: string;

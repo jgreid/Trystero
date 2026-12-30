@@ -29,22 +29,6 @@ export const card = (suit: string, rank: number, idSuffix = ''): Card => ({
 
 export const play = (seat: number, c: Card): Play => ({ seat: seat as SeatIndex, card: c });
 
-// ─── SeatTuple helpers ──────────────────────────────────────────────────────
-
-export const seatTupleOf = <T>(a: T, b: T, c: T, d: T): SeatTuple<T> => [a, b, c, d];
-
-/** Construct a SeatTuple by partial spec; unspecified seats default to `fallback`. */
-export const seatsWith = <T>(
-  fallback: T,
-  partial: Partial<Record<SeatIndex, T>> = {},
-): SeatTuple<T> =>
-  [
-    partial[0] ?? fallback,
-    partial[1] ?? fallback,
-    partial[2] ?? fallback,
-    partial[3] ?? fallback,
-  ];
-
 // ─── HandState builders ─────────────────────────────────────────────────────
 
 interface PlayingStateOpts {
@@ -141,10 +125,6 @@ function _rng(seed: number, phase: 'bid' | 'pass' | 'play', seat: SeatIndex): Re
     _rngCache.set(key, r);
   }
   return r;
-}
-/** Reset PRNG cache — call between independent runs. */
-export function resetNextMoveRngs(): void {
-  _rngCache.clear();
 }
 
 /** Pick the move the given bot would make at the current phase. */

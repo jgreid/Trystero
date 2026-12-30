@@ -12,18 +12,17 @@ import type {
   Call,
   Card,
   CardRanking,
-  Contract,
   FinalizeMatchContext,
   FinalizeMatchResult,
   HandState,
   HouseRules,
   Level,
   Partnerships,
-  SeatedCall,
   SeatIndex,
   Suit,
 } from '../core/types.js';
 import { CROSS_TABLE, SEATS, STANDARD_RANKING, teamOf } from '../core/types.js';
+import { lastBidContract } from './auction.js';
 import type { ScoringStage } from './scoring.js';
 
 export const PITCH_HAND_SIZE = 6;
@@ -74,17 +73,6 @@ export function isLegalPitchCall(phase: AuctionPhase, call: Call, houseRules?: H
   }
 }
 
-/** The last bid made is the contract (a steal matches the high bid and takes it). */
-export function derivePitchContract(calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null {
-  for (let i = calls.length - 1; i >= 0; i--) {
-    const c = calls[i]!;
-    if (c.call.kind !== 'bid') continue;
-    const pair = partnerships[teamOf(partnerships, c.seat)];
-    const partner = pair[0] === c.seat ? pair[1] : pair[0];
-    return { level: c.call.level, strain: 'notrump', doubling: 'none', declarer: c.seat, dummy: partner, noDummy: true };
-  }
-  return null;
-}
 
 export const pitchBidLabel = (level: number): string => (level >= SMUDGE ? 'Smudge' : String(level));
 
@@ -92,7 +80,8 @@ export const PITCH_AUCTION: AuctionProtocol = {
   firstCaller: ({ dealer }) => ((dealer + 1) % 4) as SeatIndex,
   isLegalCall: (phase, call, _side, houseRules) => isLegalPitchCall(phase, call, houseRules),
   isComplete: (phase) => phase.calls.length >= 4,
-  deriveContract: derivePitchContract,
+  // The last bid made is the contract (a steal matches the high bid and takes it).
+  deriveContract: lastBidContract,
   calls: PITCH_CALLS,
   bidLabel: (call) => pitchBidLabel(call.level),
   declarerWord: 'pitcher',

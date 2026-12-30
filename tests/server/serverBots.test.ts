@@ -1,5 +1,5 @@
 // Which bot a server seats (src/server/serverBots.ts): the bot each game
-// recommends to a player alone, for all twenty games (the Forecaster, the
+// recommends to a player alone, for every game (the Forecaster, the
 // Strategist at Bridge, the Tactician where a def names none), the Tactician
 // everywhere when the host has the search switched off; the server
 // Strategist decides without a clock (a fixed layout count, the DDS engine);
@@ -26,6 +26,12 @@ describe('serverBotFor', () => {
     expect(serverStrategistBot.id).toBe(strategistBot.id);
     expect(serverBotFor(hearts)).toBe(forecasterBot);
     expect(serverBotFor({ ...whist, botHints: { ...whist.botHints, recommended: undefined as never } })).toBe(tacticianBot);
+  });
+
+  it('the server Strategist makes every kind of decision the Strategist makes', () => {
+    // It once listed its decisions by hand and left three out (a claim, a postcard, a call of a sealed bid).
+    const decisions = (bot: object) => Object.keys(bot).filter((k) => k.startsWith('choose')).sort();
+    expect(decisions(serverStrategistBot)).toEqual(decisions(strategistBot));
   });
 
   it('seats the Tactician everywhere when the host switches the search off', () => {

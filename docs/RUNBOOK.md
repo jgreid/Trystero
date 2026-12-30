@@ -86,9 +86,9 @@ npx wrangler tail --env staging                       # one JSON line per create
 characters; Settings → Rules in the UI shows the same pair, and the two
 should match. Open `$UI`, pick a game, **Play with friends** with 1 friend →
 **create table** → the table waits with an invite; open the invite on a
-phone and join from its card. Then fill the URL into `TESTING.md`, run its remote script with the
-tail open and record each step in its table, and tally weekly
-(below).
+phone and join from its card. Then put the address under "Where" in
+`TESTING.md`, run its remote script with the tail open and record each step
+in its table, and tally weekly (below).
 
 ## Is it up, and which build is it?
 
@@ -438,9 +438,9 @@ changed to `staging.<project>.pages.dev`).
 **What does not move by itself:** a player's settings, records, streaks and
 bid card are kept in their browser under the address they played at, so at
 the new address they start fresh, and their old address still has
-everything. Move before inviting new players, or after a way to carry saved
-progress across exists (`ROADMAP.md`). Invite links and friends-board links
-already sent keep pointing at the old address, which keeps working.
+everything: Settings → Save carries it across as a file or a code. Invite
+links and friends-board links already sent keep pointing at the old address,
+which keeps working.
 
 ## Rolling back
 

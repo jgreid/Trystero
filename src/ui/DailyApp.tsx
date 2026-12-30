@@ -62,6 +62,7 @@ import { loadState, type MatchSnapshot } from './data/persistence.js';
 import { handCountsBySeat, tricksWonBySeat } from './data/tableCounts.js';
 import { useMatch } from './hooks/useMatch.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
+import { browserStore, readJson, writeJson } from './data/browserStore.js';
 
 const RESULTS_KEY = DAILY_RESULTS_KEY;
 const PROGRESS_KEY = 'trystero:daily:progress';
@@ -90,29 +91,6 @@ const sideOf = (r: Pick<TodayRow, 'contract' | 'result' | 'nsScore' | 'imps'>, n
 
 /** The display name the tester set (Settings → Network), or ''. */
 const remoteName = (): string => loadState()?.settings.remoteName.trim() ?? '';
-
-function store(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-function readJson<T>(key: string): T | null {
-  try {
-    const raw = store()?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-function writeJson(key: string, value: unknown): void {
-  try {
-    store()?.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked: the day still plays */
-  }
-}
 
 /** The banner of a board from an earlier day (a friend's link): which day, and the way to today's. */
 function EarlierDay({ day }: { readonly day: string }) {
@@ -191,7 +169,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
 
   // The streak, from the stored results (dailyStreak.ts); recomputed when a result lands.
   const streak = useMemo<StreakView>(() => {
-    const played = playedDays(store());
+    const played = playedDays(browserStore());
     const s = computeStreak(played, today);
     return { ...s, week: weekMarks(played, today, s) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `saved` changing means the stored results did
@@ -252,7 +230,7 @@ export function DailyApp({ onLeave }: { readonly onLeave: () => void }) {
       onResult={(r) => {
         const all = readJson<Record<string, DailyResult>>(RESULTS_KEY) ?? {};
         writeJson(RESULTS_KEY, { ...all, [r.key]: r });
-        store()?.removeItem(PROGRESS_KEY);
+        browserStore()?.removeItem(PROGRESS_KEY);
         setSaved(r);
         setVersion((v) => v + 1);
       }}

@@ -21,7 +21,7 @@ import '../src/bots/allBotKits.js';
 import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { HandState, SeatIndex } from '../src/core/types.js';
 import { bridge } from '../src/games/bridge.js';
-import { plainBridgeBidder as bridgeBidder } from '../src/bots/bridgeBidder.js';
+import { bridgeBidder } from '../src/bots/bridgeBidder.js';
 import { DEFAULT_PIMC_CONFIG, pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
 import { loadDdsSolver } from '../src/modules/ddsSolver.js';
 import { mulberry32 } from '../src/modules/prng.js';

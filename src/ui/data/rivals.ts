@@ -17,6 +17,7 @@
 import type { GameDef, SeatIndex } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { pickRandomBotNames } from './names.js';
+import { readJson, writeJson } from './browserStore.js';
 
 const KEY = 'trystero:rivals:v1';
 
@@ -35,32 +36,13 @@ interface Stored {
   readonly mine?: Readonly<Partial<Record<GameId, Record3>>>;
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function load(): Stored {
-  try {
-    const raw = storage()?.getItem(KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    return parsed !== null && typeof parsed === 'object' ? (parsed as Stored) : {};
-  } catch {
-    return {};
-  }
+  const parsed = readJson<unknown>(KEY);
+  return parsed !== null && typeof parsed === 'object' ? (parsed as Stored) : {};
 }
 
-function save(s: Stored): void {
-  try {
-    storage()?.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // Private mode or a full quota: rivals are a nicety, never an error.
-  }
-}
+// Private mode or a full quota: rivals are a nicety, never an error.
+const save = (s: Stored): void => void writeJson(KEY, s);
 
 const isNames = (v: unknown): v is readonly [string, string, string, string] =>
   Array.isArray(v) && v.length === 4 && v.every((n) => typeof n === 'string' && n.length > 0) && new Set(v).size === 4;

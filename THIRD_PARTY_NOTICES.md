@@ -36,7 +36,7 @@ The playing cards are drawn in CSS with Unicode suit symbols; the post-horn
 icon (`public/icon.svg`, `src/ui/components/PostHorn.tsx`) was drawn for this
 project, and `public/icon-192.png`, `public/icon-512.png` and
 `public/apple-touch-icon.png` are that drawing at three sizes. The Rook
-card faces and the looks' ornaments are drawn in code for this project. The two sounds (`src/ui/data/tick.ts`) are synthesised in the
+card faces and the looks' ornaments are drawn in code for this project. The table's sounds (`src/ui/data/sounds.ts`) are synthesised in the
 browser. There are no third-party images, recordings or font files in the
 repository, and `npm run provenance:check` fails if a file of that kind is
 added without being named here.

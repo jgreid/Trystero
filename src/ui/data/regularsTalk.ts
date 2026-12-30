@@ -35,6 +35,7 @@ import {
   type SeatRequest,
   type SeatTrick,
 } from '../../wire/regulars.js';
+import { readJson, writeJson } from './browserStore.js';
 
 const KEY = REGULARS_KEY;
 /** Back within this many days, a regular says its "soon" greeting. */
@@ -62,32 +63,13 @@ interface Stored {
   readonly coach?: string;
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function load(): Stored {
-  try {
-    const raw = storage()?.getItem(KEY);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    return parsed !== null && typeof parsed === 'object' ? (parsed as Stored) : {};
-  } catch {
-    return {};
-  }
+  const parsed = readJson<unknown>(KEY);
+  return parsed !== null && typeof parsed === 'object' ? (parsed as Stored) : {};
 }
 
-function save(s: Stored): void {
-  try {
-    storage()?.setItem(KEY, JSON.stringify(s));
-  } catch {
-    // Private mode or a full quota: a regular's memory is a nicety, never an error.
-  }
-}
+// Private mode or a full quota: a regular's memory is a nicety, never an error.
+const save = (s: Stored): void => void writeJson(KEY, s);
 
 /** A stored memory read defensively: a restored backup or an older build may hold anything. */
 function memoryOf(s: Stored, name: string): RegularMemory {

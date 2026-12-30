@@ -2,6 +2,7 @@
 
 import { todaysPuzzles } from '../../data/today.js';
 import '../../styles/today.css';
+import { browserStore } from '../../data/browserStore.js';
 
 /**
  * Today's puzzles as one set (data/today.ts): a card each, filled while it
@@ -10,13 +11,8 @@ import '../../styles/today.css';
  * invitation, not a warning: nothing here counts days missed.
  */
 export default function TodayBand({ today }: { /** The day, as `dailyKey` writes it. */ readonly today: string }) {
-  let storage: Storage | null = null;
-  try {
-    storage = window.localStorage ?? null;
-  } catch {
-    /* blocked: nothing played, as far as this page can tell */
-  }
-  const { puzzles, streak } = todaysPuzzles(storage, today);
+  // Storage blocked: nothing played, as far as this page can tell.
+  const { puzzles, streak } = todaysPuzzles(browserStore(), today);
   return (
     <div className="t-today" role="group" aria-label="Today's puzzles">
       <div>

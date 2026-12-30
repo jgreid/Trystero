@@ -15,6 +15,7 @@ import { cardPlayed, markTurn, orderAsk, orderKey, orderMeaning, postcardWords }
 import { MiniCard } from './MiniCard.js';
 import { PlayingCard } from './PlayingCard.js';
 import { PostHorn } from './PostHorn.js';
+import { readJson, writeJson } from '../data/browserStore.js';
 
 type Names = readonly string[];
 
@@ -300,12 +301,8 @@ export function Briefing({ def, hand, viewerSeat, playerNames, live, onClaim, on
 const MET_KEY = 'trystero:orders-met';
 
 function kindsMet(): Record<string, number> {
-  try {
-    const raw: unknown = JSON.parse(window.localStorage.getItem(MET_KEY) ?? '{}');
-    return raw !== null && typeof raw === 'object' ? (raw as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
+  const raw = readJson<unknown>(MET_KEY);
+  return raw !== null && typeof raw === 'object' ? (raw as Record<string, number>) : {};
 }
 
 /**
@@ -323,11 +320,8 @@ function OrderKey({ tasks, stage }: { readonly tasks: readonly Task[]; readonly 
     const now = kindsMet();
     const unmet = key.filter((k) => now[k.kind] === undefined);
     if (unmet.length === 0) return;
-    try {
-      window.localStorage.setItem(MET_KEY, JSON.stringify({ ...now, ...Object.fromEntries(unmet.map((k) => [k.kind, stage])) }));
-    } catch {
-      // No storage: every kind is said outright every time.
-    }
+    // With no storage every kind is said outright every time.
+    writeJson(MET_KEY, { ...now, ...Object.fromEntries(unmet.map((k) => [k.kind, stage])) });
     // Once a briefing: the lot's kinds do not change while it is up.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);

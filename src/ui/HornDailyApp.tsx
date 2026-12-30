@@ -46,6 +46,8 @@ import { useMatch } from './hooks/useMatch.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { COARSE_POINTER_QUERY } from './hooks/useTableHelp.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
+import { browserStore, readJson, writeJson } from './data/browserStore.js';
+import { useHandOver } from './hooks/useHandOver.js';
 
 const SEATS = ['human', 'forecaster', 'forecaster', 'forecaster'] as const;
 const VIEWER: SeatIndex = 0;
@@ -57,29 +59,6 @@ interface Progress {
   readonly failed: number;
   /** The try in progress, when one is. */
   readonly snap?: MatchSnapshot;
-}
-
-function store(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-function readJson<T>(key: string): T | null {
-  try {
-    const raw = store()?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-function writeJson(key: string, value: unknown): void {
-  try {
-    store()?.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked: the day still plays */
-  }
 }
 
 const MUTED = { color: 'var(--t-text-muted)' } as const;
@@ -156,7 +135,7 @@ export function HornDailyApp({ onLeave }: { readonly onLeave: () => void }) {
           orders,
         };
         writeJson(DISPATCH_RESULTS_KEY, { ...(readJson<Results>(DISPATCH_RESULTS_KEY) ?? {}), [r.key]: r });
-        store()?.removeItem(DISPATCH_PROGRESS_KEY);
+        browserStore()?.removeItem(DISPATCH_PROGRESS_KEY);
         setSaved(r);
       }}
       onRetry={() => setFailed((n) => n + 1)}
@@ -207,16 +186,7 @@ function DispatchTable({ deal, names, snapshot, mode, past, failed, saved, strea
     onChange,
   });
 
-  // The hand is over once the last trick's beat has been held. The hold starts
-  // an effect after the scoring state lands, so "scoring and not held" is true
-  // for a moment before it: wait that moment out.
-  const quiet = hand.phase.kind === 'scoring' && !trickHoldActive;
-  const [over, setOver] = useState(false);
-  useEffect(() => {
-    if (!quiet) return;
-    const t = setTimeout(() => setOver(true), 60);
-    return () => clearTimeout(t);
-  }, [quiet]);
+  const over = useHandOver(hand.phase.kind === 'scoring', trickHoldActive);
   const won = hand.coop?.result === 'won';
   const met = hand.coop ? ordersMet(hand.coop) : { done: 0, total: 0 };
   useEffect(() => {

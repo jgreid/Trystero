@@ -11,19 +11,12 @@ import { Modal } from './Modal.js';
 import { TESTING_GUIDE_URL, reportTarget } from '../../data/reportProblem.js';
 import { BUILT_IN_REPORT_TO } from '../../data/buildConfig.js';
 import { dailyKey } from '../../data/dailyStreak.js';
+import { browserStore } from '../../data/browserStore.js';
 
 // The tester guide lives in the repository, so it is linked only from a build
 // that reports to GitHub (a deployment for friends of a private repository
 // sets VITE_REPORT_TO and would otherwise link a 404).
 const SHOW_TESTER_GUIDE = reportTarget(BUILT_IN_REPORT_TO).kind === 'github';
-
-const localStore = (): Storage | null => {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-};
 
 // Today's puzzles (TodayBand.tsx): a chunk of its own with its styles, because the main chunk and the main
 // stylesheet are both at their budgets. Its row keeps its height while the chunk arrives, so nothing moves.
@@ -46,10 +39,10 @@ export function PickerStage({
   readonly onChooseFriends?: (friends: boolean) => void;
 }) {
   // What a returning player has not seen since the last update (data/whatsNew.ts): shown until dismissed or a game is picked.
-  const [news, setNews] = useState(() => unseenNews(localStore()));
+  const [news, setNews] = useState(() => unseenNews(browserStore()));
   const sawNews = () => {
     if (!news) return;
-    markNewsSeen(localStore());
+    markNewsSeen(browserStore());
     setNews(null);
   };
   return (
