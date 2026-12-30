@@ -49,8 +49,9 @@ rules in Settings, and the Rules tab gives the game's history and sources.
 - **Seven bots**, from Random and a deliberately bad Saboteur, through a Novice
   who plays a beginner's habits one trick at a time, up through the
   rule-based Tactician and Specialist, a Monte-Carlo Forecaster and an IS-MCTS Strategist.
-  The Forecaster is the bot a table seats, alone or with friends, in every game
-  but Bridge: it beats the Tactician in all eighteen (`lab/bot-experiments.md`).
+  A table, alone or with friends, seats the bot the game recommends
+  (`botHints.recommended`): the Forecaster wherever the Arena measured it ahead
+  of the Tactician (`lab/bot-experiments.md`), the Strategist at Bridge.
   A player picks among three by level, not by engine: Beginner (the Novice), Standard (the
   Tactician) and Expert (the game's own expert).
   Bridge has its own engines: a Standard American bidder (or the Forcing 1♣)
@@ -114,6 +115,7 @@ src/
 │   ├── engine.ts       — dealHand, applyMove, finalizeHand, makeMatch (resolves house rules per match)
 │   ├── botMove.ts      — the one bot driver (chooseMoveForPhase) + its safety net:
 │   │                     fallbackMove / legalizeBotMove
+│   ├── houseRulesText.ts — a table's house rules as words and as the short form a room's address carries
 │   └── reference.ts    — the other table (`GameDef.referenceTable`): the same deal played by bots, one
 │                         table or a field, for a def that scores against it (Duplicate Bridge)
 ├── modules/
@@ -166,7 +168,7 @@ src/
 │                         two seeds, "did the bots notice", habits settled under each rule, a verdict
 │   └── textSeat.ts     — the text seat: one seat of any game in plain text (the wire's player view),
 │                         one decision per call, bot narration and the Strategist's search shares
-├── games/              — one declarative GameDef per game (40–170 lines each)
+├── games/              — one declarative GameDef per game (90–260 lines each)
 │   ├── index.ts        — GAMES registry (typed ids) + ALL_GAMES + gameById
 │   ├── rulesText.ts    — every game's rules in prose, by id and table size; read by the Rules tab alone
 │   │                     (its own chunk), so no worker carries it
@@ -208,7 +210,7 @@ src/
 │   └── skat.ts         — Skat: three players, bid by value from 18, take the skat or play Hand, declare a
 │                         suit, Grand or Null (`names: 'game'`), 61 of 120 to win; a match is a number of
 │                         deals; house rules: Ramsch, tournament scoring, Kontra and Re
-├── bots/                — six general strategies + Bridge-specific engines
+├── bots/                — seven general strategies, the games' own kits and the Bridge engines
 │   ├── index.ts         — BOTS registry
 │   ├── types.ts         — BotStrategy / BotContext
 │   ├── styles.ts        — TacticianStyle archetypes
@@ -239,6 +241,7 @@ src/
 │   ├── misereDefence.ts — a Five Hundred misère worked out, by its defenders and its declarer: sampled deals, each solved face up
 │   ├── misereSolver.ts  — the exact misère solver (can the defenders force a trick on the declarer?)
 │   ├── temperament.ts   — a regular's temperament, drawn from its name (nerve, aim, tempo); found out by playing, shown nowhere
+│   ├── tempo.ts         — the tempo dial: a forcing lead or a waiting one, among the leads the search values alike
 │   ├── regulars.ts      — the pool of names the bots are drawn from, and the regular a server's bot id draws
 │   ├── form.ts          — a regular's worst games: the six kinds of regular, the games each plays one level down, who is spared
 │   ├── fiveHundredModel.ts  — its trick model, fitted by bench/five-hundred-calibrate.ts
@@ -293,6 +296,8 @@ src/
 │   ├── feedback.ts      — playtest feedback (not the game protocol): the submission, its validation,
 │   │                      the per-game summary and CSV, a beta game's answers counted per question
 │   │                      (the questions: ui/data/beta.ts), shared by the UI and the Worker
+│   ├── errorReport.ts   — an anonymous error report (not the game protocol): its shape, its validation and
+│   │                      the key that makes one row of a break that happens a thousand times
 │   ├── regulars.ts      — Claude at the table (not the game protocol): the two requests a browser may send, their
 │   │                      validation, the cast's roles, the prompts and the prices; claudeSeat.ts is its two constants
 │   ├── dailyLeague.ts   — the daily friends boards (Bridge, Hearts, Spades; with dayKeys.ts), shared the same way
@@ -372,15 +377,15 @@ page.
 
 ```sh
 npm run check             # everything "before pushing" asks: typecheck, worker typecheck, lint,
-                          # provenance:check, test:fast, ui:build and bundle:check (~1 min; CI also runs the
-                          # slow project)
+                          # provenance:check, version:check, test:fast, ui:build and bundle:check (~1 min;
+                          # CI also runs the slow project)
 npm run typecheck         # TypeScript 7 native tsc --noEmit (engine, UI, and e2e + root configs)
 npm run worker:typecheck  # same, for the Cloudflare Worker project
 npm run lint              # eslint src tests bench bin e2e worker/src and the root configs
 npm run build             # emit the engine to dist/ (declarations + maps)
 npm test                  # vitest run — every project (the slow project dominates; timings in CLAUDE.md)
 npm run test:fast         # the engine and ui Vitest projects (~40 s)
-npm run test:slow         # the `slow` project: smoke, botStrength, strategist, bridgeBotStrength, doubleDummy*
+npm run test:slow         # the `slow` project: smoke, botStrength, strategist, bridgeBotStrength, doubleDummy* (~2 min)
 npm run test:coverage     # the whole suite under v8 coverage → coverage/ (src/ + worker/src, per-directory floors)
 npm run test:watch        # vitest in watch mode
 npm run test:e2e          # Playwright against the existing dist/ (run `npm run ui:build` first; `npm run test:e2e:install` once;
@@ -391,15 +396,16 @@ npm run bench -- 500 --strategist=full     # full adaptive Strategist budget (20
 npm run bench -- 500 --strict              # single seed: fail on drift > 8pp from the documented targets
 npm run bench -- 500 --seeds=3 --strict --strategist=full --json bench-gate.json   # the weekly gate locally (~10 min on 4 cores; CI splits it per game)
 npm run bench -- 50 --seeds=2 --only=Whist  # gate mode on a subset, for local iteration
+npm run lab / arena / experiment / play    # the design tools: see the four sections below
 npx tsx bench/match-ab.ts euchre --candidate=forecaster --baseline=tactician --matches=600
+                                           # one bot against another in whole MATCHES won (the Arena compares hand scores,
+                                           # which say little where a match is an elimination or a race)
 npx tsx bench/muted-horn.ts --bot=forecaster --seats=4 --deals=100   # The Muted Horn: clear rate per lot (lab/muted-horn.md)
 npx tsx bench/muted-horn-ceiling.ts --seats=4 --deals=100 --blunders  # ... and its ceiling: deals with a clearing line, hands open
 npx tsx bench/under-the-rose.ts --deals=200   # Under the Rose: can a sealed bid be read? (lab/under-the-rose.md)
 npx tsx bench/under-the-rose-price.ts --deals=200 --rule=seat1   # ... and what should a call cost?
 npx tsx bench/under-the-rose-thorn.ts --deals=200                # ... and does the call earn its keep, against a penalty suit?
 npx tsx bench/under-the-rose-rules.ts --rule=right2 --table=habit --q=0.5   # ... test rules, played by the real engine and bots
-                                           # one bot against another in whole MATCHES won (the Arena compares hand scores,
-                                           # which say little where a match is an elimination or a race)
 npx tsx bench/moon-probe.ts hearts --bot=tactician --hands=2000
                                            # a scripted moon shooter against three of a bot: attempts made, and what
                                            # shooting was worth (also blackMaria --rule=shootTheMoon)
@@ -435,6 +441,10 @@ npm run provenance:check   # Dependency licences; every shipped package, asset a
 npm run ui:preview     # Serve the production bundle on http://localhost:4173
 npm run worker:dev     # `wrangler dev` with DEV_MODE=1 (any origin, ad-hoc rooms), http://127.0.0.1:8787
 npm run worker:deploy  # `wrangler deploy` by hand (one-time `wrangler login`; pass the `--var`s, see docs/RUNBOOK.md); CI deploys `main` to staging and `v*` tags to production
+npm run bump -- minor  # a release: the version in every place that states it, and the changelog's Unreleased
+                       # becomes the dated release (`npm run version:check`, part of `check`, fails when one disagrees)
+npm run feedback -- --host=https://<worker>   # the playtest feedback as one page of Markdown (token in TRYSTERO_ADMIN_TOKEN)
+npm run voices         # Claude at the table, read blind: the same matches answered by each model (docs/RUNBOOK.md)
 ```
 
 The weekly gate (`bench/ladder-stats.ts`, V3_HARDENING_PLAN F9) pools N hands

@@ -15,10 +15,8 @@ import type {
   Call,
   Card,
   CardRanking,
-  Contract,
   Declaration,
   HandState,
-  HouseRules,
   SeatedCall,
   SeatIndex,
   StandardSuit,
@@ -26,7 +24,7 @@ import type {
 } from '../core/types.js';
 import { STANDARD_RANKING, STANDARD_SUITS } from '../core/types.js';
 import type { DeckConfig } from './deck.js';
-import { declarationName, isSuitGame } from './declaration.js';
+import { declarationName } from './declaration.js';
 import type { ScoringStage } from './scoring.js';
 
 // ─── Pack and seats ─────────────────────────────────────────────────────────
@@ -581,11 +579,3 @@ export function skatSeatReward(state: HandState, seat: SeatIndex): number {
 
 export const SKAT_REWARD_SHIFT = 240;
 export const SKAT_REWARD_SCALE = 480;
-
-/** Which house rules a hand's rules read (stamped on the hand at the deal). */
-export const skatHouseRules = (rules: HouseRules): HouseRules => rules;
-
-/** The contract's game, for readers that only want to know what is being played. */
-export const skatGameOf = (contract: Contract | null | undefined): SkatGame | null => contract?.declared?.game ?? null;
-
-export { isSuitGame };

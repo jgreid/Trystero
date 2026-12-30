@@ -219,8 +219,8 @@ app sends on its own, and only when you tap it.)
 **Order of events.** Merge the release → finish the one-time Cloudflare
 setup (`docs/RUNBOOK.md` "Before the first deploy") → `git tag v5.3.0 &&
 git push origin v5.3.0` (deploys production) → the runbook's smoke checks →
-fill in the URL above → run the remote script once → two-week cycles until
-the exit criteria hold. Fixes found during testing ship as patch tags (`v3.1.x`).
+run the remote script once → two-week cycles until
+the exit criteria hold. Fixes found during testing ship as patch tags (`npm run bump -- patch`).
 
 **Severity.** Set a label when you triage; testers' issues may arrive with
 only the `bug` label.
@@ -232,7 +232,7 @@ only the `bug` label.
 - **P2** — cosmetic, wording, a layout nit. Batch for the next tag.
 
 **Cadence.** Two-week cycles: the host triages every Monday, fixes land on
-`main` during the week (staging deploys on every push), and a `v3.1.x` tag
+`main` during the week (staging deploys on every push), and a patch tag
 on Friday redeploys production. Run the remote script at least once per cycle
 and before each tag, one row per run in the table above. Tally the server log
 weekly (`docs/RUNBOOK.md` "The weekly tally" names the log line for each

@@ -21,6 +21,7 @@ import { GAMES, gameById, isGameId } from '../../games/index.js';
 import { atSeats, chairCount, recommendedBot, seatChoices } from '../../core/types.js';
 import type { GameId } from './gameCatalog.js';
 import { BOT_SPEED_MS, type BotSpeed } from './names.js';
+import { browserStore } from './browserStore.js';
 
 export const STORAGE_KEY = 'trystero:v1';
 export const SCHEMA_VERSION = 1;
@@ -319,23 +320,8 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
 
 // ─── I/O ────────────────────────────────────────────────────────────────────
 
-/**
- * `window.localStorage` itself, or null where there is none — including
- * where the getter throws (Chrome and Firefox raise `SecurityError` when the
- * site's data is blocked; before this guard that was a white page before the
- * error boundary existed, R13).
- */
-function storage(): Storage | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function loadState(): PersistedState | null {
-  const store = storage();
+  const store = browserStore();
   if (store === null) return null;
   try {
     const raw = store.getItem(STORAGE_KEY);
@@ -395,7 +381,7 @@ export function migrate(
 }
 
 export function saveState(state: PersistedState): void {
-  const store = storage();
+  const store = browserStore();
   if (store === null) return;
   try {
     store.setItem(STORAGE_KEY, JSON.stringify(state));

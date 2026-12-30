@@ -28,7 +28,7 @@ import { applyMove, dealHand, makeMatch } from '../src/core/engine.js';
 import type { Card, HandState, SeatIndex } from '../src/core/types.js';
 import { controllerOf } from '../src/core/types.js';
 import { bridge } from '../src/games/bridge.js';
-import { plainBridgeBidder as bridgeBidder } from '../src/bots/bridgeBidder.js';
+import { bridgeBidder } from '../src/bots/bridgeBidder.js';
 import { DEFAULT_PIMC_CONFIG, pimcChooseCard, type PimcConfig } from '../src/bots/bridgePlay.js';
 import { ddPositionFromCards, encodeCard } from '../src/modules/doubleDummy.js';
 import { ddsMoveValues, loadDdsSolver } from '../src/modules/ddsSolver.js';

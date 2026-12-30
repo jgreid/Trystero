@@ -235,7 +235,7 @@ The rules it was rebuilt by hold for every screen and dialog:
     is; as the head of a narrow column it is shrunk or broken, in a column of
     names it is whole and large at any table size.
 17. A line that is read along its length is never broken: a suit's holding,
-    a row of choices (six looks, three ways to play a card), a call's meaning.
+    a row of choices (three looks, three ways to play a card), a call's meaning.
     Give it the width (fewer columns, a narrower label) before it wraps.
 18. One face for figures: Outfit with tabular figures. Monospace is for what
     is typed or copied (an address, an error), never for a score or a label.

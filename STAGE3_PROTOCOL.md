@@ -48,7 +48,8 @@ production deployment should add, and one the hosts already provide:
   active `playerId`. Keep `playerId` as a display/routing key, not the
   authenticator.
 - **Absent and leaving players get a stand-in, not an empty chair.** Bot fill
-  runs once, at join time (see the Cloudflare section); a seat whose player
+  seats the bots a table was created with, and at `start` the chairs still
+  open (see the Cloudflare section); a seat whose player
   goes away is handled by the hosts' **seat steward**
   (`src/server/seatSteward.ts`). A dropped transport keeps the binding for
   `rejoin` and the seat reads `away`; after a grace period a stand-in bot plays
@@ -896,9 +897,10 @@ An explicit `ALLOWED_ORIGINS` still wins over it.
 | Event | Where | Fields |
 |---|---|---|
 | `upgrade`, `create-match` (with `bots`), `purge` | Worker | ray id, room, player tag, origin, status |
-| `feedback` (game, kind, verdict, note), `feedback-admin` | Worker | ray id, status |
+| `feedback` (game, kind, verdict, note), `feedback-admin`, `error-report` (kind, build, where), `error-admin` | Worker | ray id, status |
 | `socket-open`, `socket-close`, `socket-idle` | room | code and reason on close |
 | `join`, `rejoin`, `spectate`, `leave`, `abandon` | room | seat, seats bound, whether the match is over |
+| `fill-open-chairs` (a table dealt with chairs still open) | room | `bots`: how many were seated |
 | `match-over` | room | one line per match played to the end (an `abandon` has its own line) |
 | `stand-in`, `stand-down`, `stand-in-deferred` (grace over, nobody at the table) | room | seat |
 | `bot-engine` (once per live Bridge room, at its bots' first card with a choice) | room | `engine`: `dds`, or `in-house` / `rules` with `level: 'error'` when the solver did not load; `layouts` |
@@ -1107,8 +1109,8 @@ stay connected.
 - **Authentication.** `playerId` is opaque here. Real implementations
   need an auth layer (JWT, session cookie, OAuth) that maps a real
   identity to a `playerId`.
-- **Lobby / matchmaking.** Today the client picks a `matchId` (or
-  receives one from `/api/lobby/create-match`); a real matchmaker would
+- **Lobby / matchmaking.** Today a client is issued a room by
+  `/api/lobby/create-match` and shares its link; a real matchmaker would
   pair players based on game preference, skill, and presence.
 - **State diffs.** `state` currently re-sends the full projection. A
   future revision could ship JSON Patch deltas against the prior

@@ -151,3 +151,94 @@ export function protocolLegalCalls(
   const universe = auction.calls ?? legalCalls(phase, callerSide, partnerships);
   return universe.filter((c) => auction.isLegalCall(phase, c, callerSide, houseRules));
 }
+
+// ─── Auctions where the last bid is the contract ────────────────────────────
+//
+// The auction games other than Bridge (Five Hundred, Pitch, Bid Whist,
+// Pinochle, Rook) share three things: a pass puts a seat out, the turn goes
+// round the seats still in, and the last bid made is the contract, played by
+// the seat that made it with a partner who keeps their own hand.
+
+type BidCall = Extract<Call, { kind: 'bid' }>;
+
+/** Seats that have passed: where a pass is final, they are out of the auction. */
+export function passedSeats(calls: readonly SeatedCall[]): ReadonlySet<SeatIndex> {
+  return new Set(calls.filter((c) => c.call.kind === 'pass').map((c) => c.seat));
+}
+
+/** The next seat clockwise that has not passed (the next seat when all four have: the auction is over). */
+export function nextCallerStillIn(phase: AuctionPhase): SeatIndex {
+  const last = phase.calls[phase.calls.length - 1];
+  const from = last ? last.seat : (((phase.toCall + 3) % 4) as SeatIndex);
+  const out = passedSeats(phase.calls);
+  for (let k = 1; k <= 4; k++) {
+    const s = ((from + k) % 4) as SeatIndex;
+    if (!out.has(s)) return s;
+  }
+  return ((from + 1) % 4) as SeatIndex;
+}
+
+/** The last bid as the contract of the seat that made it; `extra` adds what the game's own bids carry. */
+export function lastBidContract(
+  calls: readonly SeatedCall[],
+  partnerships: Partnerships,
+  extra?: (bid: BidCall) => Partial<Contract>,
+): Contract | null {
+  for (let i = calls.length - 1; i >= 0; i--) {
+    const c = calls[i]!;
+    if (c.call.kind !== 'bid') continue;
+    const pair = partnerships[teamOf(partnerships, c.seat)];
+    const partner = pair[0] === c.seat ? pair[1] : pair[0];
+    return { level: c.call.level, strain: c.call.strain, doubling: 'none', declarer: c.seat, dummy: partner, noDummy: true, ...extra?.(c.call) };
+  }
+  return null;
+}
+
+/**
+ * An auction in points (Pinochle, Rook): pass, or a number from `min` to
+ * `max` in steps of `step` above the standing bid. A pass is final, and when
+ * the other three pass the dealer has the bid at `min` (there is no redeal:
+ * `applyMove` has no PRNG). A bid is a number only: its winner names trumps.
+ * It ends when three have passed after a bid, and with `endsAtMax` at the
+ * top bid as well, since nothing can be bid over it.
+ */
+export function pointsAuction({
+  min,
+  step,
+  max,
+  endsAtMax = false,
+}: {
+  readonly min: number;
+  readonly step: number;
+  readonly max: number;
+  readonly endsAtMax?: boolean;
+}): Pick<AuctionProtocol, 'firstCaller' | 'isLegalCall' | 'isComplete' | 'deriveContract' | 'calls' | 'nextCaller' | 'bidLabel' | 'contractTricks'> {
+  const dealerStuck = (phase: AuctionPhase): boolean => phase.standingBid === null && passedSeats(phase.calls).size === 3;
+  return {
+    firstCaller: ({ dealer }) => ((dealer + 1) % 4) as SeatIndex,
+    isLegalCall: (phase, call) => {
+      if (passedSeats(phase.calls).has(phase.toCall)) return false;
+      switch (call.kind) {
+        case 'pass':
+          return !dealerStuck(phase);
+        case 'bid': {
+          if (call.strain !== 'notrump' || !Number.isInteger(call.level) || call.level % step !== 0) return false;
+          if (call.level < min || call.level > max) return false;
+          if (dealerStuck(phase)) return call.level === min;
+          return call.level > (phase.standingBid?.level ?? 0);
+        }
+        case 'double':
+        case 'redouble':
+          return false;
+      }
+    },
+    isComplete: (phase) =>
+      phase.standingBid !== null && (passedSeats(phase.calls).size >= 3 || (endsAtMax && phase.standingBid.level >= max)),
+    deriveContract: (calls, partnerships) => lastBidContract(calls, partnerships, () => ({ trumpToName: true })),
+    calls: [{ kind: 'pass' }, ...Array.from({ length: (max - min) / step + 1 }, (_, i): Call => ({ kind: 'bid', level: min + i * step, strain: 'notrump' }))],
+    nextCaller: nextCallerStillIn,
+    bidLabel: (call) => String(call.level),
+    // The bid is counted in points, not in tricks.
+    contractTricks: (c) => ({ need: c.level, of: c.level }),
+  };
+}

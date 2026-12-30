@@ -22,6 +22,7 @@ import { REPO_URL } from '../../data/reportProblem.js';
 import { copyText } from '../../data/share.js';
 import { gameById } from '../../../games/index.js';
 import { Row } from './primitives.js';
+import { browserStore } from '../../data/browserStore.js';
 
 const BUTTON = 'min-h-11 rounded-sm border px-3 py-1.5 text-sm font-semibold uppercase tracking-widest';
 const buttonStyle = {
@@ -32,14 +33,6 @@ const buttonStyle = {
 } as const;
 const NOTE = 'text-sm leading-snug';
 const noteStyle = { color: 'var(--t-text-2)', fontFamily: 'Outfit, sans-serif' } as const;
-
-function store(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -73,7 +66,7 @@ export function ProgressTab({ reload = () => window.location.reload() }: { reado
   }, []);
 
   const current = (): Backup | null => {
-    const s = store();
+    const s = browserStore();
     return s === null ? null : collectBackup(s, new Date(), BUILD.version);
   };
 
@@ -116,7 +109,7 @@ export function ProgressTab({ reload = () => window.location.reload() }: { reado
   };
 
   const restore = () => {
-    const s = store();
+    const s = browserStore();
     if (found === null || s === null) return;
     try {
       applyBackup(s, found);

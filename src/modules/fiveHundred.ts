@@ -26,6 +26,7 @@ import type {
   Suit,
 } from '../core/types.js';
 import { CROSS_TABLE, SEATS, STANDARD_SUITS, isStandardSuit, teamOf } from '../core/types.js';
+import { lastBidContract, nextCallerStillIn, passedSeats } from './auction.js';
 import type { LegalMoveRule } from './legalMoves.js';
 import type { DeckConfig } from './deck.js';
 import { BOWER_RANKING } from './bowers.js';
@@ -123,11 +124,6 @@ export const FIVE_HUNDRED_CALLS: readonly Call[] = [
   ].sort((a, b) => (a.kind === 'bid' && b.kind === 'bid' ? callRank(a) - callRank(b) : 0)),
 ];
 
-/** Seats that have passed: a pass in Five Hundred puts the seat out of the auction. */
-export function passedSeats(calls: readonly SeatedCall[]): ReadonlySet<SeatIndex> {
-  return new Set(calls.filter((c) => c.call.kind === 'pass').map((c) => c.seat));
-}
-
 const standingRank = (phase: AuctionPhase): number => (phase.standingBid ? callRank(phase.standingBid) : 0);
 
 /** Someone has bid at the seven level (or higher): misère may now be bid. */
@@ -170,36 +166,11 @@ export function isFiveHundredAuctionComplete(phase: AuctionPhase): boolean {
 }
 
 /** The next seat clockwise still in the auction. */
-export function nextFiveHundredCaller(phase: AuctionPhase): SeatIndex {
-  const last = phase.calls[phase.calls.length - 1];
-  const from = last ? last.seat : (((phase.toCall + 3) % 4) as SeatIndex);
-  const out = passedSeats(phase.calls);
-  for (let k = 1; k <= 4; k++) {
-    const s = ((from + k) % 4) as SeatIndex;
-    if (!out.has(s)) return s;
-  }
-  return ((from + 1) % 4) as SeatIndex; // everyone passed: the auction is over
-}
+export const nextFiveHundredCaller = nextCallerStillIn;
 
 /** The last bid is the contract, played by the seat that made it; the partner plays their own hand. */
-export function deriveFiveHundredContract(calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null {
-  for (let i = calls.length - 1; i >= 0; i--) {
-    const c = calls[i]!;
-    if (c.call.kind !== 'bid') continue;
-    const pair = partnerships[teamOf(partnerships, c.seat)];
-    const partner = pair[0] === c.seat ? pair[1] : pair[0];
-    return {
-      level: c.call.level,
-      strain: c.call.strain,
-      doubling: 'none',
-      declarer: c.seat,
-      dummy: partner,
-      noDummy: true,
-      ...(c.call.misere ? { misere: c.call.misere } : {}),
-    };
-  }
-  return null;
-}
+export const deriveFiveHundredContract = (calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null =>
+  lastBidContract(calls, partnerships, (bid) => (bid.misere ? { misere: bid.misere } : {}));
 
 export const FIVE_HUNDRED_AUCTION: AuctionProtocol = {
   firstCaller: ({ dealer }) => ((dealer + 1) % 4) as SeatIndex,

@@ -7,12 +7,9 @@
 // Rules as on pagat.com's Pinochle page (see ui/data/gameSources.ts).
 
 import type {
-  AuctionPhase,
   AuctionProtocol,
-  Call,
   Card,
   CardRanking,
-  Contract,
   FinalizeMatchContext,
   FinalizeMatchResult,
   HandState,
@@ -21,13 +18,13 @@ import type {
   MeldShow,
   Partnerships,
   PassingProtocol,
-  SeatedCall,
   SeatIndex,
   SeatTuple,
   StandardSuit,
   Suit,
 } from '../core/types.js';
 import { CROSS_TABLE, SEATS, STANDARD_SUITS, mapSeats, partnerOf, teamOf } from '../core/types.js';
+import { pointsAuction } from './auction.js';
 import type { DeckConfig } from './deck.js';
 import type { ScoringStage } from './scoring.js';
 
@@ -61,82 +58,13 @@ export const BID_STEP = 10;
 /** No hand is worth bidding past this; it bounds the picker and the wire. */
 export const MAX_BID = 1000;
 
-const bid = (points: number): Call => ({ kind: 'bid', level: points, strain: 'notrump' });
-
-/** Pass, then every bid from 250 in tens. A bid is a number only: the winner names trump. */
-export const PINOCHLE_CALLS: readonly Call[] = [
-  { kind: 'pass' },
-  ...Array.from({ length: (MAX_BID - MIN_BID) / BID_STEP + 1 }, (_, i) => bid(MIN_BID + i * BID_STEP)),
-];
-
-/** Seats that have passed: a pass is final. */
-function passed(calls: readonly SeatedCall[]): ReadonlySet<SeatIndex> {
-  return new Set(calls.filter((c) => c.call.kind === 'pass').map((c) => c.seat));
-}
-
-/** The dealer is "under": when the other three pass, the dealer has the bid at 250. */
-const dealerStuck = (phase: AuctionPhase): boolean => phase.standingBid === null && passed(phase.calls).size === 3;
-
-export function isLegalPinochleCall(phase: AuctionPhase, call: Call): boolean {
-  if (passed(phase.calls).has(phase.toCall)) return false;
-  switch (call.kind) {
-    case 'pass':
-      return !dealerStuck(phase);
-    case 'bid': {
-      if (call.strain !== 'notrump' || !Number.isInteger(call.level) || call.level % BID_STEP !== 0) return false;
-      if (call.level < MIN_BID || call.level > MAX_BID) return false;
-      if (dealerStuck(phase)) return call.level === MIN_BID;
-      return call.level > (phase.standingBid?.level ?? 0);
-    }
-    case 'double':
-    case 'redouble':
-      return false;
-  }
-}
-
-/** Over when a bid stands and the other three have passed. */
-export function isPinochleAuctionComplete(phase: AuctionPhase): boolean {
-  return phase.standingBid !== null && passed(phase.calls).size >= 3;
-}
-
-/** The next seat clockwise that has not passed. */
-export function nextPinochleCaller(phase: AuctionPhase): SeatIndex {
-  const last = phase.calls[phase.calls.length - 1];
-  const from = last ? last.seat : (((phase.toCall + 3) % 4) as SeatIndex);
-  const out = passed(phase.calls);
-  for (let k = 1; k <= 4; k++) {
-    const s = ((from + k) % 4) as SeatIndex;
-    if (!out.has(s)) return s;
-  }
-  return ((from + 1) % 4) as SeatIndex;
-}
-
-/** The last bid is the contract; its winner still has trump to name. */
-export function derivePinochleContract(calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null {
-  for (let i = calls.length - 1; i >= 0; i--) {
-    const c = calls[i]!;
-    if (c.call.kind !== 'bid') continue;
-    const pair = partnerships[teamOf(partnerships, c.seat)];
-    const partner = pair[0] === c.seat ? pair[1] : pair[0];
-    return { level: c.call.level, strain: 'notrump', doubling: 'none', declarer: c.seat, dummy: partner, noDummy: true, trumpToName: true };
-  }
-  return null;
-}
-
 const SUIT_GLYPH: Readonly<Record<string, string>> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 
+/** Pass, then every bid from 250 in tens; the dealer is "under" at 250 when the other three pass. */
 export const PINOCHLE_AUCTION: AuctionProtocol = {
-  firstCaller: ({ dealer }) => ((dealer + 1) % 4) as SeatIndex,
-  isLegalCall: (phase, call) => isLegalPinochleCall(phase, call),
-  isComplete: isPinochleAuctionComplete,
-  deriveContract: derivePinochleContract,
-  calls: PINOCHLE_CALLS,
-  nextCaller: nextPinochleCaller,
-  bidLabel: (call) => String(call.level),
+  ...pointsAuction({ min: MIN_BID, step: BID_STEP, max: MAX_BID }),
   describeBid: (call) =>
     `The bidding side’s meld and the points it takes in tricks (250 a hand) must come to ${call.level}, or it loses ${call.level}. The bidder names trumps.`,
-  // The bid is counted in points; the tricks alone hold 250 of them.
-  contractTricks: (c) => ({ need: c.level, of: c.level }),
   declarerNames: true,
   handNote: (hand) => `Your meld · ${STANDARD_SUITS.map((s) => `${SUIT_GLYPH[s]} ${meldOf(hand, s).points}`).join(' · ')}`,
   contractLabel: (c) => (c.strain === 'notrump' ? String(c.level) : `${c.level} in ${SUIT_GLYPH[c.strain] ?? ''}`),

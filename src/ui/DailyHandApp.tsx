@@ -55,6 +55,8 @@ import { useMatch } from './hooks/useMatch.js';
 import { useMediaQuery, WIDE_QUERY } from './hooks/useMediaQuery.js';
 import { COARSE_POINTER_QUERY } from './hooks/useTableHelp.js';
 import { useTrickAnnouncer } from './hooks/useTrickAnnouncer.js';
+import { browserStore, readJson, writeJson } from './data/browserStore.js';
+import { useHandOver } from './hooks/useHandOver.js';
 
 const SEATS = ['human', HOUSE, HOUSE, HOUSE] as const;
 const LINEUP = [HOUSE, HOUSE, HOUSE, HOUSE] as const;
@@ -62,29 +64,6 @@ const VIEWER: SeatIndex = 0;
 type Mode = 'scored' | 'done' | 'replay';
 type Results = Record<string, DailyHandResult>;
 type Names = readonly [string, string, string, string];
-
-function store(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-function readJson<T>(key: string): T | null {
-  try {
-    const raw = store()?.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
-function writeJson(key: string, value: unknown): void {
-  try {
-    store()?.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage full or blocked: the day still plays */
-  }
-}
 
 // Friends boards: a chunk of their own (the Bridge board's), loaded only when the build has a Worker to keep them.
 const FriendsBoard = lazy(() => import('./components/FriendsBoard.js').then((m) => ({ default: m.FriendsBoard<DailyHandResult> })));
@@ -190,7 +169,7 @@ export function DailyHandApp({ onLeave }: { readonly onLeave: () => void }) {
       }}
       onResult={(r) => {
         writeJson(spec.resultsKey, { ...(readJson<Results>(spec.resultsKey) ?? {}), [r.key]: r });
-        store()?.removeItem(spec.progressKey);
+        browserStore()?.removeItem(spec.progressKey);
         setSaved(r);
       }}
     />
@@ -242,15 +221,7 @@ function HandTable({ spec, deal, names, snapshot, mode, past, saved, field, stre
     onChange,
   });
 
-  // Over once the last trick's beat has been held. The hold starts an effect
-  // after the scoring state lands, so wait that moment out (as the dispatch does).
-  const quiet = hand.phase.kind === 'scoring' && !trickHoldActive;
-  const [over, setOver] = useState(false);
-  useEffect(() => {
-    if (!quiet) return;
-    const t = setTimeout(() => setOver(true), 60);
-    return () => clearTimeout(t);
-  }, [quiet]);
+  const over = useHandOver(hand.phase.kind === 'scoring', trickHoldActive);
   const result = useMemo(() => (over && field ? resultOf(spec, deal, hand, field) : null), [over, field, spec, deal, hand]);
   useEffect(() => {
     if (scored && result !== null) onResult(result);

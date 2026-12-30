@@ -78,7 +78,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   in the player's chair, so a deal where every bot is forced the same way
   gives eight equal tables and little to beat. One hand only: a three-hand set
   would steady the luck, and was left out to keep the day short. Largest text
-  and the five other looks were not checked on the page. Its friends board
+  and the two other looks were not checked on the page. Its friends board
   shares the Bridge board's friends and link, one table per game; the three
   tables are not shown together anywhere, and a board's week counts tables
   beaten, which favours whoever plays every day.
@@ -241,7 +241,7 @@ replaced, with the design notes for everything that shipped between 2.4.0 and
   its strength is unmeasured (`npm run arena` cannot seat it: it needs the network).
 
 - The table looks (`docs/DESIGN_ETHOS.md`; three since 2026-12-21): Paris by day could shed
-  frames, as Tokyo did; London's seat names are a small italic on a phone.
+  frames; London's seat names are a small italic on a phone.
 - **Comfort (4.8), what is left.** The larger text sizes lift everything set in
   type but the decision pickers and the cards; the eleven front-page games
   fit the smallest phones (375 × 667) at all three sizes, but on a 320 px

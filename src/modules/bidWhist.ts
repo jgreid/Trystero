@@ -25,6 +25,7 @@ import type {
   SeatIndex,
   Suit,
 } from '../core/types.js';
+import { lastBidContract } from './auction.js';
 import { CROSS_TABLE, SEATS, isStandardSuit, teamOf } from '../core/types.js';
 import type { DeckConfig } from './deck.js';
 import type { ScoringStage } from './scoring.js';
@@ -159,21 +160,8 @@ export function isLegalBidWhistCall(phase: AuctionPhase, call: Call, houseRules?
 }
 
 /** The last bid is the contract: every bid had to outrank the one before. */
-export function deriveBidWhistContract(calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null {
-  const won = lastBid(calls);
-  if (!won) return null;
-  const pair = partnerships[teamOf(partnerships, won.seat)];
-  const partner = pair[0] === won.seat ? pair[1] : pair[0];
-  return {
-    level: won.call.level,
-    strain: 'notrump',
-    doubling: 'none',
-    declarer: won.seat,
-    dummy: partner,
-    noDummy: true,
-    ...(won.call.direction ? { direction: won.call.direction, trumpToName: true as const } : {}),
-  };
-}
+export const deriveBidWhistContract = (calls: readonly SeatedCall[], partnerships: Partnerships): Contract | null =>
+  lastBidContract(calls, partnerships, (bid) => (bid.direction ? { direction: bid.direction, trumpToName: true } : {}));
 
 export const directionWord = (direction: BidDirection): string => (direction === 'down' ? 'downtown' : 'uptown');
 

@@ -53,17 +53,16 @@ class MemoryStorage implements Storage {
 
 beforeEach(() => {
   const storage = new MemoryStorage();
-  // Persistence module branches on `typeof window === 'undefined'`, so we
-  // stub `window` minimally (only the `localStorage` it actually reads).
-  Object.defineProperty(globalThis, 'window', {
-    value: { localStorage: storage },
-    configurable: true,
-    writable: true,
-  });
+  // The module reads the global `localStorage` (data/browserStore.ts); the
+  // cases below reach the same store as `window.localStorage`.
+  for (const [name, value] of [['localStorage', storage], ['window', { localStorage: storage }]] as const) {
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
 });
 
 afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
+  delete (globalThis as { localStorage?: unknown }).localStorage;
 });
 
 // ─── Helpers ───────────────────────────────────────────────────────────────

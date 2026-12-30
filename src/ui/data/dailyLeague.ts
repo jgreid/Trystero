@@ -12,6 +12,7 @@ import { feedbackEndpoint, testerId } from './feedback.js';
 import type { DailyResult } from './dailyBoard.js';
 import { againstOf } from './dailyBoard.js';
 import { addDays, cleanName, normalizeCode, type LeagueGame, type LeagueResult, type LeagueStandings } from '../../wire/dailyLeague.js';
+import { browserStore, writeJson } from './browserStore.js';
 
 const BOARDS_KEY = 'trystero:daily:boards';
 const NAME_KEY = 'trystero:daily:name';
@@ -23,14 +24,6 @@ export interface JoinedBoard {
   readonly name: string;
 }
 
-function store(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** The Worker's friends-board base (`…/api/daily/leagues`), or null with no lobby. */
 export function leagueBase(lobby: string): string | null {
   const fb = feedbackEndpoint(lobby);
@@ -40,7 +33,7 @@ export function leagueBase(lobby: string): string | null {
 /** The boards this browser has joined, oldest first. */
 export function joinedBoards(): JoinedBoard[] {
   try {
-    const raw = JSON.parse(store()?.getItem(BOARDS_KEY) ?? '[]') as unknown;
+    const raw = JSON.parse(browserStore()?.getItem(BOARDS_KEY) ?? '[]') as unknown;
     if (!Array.isArray(raw)) return [];
     return raw.flatMap((b: unknown) => {
       const r = b as Partial<JoinedBoard> | null;
@@ -54,19 +47,15 @@ export function joinedBoards(): JoinedBoard[] {
 
 export function rememberBoard(board: JoinedBoard): JoinedBoard[] {
   const next = [...joinedBoards().filter((b) => b.code !== board.code), board];
-  try {
-    store()?.setItem(BOARDS_KEY, JSON.stringify(next));
-  } catch {
-    /* blocked storage: the board works for this visit */
-  }
+  writeJson(BOARDS_KEY, next); // blocked storage: the board works for this visit
   return next;
 }
 
 export function forgetBoard(code: string): JoinedBoard[] {
   const next = joinedBoards().filter((b) => b.code !== code);
+  writeJson(BOARDS_KEY, next);
   try {
-    store()?.setItem(BOARDS_KEY, JSON.stringify(next));
-    for (const g of [undefined, 'hearts', 'spades'] as const) store()?.removeItem(postedKey(code, g));
+    for (const g of [undefined, 'hearts', 'spades'] as const) browserStore()?.removeItem(postedKey(code, g));
   } catch {
     /* ignore */
   }
@@ -76,7 +65,7 @@ export function forgetBoard(code: string): JoinedBoard[] {
 /** The name this browser plays the daily board under ('' until set). */
 export function boardName(fallback = ''): string {
   try {
-    return cleanName(store()?.getItem(NAME_KEY)) ?? cleanName(fallback) ?? '';
+    return cleanName(browserStore()?.getItem(NAME_KEY)) ?? cleanName(fallback) ?? '';
   } catch {
     return cleanName(fallback) ?? '';
   }
@@ -86,7 +75,7 @@ export function setBoardName(name: string): void {
   const clean = cleanName(name);
   if (clean === null) return;
   try {
-    store()?.setItem(NAME_KEY, clean);
+    browserStore()?.setItem(NAME_KEY, clean);
   } catch {
     /* ignore */
   }
@@ -175,7 +164,7 @@ export async function syncResults<R = DailyResult>(
   const since = addDays(today, -6);
   let posted: string[] = [];
   try {
-    const raw = JSON.parse(store()?.getItem(postedKey(code, source.game)) ?? '[]') as unknown;
+    const raw = JSON.parse(browserStore()?.getItem(postedKey(code, source.game)) ?? '[]') as unknown;
     if (Array.isArray(raw)) posted = raw.filter((d): d is string => typeof d === 'string' && d >= since);
   } catch {
     /* start over: the board refuses repeats anyway */
@@ -191,7 +180,7 @@ export async function syncResults<R = DailyResult>(
     else posted.push(day);
   }
   try {
-    store()?.setItem(postedKey(code, source.game), JSON.stringify(posted));
+    browserStore()?.setItem(postedKey(code, source.game), JSON.stringify(posted));
   } catch {
     /* ignore */
   }

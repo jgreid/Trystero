@@ -111,31 +111,15 @@ The first time you run `npm run dev` or `npm run test:e2e`, Windows Defender Fir
 
 ## 5. All scripts (PowerShell)
 
-The subset a Windows playtester needs, with the syntax shown for PowerShell; the full list (Worker, bench, demos) is in `package.json` and `README.md`:
+Every script runs in PowerShell as it is written for Linux and macOS: the
+list, with what each one does, is `README.md` "All scripts". The four a
+playtester needs:
 
 ```powershell
-npm run check                           # the pre-push gate: typecheck, worker typecheck, lint, test:fast, ui:build, bundle:check
-npm run typecheck                       # TypeScript 7 native tsc --noEmit (engine, UI, e2e + root configs)
-npm run worker:typecheck                # same, for the Cloudflare Worker (needs `cd worker; npm install` once)
-npm test                                # vitest run — every project
-npm run test:fast                       # the engine and ui projects (what `check` runs)
-npm run test:slow                       # the six heavy files (smoke, botStrength, strategist, doubleDummy*, …)
-npm run test:coverage                   # the whole suite under coverage → coverage\
-npm run test:watch                      # vitest in watch mode
-npm run lint                            # ESLint over src, tests, bench, bin, e2e, worker\src and the root configs
-npm run test:e2e:install                # one-time download of Playwright's Chromium, Firefox and WebKit
-npm run test:e2e                        # Playwright browser smoke
-npm run bench                           # empirical ladder, N=100 (~2 min)
-npm run bench -- 500                    # tighter numbers (~10 min)
-npm run bench -- 500 --strategist=full  # full adaptive Strategist budget (~6× slower)
-npm run demo                            # in-process Stage 3 server + 4 bot clients, whist
-npm run demo -- hearts                  # any game id from src\games\index.ts
-npm run demo -- whist quiet             # suppress the per-message trace
-npm run dev                             # Vite dev server (http://localhost:5173)
-npm run ui:build                        # Production bundle into dist/
-npm run ui:preview                      # Serve the prod bundle on http://localhost:4173
-npm run bundle:check                    # gzipped chunk-size budgets (after ui:build)
-npm run wsdemo -- whist --spectate      # WebSocket transport: 4 bots over real frames + a spectator
+npm run dev            # the game, at http://localhost:5173
+npm run check          # the pre-push gate (needs `cd worker; npm install` once)
+npm test               # every test
+npm run test:e2e       # the browser tests (section 7)
 ```
 
 ## 6. The manual pass

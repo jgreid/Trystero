@@ -1899,9 +1899,11 @@ export function bidderAt(ctx: BotContext, options: BridgeBidderOptions = {}): (c
   return b;
 }
 
-/** The default bidder: each seat in the style the table states for it (Standard when none). Existing call sites import this. */
+/**
+ * The default bidder: each seat in the style the table states for it
+ * (Standard when none), without the simulation review. The samplers' re-bid
+ * check reads it too.
+ */
 export const bridgeBidder = (ctx: BotContext): Call => bidderAt(ctx)(ctx);
-/** The same without the simulation review (the samplers' re-bid check). */
-export const plainBridgeBidder = bridgeBidder;
 
 /** Strain ordering, low → high (clubs 0 … notrump 4); shared with auction.ts. */

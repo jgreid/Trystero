@@ -23,9 +23,9 @@ src/ui/
 ├── FeedbackAdmin.tsx the playtest feedback page (`?feedback`)
 ├── HelpPage.tsx      the help page in plain words (`?help`)
 ├── styles/           theme.css (Tailwind 4 @theme, the --t-* variables, night / light, the responsive
-│                     felt), parlor.css (the default look's Art Deco dress) and looks.css (Ledger, Theatre): whichever
-│                     the saved look needs is in place before the first render (main.tsx); and one sheet per
-│                     lazy screen, loaded with it (play, summary, deal for the four hands as dealt, bidcard, settings, daily)
+│                     felt), parlor.css (Paris, the default look's Art Deco dress) and looks.css (New York and London,
+│                     `ledger` and `theatre` in code): whichever the saved look needs is in place before the
+│                     first render (main.tsx); and one sheet per lazy screen, loaded with it (`ls styles/`)
 ├── components/       presentational, no engine calls. The table (Table, TableLayout, GoalBar, BotPanel,
 │                     TrickArea, HandFan, DummyHand, ActionDock), a picker per phase (BidPicker,
 │                     PassPicker, TrumpPicker, AuctionBox), the score column (Sidebar and the boards),
@@ -114,6 +114,6 @@ modal pick up new entries automatically via the catalog.
 CSS variables under `--t-*` in `styles/theme.css`. The `light` theme adds
 `html.theme-light` to the root and overrides the same variables. Reduced
 motion adds `html.reduce-motion`; component animations gate on that class.
-The looks (Settings → Visual) restyle the same markup from `styles/looks.css`,
+The two other looks (Settings → Visual: New York and London) restyle the same markup from `styles/looks.css`,
 and the default look's period dress is `styles/parlor.css`;
 `docs/DESIGN_ETHOS.md` has the rules for laying the table out.

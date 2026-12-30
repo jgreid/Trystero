@@ -495,28 +495,64 @@ async function handlePurge(url: URL, request: Request, env: Env): Promise<Respon
   return new Response(null, { status: res.ok ? 204 : 500 });
 }
 
-/** Store one tester's feedback (src/wire/feedback.ts) in the FeedbackLog. */
-async function handleFeedback(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+/**
+ * What a browser's POST passes before it is stored (feedback, error reports):
+ * the store exists, the method, the UI's origin (a browser always sends
+ * Origin on a cross-origin POST), a rate limit per address, and a small JSON
+ * body. The address goes no further than the limiter. Answers the parsed
+ * body, or the refusal.
+ */
+async function gatedPost(
+  request: Request,
+  env: Env,
+  cors: Record<string, string>,
+  limiter: { hit(key: string): boolean },
+  maxBytes: number,
+): Promise<{ readonly store: DurableObjectNamespace; readonly body: unknown } | Response> {
   const store = env.FEEDBACK_LOG;
   if (store === undefined) return new Response('not found', { status: 404, headers: cors });
   if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
-  // A browser always sends Origin on a cross-origin POST; only the UI's may write.
   if (!isOriginAllowed(request.headers.get('Origin'), env)) {
     return new Response('forbidden origin', { status: 403, headers: cors });
   }
-  if (!feedbackLimiter.hit(clientIp(request))) {
+  if (!limiter.hit(clientIp(request))) {
     return new Response('rate limited', { status: 429, headers: { ...cors, 'Retry-After': '60' } });
   }
   const declared = Number(request.headers.get('Content-Length') ?? 0);
-  if (declared > MAX_FEEDBACK_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
+  if (declared > maxBytes) return new Response('too large', { status: 413, headers: cors });
   const text = await request.text();
-  if (text.length > MAX_FEEDBACK_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
-  let body: unknown;
+  if (text.length > maxBytes) return new Response('too large', { status: 413, headers: cors });
   try {
-    body = JSON.parse(text);
+    return { store, body: JSON.parse(text) as unknown };
   } catch {
     return new Response('bad json', { status: 400, headers: cors });
   }
+}
+
+/**
+ * What an admin read passes (feedback, error reports): the route exists only
+ * with ADMIN_TOKEN set, takes GET or DELETE, and needs the token as a Bearer.
+ * Answers the store, or the refusal.
+ */
+function gatedAdmin(request: Request, env: Env, cors: Record<string, string>, evt: string): DurableObjectNamespace | Response {
+  const token = env.ADMIN_TOKEN;
+  const store = env.FEEDBACK_LOG;
+  if (!token || store === undefined) return new Response('not found', { status: 404, headers: cors });
+  if (request.method !== 'GET' && request.method !== 'DELETE') {
+    return new Response('method not allowed', { status: 405, headers: cors });
+  }
+  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
+    logEvent(evt, { ray: request.headers.get('CF-Ray'), status: 401 });
+    return new Response('unauthorized', { status: 401, headers: cors });
+  }
+  return store;
+}
+
+/** Store one tester's feedback (src/wire/feedback.ts) in the FeedbackLog. */
+async function handleFeedback(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
+  const gate = await gatedPost(request, env, cors, feedbackLimiter, MAX_FEEDBACK_BODY_BYTES);
+  if (gate instanceof Response) return gate;
+  const { store, body } = gate;
   const parsed = parseFeedback(body);
   if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
   if (gameById(parsed.value.game) === null) return new Response('unknown game', { status: 400, headers: cors });
@@ -542,25 +578,9 @@ async function handleFeedback(request: Request, env: Env, cors: Record<string, s
  * sent a report is stored or logged.
  */
 async function handleErrorReport(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
-  const store = env.FEEDBACK_LOG;
-  if (store === undefined) return new Response('not found', { status: 404, headers: cors });
-  if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
-  if (!isOriginAllowed(request.headers.get('Origin'), env)) {
-    return new Response('forbidden origin', { status: 403, headers: cors });
-  }
-  if (!errorReportLimiter.hit(clientIp(request))) {
-    return new Response('rate limited', { status: 429, headers: { ...cors, 'Retry-After': '60' } });
-  }
-  const declared = Number(request.headers.get('Content-Length') ?? 0);
-  if (declared > MAX_ERROR_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
-  const text = await request.text();
-  if (text.length > MAX_ERROR_BODY_BYTES) return new Response('too large', { status: 413, headers: cors });
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return new Response('bad json', { status: 400, headers: cors });
-  }
+  const gate = await gatedPost(request, env, cors, errorReportLimiter, MAX_ERROR_BODY_BYTES);
+  if (gate instanceof Response) return gate;
+  const { store, body } = gate;
   const parsed = parseErrorReport(body);
   if (!parsed.ok) return new Response(parsed.error, { status: 400, headers: cors });
   const stub = store.get(store.idFromName(ERROR_LOG_NAME));
@@ -571,16 +591,8 @@ async function handleErrorReport(request: Request, env: Env, cors: Record<string
 
 /** Read the error reports back (GET: the distinct breaks, most recent first) or clear them (DELETE). Bearer ADMIN_TOKEN, like feedback. */
 async function handleErrorAdmin(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {
-  const token = env.ADMIN_TOKEN;
-  const store = env.FEEDBACK_LOG;
-  if (!token || store === undefined) return new Response('not found', { status: 404, headers: cors });
-  if (request.method !== 'GET' && request.method !== 'DELETE') {
-    return new Response('method not allowed', { status: 405, headers: cors });
-  }
-  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
-    logEvent('error-admin', { ray: request.headers.get('CF-Ray'), status: 401 });
-    return new Response('unauthorized', { status: 401, headers: cors });
-  }
+  const store = gatedAdmin(request, env, cors, 'error-admin');
+  if (store instanceof Response) return store;
   const stub = store.get(store.idFromName(ERROR_LOG_NAME));
   if (request.method === 'DELETE') {
     const res = await stub.fetch(new Request('https://do/clear', { method: 'POST' }));
@@ -605,16 +617,8 @@ async function handleFeedbackAdmin(
   env: Env,
   cors: Record<string, string>,
 ): Promise<Response> {
-  const token = env.ADMIN_TOKEN;
-  const store = env.FEEDBACK_LOG;
-  if (!token || store === undefined) return new Response('not found', { status: 404, headers: cors });
-  if (request.method !== 'GET' && request.method !== 'DELETE') {
-    return new Response('method not allowed', { status: 405, headers: cors });
-  }
-  if (!timingSafeEqual(request.headers.get('Authorization') ?? '', `Bearer ${token}`)) {
-    logEvent('feedback-admin', { ray: request.headers.get('CF-Ray'), status: 401 });
-    return new Response('unauthorized', { status: 401, headers: cors });
-  }
+  const store = gatedAdmin(request, env, cors, 'feedback-admin');
+  if (store instanceof Response) return store;
   const stub = store.get(store.idFromName(FEEDBACK_LOG_NAME));
   if (request.method === 'DELETE') {
     const res = await stub.fetch(new Request('https://do/clear', { method: 'POST' }));
