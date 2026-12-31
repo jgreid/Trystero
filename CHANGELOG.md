@@ -10,7 +10,35 @@ Older releases: [4.0.0 to 4.10.0](./docs/history/CHANGELOG-4.0-to-4.10.md),
 [3.0.0](./docs/history/CHANGELOG-3.0.md) and
 [2.4.0 and earlier](./docs/history/CHANGELOG-2.4-and-earlier.md).
 
-## Unreleased
+## 5.3.1 — 2026-12-31
+
+A fix release before the playtest widens: one layout bug on small laptops and iPads, and the review of the
+documents and the code that followed 5.3.0. Still wire v20 and no Durable Object migration; the Worker's
+code was tidied (the feedback and error-report routes share their gates), so it deploys with the app as
+every tag does.
+
+- **In a Bridge auction on a small laptop or an iPad, your own seat strip no longer slides under your hand.**
+  The strip (your seat, the dealer mark, the button to your bid card) stood half hidden in two cases. *A long
+  name:* the regulars are seated at random, and one with eleven or twelve letters (16 of the 559) broke
+  mid-word in its seat at 1024 px ("Frothingha / m"); the taller row pushed the strip 9 px under the cards.
+  About one table in forty, in every browser: it is what the browser test "the auction fits one screen at
+  1024 × 700" had been failing on, on a retry-and-pass, since 2026-12-29, and it was taken for a Firefox
+  flake. *A taller head:* in New York and London the strip stood 11 to 23 px under the hand at 1024 × 700,
+  1024 × 768 and 1080 × 740 (an iPad on its side) whatever the names, on a first hand (the "new to this
+  game?" line takes a row). Now a name in the row of seats keeps to one line, in every game
+  (a long one steps down a size, and is cut short only if that is not enough: `play.css`), and a decision
+  taller than the felt has room for is set a step smaller until the felt holds it (`Table.tsx`, `--q`).
+  Spades, Euchre and Pinochle were measured at the same sizes: their strips did not move, and their long
+  names no longer break either. Tests:
+  `e2e/bridge.spec.ts` seats the three longest names at 1024 × 700 in each of the three looks.
+
+- **The Worker's tooling no longer installs a `ws` with open advisories.** Four denial-of-service advisories
+  against `ws` 8.0.0 to 8.23.3 reached `npm audit` between 2026-12-30 (clean on main) and 2026-12-31. The table server itself does not use the package
+  (a Worker's sockets are the platform's, and `npm audit --omit=dev` in `worker/` was clean); it reached
+  `worker/` through Wrangler's local simulator, which pins 8.23.1, and the newest Wrangler still does. An
+  `overrides` entry in `worker/package.json` holds it at 8.23.4 or later until Wrangler moves; drop it then.
+  The root project already had 8.23.4. Checked: `npm audit` clean in both, the Worker typechecks, and both
+  dry-run bundles build.
 
 - **A review of the documents and the code, after 5.3.0.** Nothing a player can see changes.
   - *One of each.* Nine files each had their own guarded way to `localStorage` (and three their own JSON
