@@ -143,3 +143,40 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 700]] as const) 
     }).toPass({ timeout: 5_000 });
   });
 }
+
+// The same screen where it is tightest (5.3.1). The test above failed about one run in forty, in every browser,
+// and was taken for a flake: the bots' names are drawn at random, an eleven-letter one broke mid-word in its
+// seat at 1024 px, and the taller row pushed the viewer's strip 9 px under the hand. In New York and London,
+// whose heads are taller, the strip stood under the hand at this size whatever the names. So: every look, with
+// the three longest regulars seated (the names are set on the page, since nothing but chance seats them).
+for (const look of ['parlor', 'ledger', 'theatre'] as const) {
+  test(`bridge: the auction fits a 1024 × 700 screen with the longest names (${look})`, async ({ page }) => {
+    await page.addInitScript((l) => {
+      window.localStorage.clear();
+      window.localStorage.setItem('trystero:v1', JSON.stringify({ version: 1, settings: { look: l } }));
+    }, look);
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('/?seed=7');
+    await page.getByRole('dialog').getByRole('button', { name: /bridge/i }).first().click();
+    await page.getByRole('button', { name: /^(begin|restart)/i }).click();
+    await expect(page.getByRole('group', { name: 'Auction call picker' })).toBeVisible();
+    await page.evaluate(() => {
+      const long = ['Perlimpinpin', 'Spongiatosta', 'Frothingham'];
+      document.querySelectorAll('.t-felt .t-seat-name').forEach((name, i) => {
+        name.textContent = long[i % 3]!;
+        name.setAttribute('data-long', 'true');
+      });
+      window.dispatchEvent(new Event('resize'));
+    });
+    await expect(async () => {
+      const lines = await page.locator('.t-felt .t-seat-name').evaluateAll((names) =>
+        names.map((n) => Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight))));
+      expect(lines, 'a name breaks onto a second line').toEqual([1, 1, 1]);
+      const hand = (await page.getByLabel(/Your hand: 13 cards/).boundingBox())!;
+      const south = (await page.locator('.t-felt-south').boundingBox())!;
+      expect(south.y + south.height, 'the seat strip is under the hand').toBeLessThanOrEqual(hand.y + 1);
+      const box = (await page.getByRole('group', { name: 'Auction call picker' }).boundingBox())!;
+      expect(box.y + box.height, 'the bidding box runs into the seat strip').toBeLessThanOrEqual(south.y + 1);
+    }).toPass({ timeout: 5_000 });
+  });
+}

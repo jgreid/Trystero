@@ -615,6 +615,16 @@ html[data-look='ledger'] .t-turn { border-width: 5px 0 0; border-radius: 0; box-
     & > :nth-child(2) { flex: 1 1 auto; }
     & > :nth-child(n + 3) { flex-basis: 100%; }
   }
+  /* The three seats share one row, and while a decision stands on the felt a row that grows pushes the viewer's
+     own strip under the hand (a regular with an eleven-letter name broke mid-word about one table in forty at
+     1024 px). A name keeps to one line in that row: a long one steps down a size, and is cut short only where
+     that is not enough. (A side dummy's table has its own step, above.) */
+  .t-felt:not(.t-felt-side-dummy) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-pod :has(> .t-seat-name) { min-width: 0; max-width: 100%; }
+  .t-felt:not(.t-felt-side-dummy) :is(.t-felt-west, .t-felt-east, .t-felt-north) .t-seat-name { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 1279.98px) { .t-shell .t-felt:not(.t-felt-side-dummy) .t-pod .t-seat-name[data-long] { font-size: clamp(0.72rem, 1.4vw, 1.15rem) !important; letter-spacing: 0 !important; } }
+  /* And a decision taller than the felt (a first hand's banner on a short screen, a look with a taller head) is
+     set a step smaller until the viewer's strip is back above the hand (Table.tsx sets --q). */
+  .t-felt[style*='--q'] .t-felt-trick .rounded-xl { zoom: var(--q); transition: none; }
   /* Four or five seats share the row at a table of five or six: a long name steps down before it breaks, and at six every name does. */
   .t-shell .t-felt:has(.t-felt-north[data-n='2']) .t-pod .t-seat-name[data-long] { font-size: clamp(0.72rem, 1.3vw, 1rem) !important; letter-spacing: 0 !important; }
   .t-shell .t-felt:has(.t-felt-north[data-n='3']) .t-pod .t-seat-name { font-size: clamp(0.72rem, 1.1vw, 1rem) !important; letter-spacing: 0 !important; }

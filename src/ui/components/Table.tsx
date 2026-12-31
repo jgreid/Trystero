@@ -145,6 +145,23 @@ export function Table({
   // over the hand, which lights up itself.
   const felt = useRef<HTMLElement>(null);
   const turn = useRef<HTMLDivElement>(null);
+  // A decision taller than the room the felt has (the first hand's banner on a short screen, a look with a taller
+  // head) pushed the viewer's own strip under the hand: the tray is set a step smaller until the felt holds it
+  // (play.css reads --q). Measured after every render, and when the window changes.
+  const deciding = decision != null;
+  useLayoutEffect(() => {
+    const f = felt.current;
+    if (!f) return;
+    const fit = (): void => {
+      f.style.removeProperty('--q');
+      const tray = deciding ? f.querySelector('.t-felt-trick .rounded-xl') : null;
+      let q = tray ? Number(getComputedStyle(tray).zoom) : 0;
+      while (f.scrollHeight > f.clientHeight + 1 && q > 0.72) f.style.setProperty('--q', String((q -= 0.04)));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  });
   useLayoutEffect(() => {
     const f = felt.current;
     const m = turn.current;
