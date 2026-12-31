@@ -18,5 +18,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

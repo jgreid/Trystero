@@ -32,6 +32,14 @@ every tag does.
   names no longer break either. Tests:
   `e2e/bridge.spec.ts` seats the three longest names at 1024 × 700 in each of the three looks.
 
+- **The Worker's tooling no longer installs a `ws` with open advisories.** Four denial-of-service advisories
+  against `ws` 8.0.0 to 8.23.3 were published on 2026-12-31. The table server itself does not use the package
+  (a Worker's sockets are the platform's, and `npm audit --omit=dev` in `worker/` was clean); it reached
+  `worker/` through Wrangler's local simulator, which pins 8.23.1, and the newest Wrangler still does. An
+  `overrides` entry in `worker/package.json` holds it at 8.23.4 or later until Wrangler moves; drop it then.
+  The root project already had 8.23.4. Checked: `npm audit` clean in both, the Worker typechecks, and both
+  dry-run bundles build.
+
 - **A review of the documents and the code, after 5.3.0.** Nothing a player can see changes.
   - *One of each.* Nine files each had their own guarded way to `localStorage` (and three their own JSON
     read and write): all go through `src/ui/data/browserStore.ts`. Pinochle and Rook had the same auction
