@@ -33,7 +33,7 @@ every tag does.
   `e2e/bridge.spec.ts` seats the three longest names at 1024 × 700 in each of the three looks.
 
 - **The Worker's tooling no longer installs a `ws` with open advisories.** Four denial-of-service advisories
-  against `ws` 8.0.0 to 8.23.3 were published on 2026-12-31. The table server itself does not use the package
+  against `ws` 8.0.0 to 8.23.3 reached `npm audit` between 2026-12-30 (clean on main) and 2026-12-31. The table server itself does not use the package
   (a Worker's sockets are the platform's, and `npm audit --omit=dev` in `worker/` was clean); it reached
   `worker/` through Wrangler's local simulator, which pins 8.23.1, and the newest Wrangler still does. An
   `overrides` entry in `worker/package.json` holds it at 8.23.4 or later until Wrangler moves; drop it then.
